@@ -1,4 +1,4 @@
-// Charger le .env AVANT tout import NestJS pour que process.env.NODE_ENV
+  // Charger le .env AVANT tout import NestJS pour que process.env.NODE_ENV
 // soit disponible lors de l'évaluation des imports statiques (ex: app.module.ts).
 import 'dotenv/config';
 import { NestFactory, Reflector } from '@nestjs/core';
