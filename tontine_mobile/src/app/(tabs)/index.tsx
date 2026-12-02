@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
 import { CarteHero } from "@/components/CarteHero";
@@ -11,15 +11,51 @@ import { LigneOperation } from "@/components/LigneOperation";
 import { Icone } from "@/components/Icone";
 import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
-import { CarteSquelette, ListeSquelette, Squelette } from "@/components/Squelette";
+import { Pastille } from "@/components/Pastille";
+import { SectionTitre } from "@/components/SectionTitre";
+import { ListeSquelette } from "@/components/Squelette";
+import { SqueletteCarnet, SqueletteEcheance, SqueletteHero } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { TOTAL_JOURS_CYCLE } from "@/constants/app";
 import { EST_MODE_DEMO } from "@/constants/env";
+import {
+  LIB_AUCUNE_ECHEANCE,
+  LIB_AUCUNE_OPERATION,
+  LIB_AUCUNE_OPERATION_MSG,
+  LIB_AUJOURDHUI,
+  LIB_A_PAYER,
+  LIB_CARNET_DU_MOIS,
+  LIB_DERNIERES_OPERATIONS,
+  LIB_ERREUR_CARNET,
+  LIB_ERREUR_OPERATIONS,
+  LIB_ERREUR_SOLDE,
+  LIB_MON_PROFIL,
+  LIB_NOTIFICATIONS_NON_LUES,
+  LIB_PAS_DE_CYCLE,
+  LIB_PAS_DE_CYCLE_MSG,
+  LIB_PAYER_ECHEANCE,
+  LIB_PRENOM_DEFAUT,
+  LIB_PROCHAINE_ECHEANCE,
+  LIB_SALUT_APRES_MIDI,
+  LIB_SALUT_MATIN,
+  LIB_SALUT_SOIR,
+  LIB_TOUT_VOIR,
+} from "@/constants/libelles";
 import { useAuth } from "@/hooks/useAuth";
 import { useTableauDeBord, useCycleEnCours, useEcritures, useNotifications } from "@/hooks/useRequetes";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 import { dateJourBeninISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
+import type { JourCotisation } from "@/api/types";
+
+const NB_OPERATIONS_ACCUEIL = 5;
+
+function salutationDuMoment(): string {
+  const h = maintenantComposants().heure;
+  if (h < 12) return LIB_SALUT_MATIN;
+  if (h < 18) return LIB_SALUT_APRES_MIDI;
+  return LIB_SALUT_SOIR;
+}
 
 export default function Accueil() {
   const { membre } = useAuth();
@@ -31,12 +67,11 @@ export default function Accueil() {
 
   const nonLues = (notifs.data ?? []).filter((n) => !n.lue).length;
   const aujourdhui = dateJourBeninISO();
-  const jourAujourdhui = (cycle.data?.jours ?? []).find((j) => j.datePrevue === aujourdhui);
-  const jourCourant = jourAujourdhui?.numeroJour ?? 1;
-
+  const jours = cycle.data?.jours ?? [];
+  const jourCourant = jours.find((j) => j.datePrevue === aujourdhui)?.numeroJour ?? 1;
   const prochaine =
-    (cycle.data?.jours ?? []).find((j) => j.statut === "a_payer" && j.datePrevue >= aujourdhui) ??
-    (cycle.data?.jours ?? []).find((j) => j.statut === "a_payer");
+    jours.find((j) => j.statut === "a_payer" && j.datePrevue >= aujourdhui) ??
+    jours.find((j) => j.statut === "a_payer");
 
   const rafraichir = async () => {
     setRafraichit(true);
@@ -44,27 +79,22 @@ export default function Accueil() {
     setRafraichit(false);
   };
 
-  const salutation = (() => {
-    const h = maintenantComposants().heure;
-    if (h < 12) return "Bonjour";
-    if (h < 18) return "Bon après-midi";
-    return "Bonsoir";
-  })();
-  const prenom = (membre?.nom ?? "").split(" ")[0] || "à toi";
+  const prenom = (membre?.nom ?? "").split(" ")[0] || LIB_PRENOM_DEFAUT;
 
   return (
     <Ecran
       defilement
       paddingBas={96}
-      style={undefined}
+      refreshControl={
+        <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
+      }
     >
-      <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
       <View style={styles.contenu}>
-        <EnTete prenom={prenom} salutation={salutation} nonLues={nonLues} />
+        <EnTete prenom={prenom} salutation={salutationDuMoment()} nonLues={nonLues} />
 
         <Animated.View entering={FadeIn.duration(280)}>
           {tdb.isPending ? (
-            <CarteSquelette />
+            <SqueletteHero />
           ) : tdb.data ? (
             <CarteHero
               soldeCotise={tdb.data.soldeCotisation}
@@ -74,8 +104,8 @@ export default function Accueil() {
               onRetirer={() => router.push("/retirer")}
             />
           ) : (
-            <Carte style={styles.carteErreur}>
-              <EtatErreur message="Impossible de charger votre solde." onReessayer={() => tdb.refetch()} />
+            <Carte sansPadding>
+              <EtatErreur message={LIB_ERREUR_SOLDE} onReessayer={() => tdb.refetch()} />
             </Carte>
           )}
         </Animated.View>
@@ -90,63 +120,95 @@ export default function Accueil() {
           </View>
         ) : null}
 
-        {/* Prochaine échéance */}
-        <Carte style={styles.echeance}>
-          <View style={styles.echeanceLigne}>
-            <View style={styles.echeanceGauche}>
-              <Icone nom="calendar-outline" taille={20} couleur={theme.couleurs.primaire} />
-              <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.texteSecondaire }]}>Prochaine échéance</Text>
-            </View>
-            <View style={styles.echeanceDroite}>
-              <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.textePrimaire }]}>
-                {prochaine ? (prochaine.datePrevue === aujourdhui ? "Aujourd'hui" : formaterDateCourte(prochaine.datePrevue)) : "—"}
-              </Text>
-              <Text style={[theme.typographie.montantPetit, { color: theme.couleurs.textePrimaire }]}>
-                {prochaine ? formaterFCFA(prochaine.montantDu) : "—"}
-              </Text>
-            </View>
-          </View>
-        </Carte>
+        <Animated.View entering={FadeInDown.duration(320).delay(60)}>
+          {cycle.isPending ? <SqueletteEcheance /> : <CarteEcheance prochaine={prochaine} aujourdhui={aujourdhui} />}
+        </Animated.View>
 
-        {/* Carnet du mois */}
-        <SectionTitre titre="Carnet du mois" />
-        {cycle.isPending ? (
-          <Carte>
-            <Squelette width="100%" height={170} rayon={16} />
-          </Carte>
-        ) : cycle.data && cycle.data.jours.length > 0 ? (
-          <Carte>
-            <CarnetDuMois
-                jours={cycle.data.jours}
-                dateDebut={cycle.data.dateDebut}
-                dateFin={cycle.data.dateFin}
-              />
-          </Carte>
-        ) : cycle.data ? (
-          <Carte>
-            <EtatVide icone="calendar-outline" titre="Pas encore de cycle" message="Votre cycle de cotisation apparaîtra ici dès qu'il sera ouvert." />
-          </Carte>
-        ) : (
-          <Carte>
-            <EtatErreur message="Impossible de charger le carnet." onReessayer={() => cycle.refetch()} />
-          </Carte>
-        )}
-
-        {/* Dernières opérations */}
-        <SectionTitre titre="Dernières opérations" actionLabel="Tout voir" onAction={() => router.push("/rapport")} />
-        <Carte>
-          {ecritures.isPending ? (
-            <ListeSquelette nombre={4} />
-          ) : ecritures.data && ecritures.data.length > 0 ? (
-            (ecritures.data.slice(0, 5).map((e) => <LigneOperation key={e.id} ecriture={e} />))
-          ) : ecritures.data ? (
-            <EtatVide icone="receipt-outline" titre="Aucune opération" message="Vos cotisations apparaîtront ici." />
+        <SectionTitre titre={LIB_CARNET_DU_MOIS} />
+        <Animated.View entering={FadeInDown.duration(320).delay(120)}>
+          {cycle.isPending ? (
+            <SqueletteCarnet />
+          ) : cycle.data && cycle.data.jours.length > 0 ? (
+            <Carte>
+              <CarnetDuMois jours={cycle.data.jours} dateDebut={cycle.data.dateDebut} dateFin={cycle.data.dateFin} />
+            </Carte>
+          ) : cycle.data ? (
+            <Carte>
+              <EtatVide icone="calendar-outline" titre={LIB_PAS_DE_CYCLE} message={LIB_PAS_DE_CYCLE_MSG} />
+            </Carte>
           ) : (
-            <EtatErreur message="Impossible de charger les opérations." onReessayer={() => ecritures.refetch()} />
+            <Carte>
+              <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
+            </Carte>
           )}
-        </Carte>
+        </Animated.View>
+
+        <SectionTitre
+          titre={LIB_DERNIERES_OPERATIONS}
+          actionLabel={LIB_TOUT_VOIR}
+          onAction={() => router.push("/rapport")}
+        />
+        <Animated.View entering={FadeInDown.duration(320).delay(180)}>
+          <Carte>
+            {ecritures.isPending ? (
+              <ListeSquelette nombre={4} />
+            ) : ecritures.data && ecritures.data.length > 0 ? (
+              ecritures.data.slice(0, NB_OPERATIONS_ACCUEIL).map((e) => <LigneOperation key={e.id} ecriture={e} />)
+            ) : ecritures.data ? (
+              <EtatVide icone="receipt-outline" titre={LIB_AUCUNE_OPERATION} message={LIB_AUCUNE_OPERATION_MSG} />
+            ) : (
+              <EtatErreur message={LIB_ERREUR_OPERATIONS} onReessayer={() => ecritures.refetch()} />
+            )}
+          </Carte>
+        </Animated.View>
       </View>
     </Ecran>
+  );
+}
+
+/** Prochaine échéance : cliquable vers Cotiser ; mise en avant si elle tombe aujourd'hui. */
+function CarteEcheance({ prochaine, aujourdhui }: { prochaine: JourCotisation | undefined; aujourdhui: string }) {
+  if (!prochaine) {
+    return (
+      <Carte style={styles.echeance}>
+        <View style={styles.echeanceIcone}>
+          <Icone nom="checkmark-circle-outline" taille={22} couleur={theme.couleurs.succes} />
+        </View>
+        <View style={styles.echeanceTextes}>
+          <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_PROCHAINE_ECHEANCE}</Text>
+          <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{LIB_AUCUNE_ECHEANCE}</Text>
+        </View>
+      </Carte>
+    );
+  }
+
+  const estAujourdhui = prochaine.datePrevue === aujourdhui;
+  const quand = estAujourdhui ? LIB_AUJOURDHUI : formaterDateCourte(prochaine.datePrevue);
+  const montant = formaterFCFA(prochaine.montantDu);
+
+  return (
+    <Carte
+      onPress={() => router.push("/cotiser")}
+      accessibilityLabel={`${LIB_PAYER_ECHEANCE(montant)}, ${quand}`}
+      style={estAujourdhui ? { ...styles.echeance, ...styles.echeanceAujourdhui } : styles.echeance}
+    >
+      <View style={[styles.echeanceIcone, estAujourdhui && styles.echeanceIconeAujourdhui]}>
+        <Icone
+          nom="calendar-outline"
+          taille={22}
+          couleur={estAujourdhui ? theme.couleurs.blanc : theme.couleurs.primaire}
+        />
+      </View>
+      <View style={styles.echeanceTextes}>
+        <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_PROCHAINE_ECHEANCE}</Text>
+        <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{quand}</Text>
+      </View>
+      <View style={styles.echeanceDroite}>
+        <Text style={[theme.typographie.montantPetit, styles.textePrimaire]}>{montant}</Text>
+        {estAujourdhui ? <Pastille libelle={LIB_A_PAYER} couleur={theme.couleurs.primaire} /> : null}
+      </View>
+      <Icone nom="chevron-forward" taille={18} couleur={theme.couleurs.texteSecondaire} />
+    </Carte>
   );
 }
 
@@ -162,15 +224,41 @@ function EnTete({ prenom, salutation, nonLues }: { prenom: string; salutation: s
   return (
     <View style={styles.entete}>
       <Pressable onLongPress={ouvrirOutilsTest} delayLongPress={800} hitSlop={4} style={styles.enteteGauche}>
-        <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]} maxFontSizeMultiplier={1.2}>{salutation},</Text>
-        <Text style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{prenom}</Text>
+        <Text style={[theme.typographie.corps2, styles.texteSecondaire]} maxFontSizeMultiplier={1.2}>
+          {salutation},
+        </Text>
+        <Text style={[theme.typographie.titre, styles.textePrimaire]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {prenom}
+        </Text>
       </Pressable>
       <View style={styles.enteteDroite}>
-        <Pressable onPress={() => router.push("/notifications")} hitSlop={10} style={styles.cloche} accessibilityLabel="Notifications">
-          <Icone nom="notifications-outline" taille={24} couleur={theme.couleurs.textePrimaire} />
-          {nonLues > 0 ? <View style={styles.pastille}><Text style={styles.pastilleTexte}>{nonLues > 9 ? "9+" : nonLues}</Text></View> : null}
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            router.push("/notifications");
+          }}
+          hitSlop={6}
+          style={({ pressed }) => [styles.boutonRond, pressed && styles.presse]}
+          accessibilityRole="button"
+          accessibilityLabel={LIB_NOTIFICATIONS_NON_LUES(nonLues)}
+        >
+          <Icone nom="notifications-outline" taille={22} couleur={theme.couleurs.textePrimaire} />
+          {nonLues > 0 ? (
+            <View style={styles.pastille}>
+              <Text style={styles.pastilleTexte}>{nonLues > 9 ? "9+" : nonLues}</Text>
+            </View>
+          ) : null}
         </Pressable>
-        <Pressable onPress={() => { hapticSelection(); router.push("/profil"); }} hitSlop={10} accessibilityLabel="Profil">
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            router.push("/profil");
+          }}
+          hitSlop={6}
+          style={({ pressed }) => pressed && styles.presse}
+          accessibilityRole="button"
+          accessibilityLabel={LIB_MON_PROFIL}
+        >
           <Avatar nom={prenom} />
         </Pressable>
       </View>
@@ -182,20 +270,7 @@ function Avatar({ nom }: { nom: string }) {
   const initiale = (nom[0] ?? "?").toUpperCase();
   return (
     <View style={styles.avatar}>
-      <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.primaireFonce }]}>{initiale}</Text>
-    </View>
-  );
-}
-
-function SectionTitre({ titre, actionLabel, onAction }: { titre: string; actionLabel?: string; onAction?: () => void }) {
-  return (
-    <View style={styles.sectionTitre}>
-      <Text style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire }]}>{titre}</Text>
-      {actionLabel ? (
-        <Pressable onPress={onAction} hitSlop={8}>
-          <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.primaire }]}>{actionLabel}</Text>
-        </Pressable>
-      ) : null}
+      <Text style={[theme.typographie.titre3, { color: theme.couleurs.primaireFonce }]}>{initiale}</Text>
     </View>
   );
 }
@@ -206,6 +281,12 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     gap: theme.espacements.interBloc,
     paddingBottom: 12,
+  },
+  textePrimaire: {
+    color: theme.couleurs.textePrimaire,
+  },
+  texteSecondaire: {
+    color: theme.couleurs.texteSecondaire,
   },
   entete: {
     flexDirection: "row",
@@ -220,16 +301,24 @@ const styles = StyleSheet.create({
   enteteDroite: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
-  cloche: {
-    position: "relative",
-    padding: 4,
+  boutonRond: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.couleurs.surface,
+    ...theme.ombres.carte,
+  },
+  presse: {
+    opacity: 0.7,
   },
   pastille: {
     position: "absolute",
-    top: 0,
-    right: 0,
+    top: 6,
+    right: 6,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -237,48 +326,52 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: theme.couleurs.surface,
   },
   pastilleTexte: {
     ...theme.typographie.legende2,
-    color: "#FFFFFF",
+    color: theme.couleurs.blanc,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.couleurs.primaireTresClair,
     alignItems: "center",
     justifyContent: "center",
   },
-  carteErreur: {
-    padding: 0,
-  },
   repartition: {
     marginTop: -4,
   },
-  echeance: {},
-  echeanceLigne: {
+  echeance: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
+    gap: 12,
+    paddingVertical: 16,
   },
-  echeanceGauche: {
-    flexDirection: "row",
+  echeanceAujourdhui: {
+    backgroundColor: theme.couleurs.primaireTresClair,
+  },
+  echeanceIcone: {
+    width: 44,
+    height: 44,
+    borderRadius: theme.rayons.pastille,
+    backgroundColor: theme.couleurs.primaireTresClair,
     alignItems: "center",
-    gap: 10,
+    justifyContent: "center",
+  },
+  echeanceIconeAujourdhui: {
+    backgroundColor: theme.couleurs.primaire,
+  },
+  echeanceTextes: {
     flex: 1,
     minWidth: 0,
+    gap: 2,
   },
   echeanceDroite: {
     alignItems: "flex-end",
-    gap: 2,
+    gap: 4,
     flexShrink: 0,
-  },
-  sectionTitre: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 4,
   },
 });

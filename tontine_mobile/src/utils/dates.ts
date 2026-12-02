@@ -117,3 +117,18 @@ export function formaterRelatif(iso: string): string {
   if (diffJours > 0 && diffJours < 7) return `il y a ${diffJours} jours`;
   return formaterDateCourte(iso);
 }
+
+/**
+ * Libellé d'un jour pour regrouper des opérations : "Aujourd'hui", "Hier",
+ * sinon "jeu. 12 nov". Basé sur les jours calendaires du Bénin.
+ */
+export function formaterJourGroupe(iso: string, libAujourdhui: string, libHier: string): string {
+  const cCible = composantsDepuisIso(iso);
+  const cNow = maintenantComposants();
+  const diffJours = Math.round(
+    (Date.UTC(cNow.annee, cNow.mois, cNow.jour) - Date.UTC(cCible.annee, cCible.mois, cCible.jour)) / 86_400_000,
+  );
+  if (diffJours === 0) return libAujourdhui;
+  if (diffJours === 1) return libHier;
+  return formaterJourDateCourte(iso);
+}

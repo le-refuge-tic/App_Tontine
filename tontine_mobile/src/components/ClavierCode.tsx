@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
 import { hapticSelection, hapticErreur } from "@/utils/haptics";
-import { Icone, type NomIcone } from "./Icone";
+import { Icone } from "./Icone";
 
 interface Props {
   /** Nombre de chiffres (4 à 6). */
@@ -20,16 +20,12 @@ const TOUCHES: (string | null)[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9",
 
 export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur, cleReinit }: Props) {
   const [code, setCode] = useState("");
-
-  useEffect(() => {
+  // Réinitialise la saisie quand `cleReinit` change (sans effet : ajustement au rendu).
+  const [cleVue, setCleVue] = useState(cleReinit);
+  if (cleVue !== cleReinit) {
+    setCleVue(cleReinit);
     setCode("");
-  }, [cleReinit]);
-
-  useEffect(() => {
-    if (code.length === longueur) {
-      onComplet(code);
-    }
-  }, [code, longueur, onComplet]);
+  }
 
   useEffect(() => {
     if (erreur) hapticErreur();
@@ -38,7 +34,10 @@ export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur,
   const taper = (t: string) => {
     if (code.length >= longueur) return;
     hapticSelection();
-    setCode((c) => c + t);
+    const suivant = code + t;
+    setCode(suivant);
+    // Envoi une seule fois, au dernier chiffre tapé.
+    if (suivant.length === longueur) onComplet(suivant);
   };
 
   const effacer = () => {

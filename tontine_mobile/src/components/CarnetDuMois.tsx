@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
+import {
+  LIB_AUJOURDHUI,
+  LIB_LEGENDE_A_PAYER,
+  LIB_LEGENDE_HORS_CYCLE,
+  LIB_LEGENDE_PAYE,
+  LIB_LEGENDE_PERDU,
+  LIB_LEGENDE_RATTRAPE,
+} from "@/constants/libelles";
 import { dateJourBeninISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
@@ -150,7 +158,7 @@ function CelluleHorsCycle({ numeroJour, taille }: { numeroJour: number; taille: 
           },
         ]}
       >
-        <Text style={[theme.typographie.corpsMedium, { color: "#FFFFFF" }]}>
+        <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.blanc }]}>
           {numeroJour}
         </Text>
       </View>
@@ -189,7 +197,7 @@ function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onA
       case "paye":
         fond = c.primaire;
         bordure = c.primaire;
-        texteCouleur = "#FFFFFF";
+        texteCouleur = theme.couleurs.blanc;
         avecCoche = true;
         break;
       case "rattrape":
@@ -246,14 +254,14 @@ function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onA
 
 function Legende({ avecHorsCycle }: { avecHorsCycle: boolean }) {
   const items: { couleur: string; libelle: string; contour?: boolean }[] = [
-    { couleur: theme.couleurs.primaire, libelle: "Payé" },
-    { couleur: theme.couleurs.primaireTresClair, libelle: "Rattrapé" },
-    { couleur: theme.couleurs.bordure, libelle: "À payer", contour: true },
-    { couleur: theme.couleurs.primaire, libelle: "Aujourd'hui", contour: true },
-    { couleur: theme.couleurs.grisPerdu, libelle: "Perdu" },
+    { couleur: theme.couleurs.primaire, libelle: LIB_LEGENDE_PAYE },
+    { couleur: theme.couleurs.primaireTresClair, libelle: LIB_LEGENDE_RATTRAPE },
+    { couleur: theme.couleurs.bordure, libelle: LIB_LEGENDE_A_PAYER, contour: true },
+    { couleur: theme.couleurs.primaire, libelle: LIB_AUJOURDHUI, contour: true },
+    { couleur: theme.couleurs.grisPerdu, libelle: LIB_LEGENDE_PERDU },
   ];
   if (avecHorsCycle) {
-    items.push({ couleur: theme.couleurs.grisPerdu, libelle: "Hors cycle" });
+    items.push({ couleur: theme.couleurs.grisPerdu, libelle: LIB_LEGENDE_HORS_CYCLE });
   }
   return (
     <View style={styles.legende}>

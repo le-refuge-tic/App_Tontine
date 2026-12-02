@@ -9,11 +9,13 @@ import { Bouton } from "@/components/Bouton";
 import { Icone } from "@/components/Icone";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatErreur } from "@/components/EtatErreur";
+import { ChampMontant } from "@/components/ChampMontant";
+import { CarteMoyenPaiement } from "@/components/ElementsRetrait";
+import { EcranAttentePaiement, EcranDelaiPaiement, EcranSuccesPaiement } from "@/components/EtatsPaiement";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
 import {
   MOYEN_PAIEMENT,
-  MENTION_FRAIS_FEDAPAY,
   POLLING_TRANSACTION_INTERVAL_MS,
   POLLING_TRANSACTION_DUREE_MAX_MS,
 } from "@/constants/app";
@@ -26,6 +28,19 @@ import {
   LIB_PROJET_CREE,
   LIB_PROJET_CREE_ZERO,
   LIB_DEPOSER,
+  LIB_CREER_ET_PAYER,
+  LIB_CREER_ET_PAYER_MONTANT,
+  LIB_ERREUR_MONTANT_ENTIER,
+  LIB_ERREUR_NOM_PROJET,
+  LIB_ERREUR_OBJECTIF_ENTIER,
+  LIB_ERREUR_OBJECTIF_OBLIGATOIRE,
+  LIB_EXEMPLE_NOM_PROJET,
+  LIB_EXEMPLE_OBJECTIF,
+  LIB_EXEMPLE_PREMIER_DEPOT,
+  LIB_MOYEN_PAIEMENT,
+  LIB_PROJET_TIMEOUT_MSG,
+  LIB_VOIR_LE_PROJET,
+  LIB_VOIR_MES_PROJETS,
 } from "@/constants/libelles";
 import { useCreerEpargne } from "@/hooks/useRequetes";
 import { transactions, ErreurApi } from "@/api";
@@ -49,19 +64,19 @@ function valider(
 ): Record<string, string> {
   const errs: Record<string, string> = {};
   if (nom.trim().length < 2 || nom.trim().length > 100) {
-    errs.nom = "Le nom doit comporter entre 2 et 100 caractères.";
+    errs.nom = LIB_ERREUR_NOM_PROJET;
   }
   const montantN = Number(montant);
   if (!Number.isInteger(montantN) || montantN < 1) {
-    errs.montant = "Le montant doit être un entier ≥ 1.";
+    errs.montant = LIB_ERREUR_MONTANT_ENTIER;
   }
   // Objectif obligatoire.
   if (objectif.trim() === "") {
-    errs.objectif = "L'objectif est obligatoire.";
+    errs.objectif = LIB_ERREUR_OBJECTIF_OBLIGATOIRE;
   } else {
     const objectifN = Number(objectif);
     if (!Number.isInteger(objectifN) || objectifN < 1) {
-      errs.objectif = "L'objectif doit être un entier ≥ 1.";
+      errs.objectif = LIB_ERREUR_OBJECTIF_ENTIER;
     }
   }
   return errs;
@@ -168,101 +183,28 @@ export default function NouveauProjet() {
 
   // ── Écrans de flux ─────────────────────────────────────────────────────
 
-  if (etat === "attente_paiement" || etat === "attente_confirmation") {
-    return (
-      <Ecran defilement={false}>
-        <View style={styles.centré}>
-          <Icone nom="time-outline" taille={56} couleur={theme.couleurs.primaire} />
-          <Text
-            style={[
-              theme.typographie.titre2,
-              { color: theme.couleurs.textePrimaire, textAlign: "center" },
-            ]}
-          >
-            {etat === "attente_paiement"
-              ? "Validez le paiement sur votre téléphone"
-              : "Vérification en cours…"}
-          </Text>
-          {transactionEnCours ? (
-            <Text
-              style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}
-            >
-              {formaterFCFA(transactionEnCours.montant)}
-            </Text>
-          ) : null}
-        </View>
-      </Ecran>
-    );
-  }
+  const allerAuxProjets = () => router.replace("/(tabs)/projets");
 
+  if (etat === "attente_paiement" || etat === "attente_confirmation") {
+    return <EcranAttentePaiement enAttentePaiement={etat === "attente_paiement"} transaction={transactionEnCours} />;
+  }
   if (etat === "timeout") {
     return (
-      <Ecran defilement={false}>
-        <View style={styles.centré}>
-          <Icone nom="hourglass-outline" taille={56} couleur={theme.couleurs.or} />
-          <Text
-            style={[
-              theme.typographie.titre2,
-              { color: theme.couleurs.textePrimaire, textAlign: "center" },
-            ]}
-          >
-            Paiement en attente de confirmation
-          </Text>
-          <Text
-            style={[
-              theme.typographie.corps2,
-              { color: theme.couleurs.texteSecondaire, textAlign: "center" },
-            ]}
-          >
-            Votre opérateur n'a pas encore confirmé. Vérifiez plus tard dans votre liste de projets.
-          </Text>
-          <Bouton
-            libelle="Voir mes projets"
-            onPress={() => router.replace("/(tabs)/projets")}
-            iconeGauche="wallet-outline"
-          />
-        </View>
-      </Ecran>
+      <EcranDelaiPaiement
+        message={LIB_PROJET_TIMEOUT_MSG}
+        onRetour={allerAuxProjets}
+        libelleRetour={LIB_VOIR_MES_PROJETS}
+      />
     );
   }
-
   if (etat === "succes" && transactionEnCours) {
     return (
-      <Ecran defilement={false}>
-        <View style={styles.centré}>
-          <View style={styles.rondeSucces}>
-            <Icone nom="checkmark" taille={40} couleur="#FFFFFF" />
-          </View>
-          <Text
-            style={[
-              theme.typographie.titre2,
-              { color: theme.couleurs.textePrimaire, textAlign: "center" },
-            ]}
-          >
-            {LIB_PROJET_CREE}
-          </Text>
-          <Text
-            style={[
-              theme.typographie.montantGrand,
-              { color: theme.couleurs.primaire, textAlign: "center" },
-            ]}
-          >
-            {formaterFCFA(transactionEnCours.montant)}
-          </Text>
-          <Bouton
-            libelle="Voir le projet"
-            onPress={() => {
-              if (epargneCreee) {
-                router.replace(`/projets/${epargneCreee.id}`);
-              } else {
-                router.replace("/(tabs)/projets");
-              }
-            }}
-            iconeGauche="arrow-forward-outline"
-            style={{ marginTop: 8 }}
-          />
-        </View>
-      </Ecran>
+      <EcranSuccesPaiement
+        transaction={transactionEnCours}
+        titre={LIB_PROJET_CREE}
+        libelleBouton={LIB_VOIR_LE_PROJET}
+        onTerminer={() => (epargneCreee ? router.replace(`/projets/${epargneCreee.id}`) : allerAuxProjets())}
+      />
     );
   }
 
@@ -270,127 +212,74 @@ export default function NouveauProjet() {
   if (etat === "succes_zero" && epargneCreee) {
     return (
       <Ecran defilement={false}>
-        <View style={styles.centré}>
-          <Icone
-            nom="alert-circle-outline"
-            taille={56}
-            couleur={theme.couleurs.avertissement}
-          />
-          <Text
-            style={[
-              theme.typographie.titre2,
-              { color: theme.couleurs.textePrimaire, textAlign: "center" },
-            ]}
-          >
-            {LIB_PROJET_CREE}
-          </Text>
-          <Text
-            style={[
-              theme.typographie.corps2,
-              { color: theme.couleurs.texteSecondaire, textAlign: "center" },
-            ]}
-          >
-            {LIB_PROJET_CREE_ZERO}
-          </Text>
+        <View style={styles.centre}>
+          <View style={styles.rondeAvertissement}>
+            <Icone nom="alert-circle-outline" taille={36} couleur={theme.couleurs.avertissement} />
+          </View>
+          <Text style={[theme.typographie.titre2, styles.titreCentre]}>{LIB_PROJET_CREE}</Text>
+          <Text style={[theme.typographie.corps2, styles.messageCentre]}>{LIB_PROJET_CREE_ZERO}</Text>
           <Bouton
             libelle={LIB_DEPOSER}
-            onPress={() => router.replace(`/projets/${epargneCreee.id}-deposer`)}
+            onPress={() => router.replace(`/projets/${epargneCreee.id}/deposer`)}
             iconeGauche="add-circle-outline"
           />
-          <Bouton
-            libelle="Voir mes projets"
-            variante="secondaire"
-            onPress={() => router.replace("/(tabs)/projets")}
-          />
+          <Bouton libelle={LIB_VOIR_MES_PROJETS} variante="secondaire" onPress={allerAuxProjets} />
         </View>
       </Ecran>
     );
   }
 
   // ── Formulaire ─────────────────────────────────────────────────────────
+  const montantNombre = Number(montant) || 0;
 
   return (
     <Ecran paddingBas={24}>
       <View style={styles.contenu}>
         <BandeauRetour titre={LIB_NOUVEAU_PROJET} />
 
-        <Champ
-          label={LIB_NOM_PROJET}
-          value={nom}
-          onChangeText={setNom}
-          placeholder="Ex. Achat moto"
-          autoCapitalize="sentences"
-          maxLength={100}
-          erreur={erreurs.nom}
-          iconeGauche="pencil-outline"
-        />
+        <Carte style={styles.carte}>
+          <Champ
+            label={LIB_NOM_PROJET}
+            value={nom}
+            onChangeText={setNom}
+            placeholder={LIB_EXEMPLE_NOM_PROJET}
+            autoCapitalize="sentences"
+            maxLength={100}
+            erreur={erreurs.nom}
+            iconeGauche="pencil-outline"
+          />
+          <View>
+            <ChampMontant
+              label={LIB_OBJECTIF}
+              valeur={objectif}
+              onChange={setObjectif}
+              placeholder={LIB_EXEMPLE_OBJECTIF}
+              erreur={erreurs.objectif}
+            />
+            <Text style={[theme.typographie.legende, styles.aide]}>{LIB_OBJECTIF_AIDE}</Text>
+          </View>
+        </Carte>
 
-        <Champ
-          label={LIB_OBJECTIF}
-          value={objectif}
-          onChangeText={setObjectif}
-          placeholder="Ex. 100000"
-          clavier="number-pad"
-          erreur={erreurs.objectif}
-          iconeGauche="flag-outline"
-        />
-        <Text
-          style={[
-            theme.typographie.corps2,
-            styles.aideObjectif,
-          ]}
-        >
-          {LIB_OBJECTIF_AIDE}
-        </Text>
-
-        <Champ
-          label={LIB_MONTANT_INITIAL}
-          value={montant}
-          onChangeText={setMontant}
-          placeholder="Ex. 5000"
-          clavier="number-pad"
-          erreur={erreurs.montant}
-          iconeGauche="cash-outline"
-        />
+        <Carte style={styles.carte}>
+          <ChampMontant
+            label={LIB_MONTANT_INITIAL}
+            valeur={montant}
+            onChange={setMontant}
+            placeholder={LIB_EXEMPLE_PREMIER_DEPOT}
+            erreur={erreurs.montant}
+          />
+        </Carte>
 
         {erreurs._serveur ? (
           <Carte>
-            <EtatErreur
-              message={erreurs._serveur}
-              onReessayer={() => setErreurs({})}
-            />
+            <EtatErreur message={erreurs._serveur} onReessayer={() => setErreurs({})} />
           </Carte>
         ) : null}
 
-        {/* Moyen de paiement */}
-        <Carte style={styles.paiement}>
-          <View style={styles.paiementLigne}>
-            <Icone
-              nom="phone-portrait-outline"
-              taille={20}
-              couleur={theme.couleurs.primaire}
-            />
-            <Text
-              style={[
-                theme.typographie.corps2Medium,
-                { color: theme.couleurs.textePrimaire, flex: 1 },
-              ]}
-            >
-              Moyen de paiement : {MOYEN_PAIEMENT}
-            </Text>
-          </View>
-          <Text
-            style={[
-              theme.typographie.corps2,
-              { color: theme.couleurs.texteSecondaire },
-            ]}
-          >
-            {MENTION_FRAIS_FEDAPAY}
-          </Text>
-        </Carte>
+        <CarteMoyenPaiement titre={LIB_MOYEN_PAIEMENT(MOYEN_PAIEMENT)} />
 
         <Bouton
-          libelle="Créer et payer"
+          libelle={montantNombre > 0 ? LIB_CREER_ET_PAYER_MONTANT(formaterFCFA(montantNombre)) : LIB_CREER_ET_PAYER}
           onPress={soumettre}
           chargement={creerEpargne.isPending}
           iconeGauche="card-outline"
@@ -404,35 +293,37 @@ const styles = StyleSheet.create({
   contenu: {
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 12,
-    gap: theme.espacements.interChamp,
+    gap: theme.espacements.interBloc,
     paddingBottom: 24,
   },
-  aideObjectif: {
+  carte: {
+    gap: theme.espacements.interChamp,
+  },
+  aide: {
     color: theme.couleurs.texteSecondaire,
-    marginTop: -8,
+    marginTop: 6,
   },
-  paiement: {
-    gap: 8,
-    marginTop: 4,
-  },
-  paiementLigne: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  centré: {
+  centre: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
     gap: 16,
   },
-  rondeSucces: {
+  rondeAvertissement: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: theme.couleurs.succes,
+    backgroundColor: theme.couleurs.orClair,
     alignItems: "center",
     justifyContent: "center",
+  },
+  titreCentre: {
+    color: theme.couleurs.textePrimaire,
+    textAlign: "center",
+  },
+  messageCentre: {
+    color: theme.couleurs.texteSecondaire,
+    textAlign: "center",
   },
 });

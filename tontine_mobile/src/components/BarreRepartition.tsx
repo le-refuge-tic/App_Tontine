@@ -1,5 +1,6 @@
 import { StyleSheet, View, Text } from "react-native";
 import { theme } from "@/theme";
+import { LIB_BLOQUE, LIB_FONDS_CAISSE, LIB_RETIRABLE } from "@/constants/libelles";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 
 interface Props {
@@ -16,9 +17,9 @@ interface Segment {
 
 export function BarreRepartition({ retirable, fondsCaisse, bloque }: Props) {
   const segments: Segment[] = [
-    { couleur: theme.couleurs.primaire, libelle: "Retirable", montant: retirable },
-    { couleur: theme.couleurs.or, libelle: "Fonds de caisse retenu", montant: fondsCaisse },
-    { couleur: theme.couleurs.grisPerdu, libelle: "Bloqué", montant: bloque },
+    { couleur: theme.couleurs.primaire, libelle: LIB_RETIRABLE, montant: retirable },
+    { couleur: theme.couleurs.or, libelle: LIB_FONDS_CAISSE, montant: fondsCaisse },
+    { couleur: theme.couleurs.grisPerdu, libelle: LIB_BLOQUE, montant: bloque },
   ];
 
   const total = segments.reduce((s, seg) => s + (seg.montant ?? 0), 0);

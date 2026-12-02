@@ -2,29 +2,35 @@ import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
+import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
+import { Icone } from "@/components/Icone";
+import { Pastille } from "@/components/Pastille";
 import { BarreProgression } from "@/components/BarreProgression";
-import { CarteSquelette } from "@/components/Squelette";
+import { SqueletteProjet } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { useEpargnes } from "@/hooks/useRequetes";
 import { formaterFCFA } from "@/utils/formaterFCFA";
+import { couleurStatutProjet, libelleStatutProjet, rangStatutProjet } from "@/utils/statutProjet";
 import {
-  LIB_PROJETS,
-  LIB_NOUVEAU_PROJET,
   LIB_AUCUN_PROJET,
   LIB_AUCUN_PROJET_MSG,
-  LIB_STATUT_ACTIF,
-  LIB_STATUT_RETIRE,
-  LIB_STATUT_CLOTURE,
-  LIB_OBJECTIF_COURT,
+  LIB_ERREUR_PROJETS,
+  LIB_NOUVEAU_PROJET,
   LIB_OBJECTIF_ATTEINT_BADGE,
+  LIB_OUVRIR_PROJET,
+  LIB_PROJETS,
+  LIB_PROJETS_SOUS_TITRE,
   LIB_RESTE_A_ATTEINDRE,
+  LIB_SUR_OBJECTIF,
 } from "@/constants/libelles";
 import type { EpargneVue } from "@/api/types";
+
+const DELAI_ENTREE_CARTE_MS = 60;
 
 export default function Projets() {
   const epargnes = useEpargnes();
@@ -36,62 +42,55 @@ export default function Projets() {
     setRafraichit(false);
   };
 
+  // Projets actifs d'abord (tri stable : l'ordre du serveur est conservé sinon).
+  const projets = [...(epargnes.data ?? [])].sort((a, b) => rangStatutProjet(a.statut) - rangStatutProjet(b.statut));
+  const allerNouveau = () => router.push("/projets/nouveau");
+
   return (
     <SafeAreaView style={styles.racine} edges={["top"]}>
       <View style={styles.entete}>
-        <Text style={[theme.typographie.titre3, styles.titre]} numberOfLines={1}>
-          {LIB_PROJETS}
-        </Text>
-        <Bouton
-          libelle={LIB_NOUVEAU_PROJET}
-          onPress={() => router.push("/projets/nouveau")}
-          iconeGauche="add-outline"
-          plein={false}
-          style={styles.boutonNouveau}
+        <EnTeteEcran
+          titre={LIB_PROJETS}
+          sousTitre={LIB_PROJETS_SOUS_TITRE}
+          action={
+            projets.length > 0 ? (
+              <Bouton libelle={LIB_NOUVEAU_PROJET} onPress={allerNouveau} iconeGauche="add" plein={false} />
+            ) : undefined
+          }
         />
       </View>
 
       <ScrollView
         contentContainerStyle={styles.liste}
         refreshControl={
-          <RefreshControl
-            refreshing={rafraichit}
-            onRefresh={rafraichir}
-            tintColor={theme.couleurs.primaire}
-          />
+          <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
         }
         showsVerticalScrollIndicator={false}
       >
         {epargnes.isPending ? (
-          <View style={styles.squelettes}>
-            <CarteSquelette />
-            <CarteSquelette />
-          </View>
+          <>
+            <SqueletteProjet />
+            <SqueletteProjet />
+          </>
         ) : epargnes.isError ? (
-          <EtatErreur
-            message="Impossible de charger vos projets."
-            onReessayer={() => epargnes.refetch()}
-          />
-        ) : (epargnes.data ?? []).length === 0 ? (
-          <EtatVide
-            icone="wallet-outline"
-            titre={LIB_AUCUN_PROJET}
-            message={LIB_AUCUN_PROJET_MSG}
-            action={
-              <Bouton
-                libelle={LIB_NOUVEAU_PROJET}
-                onPress={() => router.push("/projets/nouveau")}
-                iconeGauche="add-outline"
-                style={{ marginTop: 12 }}
-              />
-            }
-          />
+          <EtatErreur message={LIB_ERREUR_PROJETS} onReessayer={() => epargnes.refetch()} />
+        ) : projets.length === 0 ? (
+          <Carte>
+            <EtatVide
+              icone="wallet-outline"
+              titre={LIB_AUCUN_PROJET}
+              message={LIB_AUCUN_PROJET_MSG}
+              action={
+                <Bouton libelle={LIB_NOUVEAU_PROJET} onPress={allerNouveau} iconeGauche="add" style={styles.boutonVide} />
+              }
+            />
+          </Carte>
         ) : (
-          <Animated.View entering={FadeIn.duration(300)} style={styles.cartes}>
-            {(epargnes.data ?? []).map((e) => (
-              <CarteProjet key={e.id} epargne={e} />
-            ))}
-          </Animated.View>
+          projets.map((e, i) => (
+            <Animated.View key={e.id} entering={FadeInDown.duration(320).delay(i * DELAI_ENTREE_CARTE_MS)}>
+              <CarteProjet epargne={e} />
+            </Animated.View>
+          ))
         )}
       </ScrollView>
     </SafeAreaView>
@@ -99,80 +98,57 @@ export default function Projets() {
 }
 
 function CarteProjet({ epargne }: { epargne: EpargneVue }) {
-  const statut = libelleStatut(epargne.statut);
-  const couleurStatut =
-    epargne.statut === "active"
-      ? theme.couleurs.succes
-      : theme.couleurs.texteSecondaire;
   const objectifAtteint = epargne.apercu.objectifAtteint;
+  const estActif = epargne.statut === "active";
+  const couleurProgression = objectifAtteint ? theme.couleurs.or : theme.couleurs.primaire;
 
   return (
     <Carte
       onPress={() => router.push(`/projets/${epargne.id}`)}
-      style={styles.carteProjet}
+      accessibilityLabel={LIB_OUVRIR_PROJET(epargne.nom)}
+      style={estActif ? styles.carteProjet : { ...styles.carteProjet, ...styles.carteInactive }}
     >
-      {/* En-tête : nom + pastilles statut */}
       <View style={styles.carteTete}>
-        <Text
-          style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire, flex: 1 }]}
-          numberOfLines={1}
-        >
+        <View style={[styles.iconeProjet, objectifAtteint && styles.iconeProjetAtteint]}>
+          <Icone
+            nom={objectifAtteint ? "trophy-outline" : "flag-outline"}
+            taille={20}
+            couleur={objectifAtteint ? theme.couleurs.or : theme.couleurs.primaire}
+          />
+        </View>
+        <Text style={[theme.typographie.titre3, styles.nom]} numberOfLines={1}>
           {epargne.nom}
         </Text>
-        <View style={[styles.pastilleStatut, { backgroundColor: couleurStatut + "22" }]}>
-          <Text style={[theme.typographie.legende, { color: couleurStatut }]}>{statut}</Text>
-        </View>
+        <Icone nom="chevron-forward" taille={18} couleur={theme.couleurs.texteSecondaire} />
       </View>
 
-      {/* Badge objectif atteint */}
-      {objectifAtteint ? (
-        <View style={[styles.pastilleObjectif, { backgroundColor: theme.couleurs.or + "33" }]}>
-          <Text style={[theme.typographie.legende, { color: theme.couleurs.or }]}>
-            {LIB_OBJECTIF_ATTEINT_BADGE}
-          </Text>
-        </View>
-      ) : null}
+      <View style={styles.pastilles}>
+        <Pastille libelle={libelleStatutProjet(epargne.statut)} couleur={couleurStatutProjet(epargne.statut)} />
+        {objectifAtteint ? (
+          <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.or} fond={theme.couleurs.orClair} />
+        ) : null}
+      </View>
 
-      {/* Montant */}
-      <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.textePrimaire }]}>
-        {formaterFCFA(epargne.montant)}
-      </Text>
+      <View style={styles.montants}>
+        <Text style={[theme.typographie.montantMoyen, styles.textePrimaire]}>{formaterFCFA(epargne.montant)}</Text>
+        <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>
+          {LIB_SUR_OBJECTIF(formaterFCFA(epargne.objectifMontant))}
+        </Text>
+      </View>
 
-      {/* Objectif et barre de progression */}
-      <View style={styles.objectifBloc}>
-        <View style={styles.objectifLigne}>
-          <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>
-            {LIB_OBJECTIF_COURT} : {formaterFCFA(epargne.objectifMontant)}
+      <View style={styles.progression}>
+        <BarreProgression valeur={epargne.progressionPourcent / 100} couleurRemplissage={couleurProgression} hauteur={8} />
+        <View style={styles.progressionLigne}>
+          <Text style={[theme.typographie.legende, styles.texteSecondaire]}>
+            {objectifAtteint ? "" : `${LIB_RESTE_A_ATTEINDRE} : ${formaterFCFA(epargne.apercu.resteAAtteindre)}`}
           </Text>
-          <Text
-            style={[theme.typographie.corps2Medium, { color: theme.couleurs.primaire }]}
-          >
+          <Text style={[theme.typographie.corps2Medium, { color: couleurProgression }]}>
             {epargne.progressionPourcent} %
           </Text>
         </View>
-        <BarreProgression
-          valeur={epargne.progressionPourcent / 100}
-          couleurRemplissage={objectifAtteint ? theme.couleurs.or : theme.couleurs.primaire}
-        />
-        {!objectifAtteint ? (
-          <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>
-            {LIB_RESTE_A_ATTEINDRE} : {formaterFCFA(epargne.apercu.resteAAtteindre)}
-          </Text>
-        ) : null}
       </View>
     </Carte>
   );
-}
-
-function libelleStatut(statut: EpargneVue["statut"]): string {
-  switch (statut) {
-    case "active":
-      return LIB_STATUT_ACTIF;
-    case "retiree":
-      return LIB_STATUT_RETIRE;
-    case "cloturee":
-      return LIB_STATUT_CLOTURE;
-  }
 }
 
 const styles = StyleSheet.create({
@@ -181,56 +157,67 @@ const styles = StyleSheet.create({
     backgroundColor: theme.couleurs.fond,
   },
   entete: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 12,
-    paddingBottom: 10,
-    gap: 8,
-  },
-  titre: {
-    color: theme.couleurs.textePrimaire,
-    flex: 1,
-  },
-  boutonNouveau: {
-    flexShrink: 0,
+    paddingBottom: 8,
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    paddingBottom: 100,
-    flexGrow: 1,
+    paddingTop: 8,
+    paddingBottom: 110,
+    gap: theme.espacements.interCarte,
   },
-  squelettes: {
-    gap: theme.espacements.interBloc,
+  boutonVide: {
+    marginTop: 12,
   },
-  cartes: {
-    gap: theme.espacements.interBloc,
+  textePrimaire: {
+    color: theme.couleurs.textePrimaire,
+  },
+  texteSecondaire: {
+    color: theme.couleurs.texteSecondaire,
   },
   carteProjet: {
-    gap: 10,
+    gap: 12,
+  },
+  carteInactive: {
+    opacity: 0.75,
   },
   carteTete: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 12,
   },
-  pastilleStatut: {
-    borderRadius: theme.rayons.pilule,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    flexShrink: 0,
+  iconeProjet: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.rayons.pastille,
+    backgroundColor: theme.couleurs.primaireTresClair,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  pastilleObjectif: {
-    alignSelf: "flex-start",
-    borderRadius: theme.rayons.pilule,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+  iconeProjetAtteint: {
+    backgroundColor: theme.couleurs.orClair,
   },
-  objectifBloc: {
+  nom: {
+    color: theme.couleurs.textePrimaire,
+    flex: 1,
+    minWidth: 0,
+  },
+  pastilles: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 6,
   },
-  objectifLigne: {
+  montants: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  progression: {
+    gap: 6,
+  },
+  progressionLigne: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

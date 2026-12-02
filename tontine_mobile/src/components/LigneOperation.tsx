@@ -25,6 +25,7 @@ function apparencePour(type: TypeEcriture): Apparence {
       return primaire;
     case "fonds_caisse":
     case "retenue_epargne":
+    case "retenue_cotisation":
     case "pret_octroye":
     case "gage_bloque":
       return or;
@@ -32,6 +33,7 @@ function apparencePour(type: TypeEcriture): Apparence {
     case "retrait_epargne":
       return sortie;
     case "penalite":
+    case "penalite_cotisation":
       return { icone: "warning-outline", couleurIcone: c.avertissement, couleurFond: c.orClair };
     case "epargne":
       return { icone: "save-outline", couleurIcone: c.primaire, couleurFond: c.primaireTresClair };

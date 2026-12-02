@@ -45,6 +45,8 @@ import {
 import { validateSync } from 'class-validator';
 import { plainToClass } from 'class-transformer';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
+import { ApercuRetraitDto } from '../common/dto/apercu-retrait.dto';
+import { calculerRetraitAvecRetenue } from '../common/utils/retrait.util';
 
 // ─── Tokens TypeORM ───────────────────────────────────────────────────────────
 const EPARGNE_REPO = `${Epargne.name}Repository`;
@@ -629,6 +631,138 @@ describe('EpargneService', () => {
     const nomErrors = errors.filter((e) => e.property === 'nom');
     expect(nomErrors.length).toBeGreaterThan(0);
   });
+
+  // ─── GET /epargnes/:id/apercu-retrait ──────────────────────────────────────
+
+  it('apercuRetrait : objectif non atteint → pénalité 5 % sur le montant demandé', async () => {
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 20000, objectifMontant: 100000 }),
+    );
+    const apercu = await service.apercuRetrait(1, 1, { montant: 10000 });
+    expect(apercu).toEqual({
+      montant: 10000,
+      tauxApplicable: 5,
+      objectifAtteint: false,
+      retenue: 500,
+      frais: 0,
+      netEstime: 9500,
+      estRealisable: true,
+    });
+  });
+
+  it('apercuRetrait : objectif atteint (acquis) → retenue 2,75 %, arrondi supérieur', async () => {
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({
+        montant: 3000,
+        objectifMontant: 50000,
+        objectifAtteintLe: new Date('2026-11-03T09:10:00Z'),
+      }),
+    );
+    const apercu = await service.apercuRetrait(1, 1, { montant: 1001 });
+    expect(apercu.tauxApplicable).toBe(2.75);
+    expect(apercu.objectifAtteint).toBe(true);
+    // 1001 × 2,75 % = 27,5275 → 28
+    expect(apercu.retenue).toBe(28);
+    expect(apercu.netEstime).toBe(973);
+  });
+
+  it('apercuRetrait : total=true → calcul sur le solde entier, frais inclus', async () => {
+    parametresMock.getNumber.mockImplementation((cle: string) =>
+      Promise.resolve(
+        (
+          {
+            penalite_epargne_anticipee: 5,
+            retenue_epargne_echeance: 2.75,
+            pourcentage_frais_retrait: 1,
+          } as Record<string, number>
+        )[cle] ?? 0,
+      ),
+    );
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 20000, objectifMontant: 100000 }),
+    );
+    const apercu = await service.apercuRetrait(1, 1, { total: true });
+    expect(apercu.montant).toBe(20000);
+    expect(apercu.retenue).toBe(1000);
+    expect(apercu.frais).toBe(200);
+    expect(apercu.netEstime).toBe(18800);
+  });
+
+  it('apercuRetrait : net ≤ 0 → estRealisable false et netEstime 0', async () => {
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 5000, objectifMontant: 100000 }),
+    );
+    // 1 × 5 % = 0,05 → retenue arrondie à 1 → net 0
+    const apercu = await service.apercuRetrait(1, 1, { montant: 1 });
+    expect(apercu.estRealisable).toBe(false);
+    expect(apercu.netEstime).toBe(0);
+  });
+
+  it('apercuRetrait : 400 si ni montant ni total, ou les deux', async () => {
+    await expect(service.apercuRetrait(1, 1, {})).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(
+      service.apercuRetrait(1, 1, { montant: 100, total: true }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("apercuRetrait : 404 si l'épargne n'appartient pas au membre", async () => {
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 5000, membre: fabriqueMembre({ id: 99 }) }),
+    );
+    await expect(service.apercuRetrait(1, 1, { montant: 100 })).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('apercuRetrait : 422 si montant > solde, solde nul ou épargne inactive', async () => {
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 5000 }),
+    );
+    await expect(
+      service.apercuRetrait(1, 1, { montant: 5001 }),
+    ).rejects.toThrow(UnprocessableEntityException);
+
+    epargneRepoMock.findOne.mockResolvedValue(fabriqueEpargne({ montant: 0 }));
+    await expect(service.apercuRetrait(1, 1, { total: true })).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 5000, statut: StatutEpargne.CLOTUREE }),
+    );
+    await expect(service.apercuRetrait(1, 1, { montant: 100 })).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+  });
+
+  it('apercuRetrait : échoue si un taux manque dans ParametreSysteme (aucun taux en dur)', async () => {
+    parametresMock.getNumber.mockImplementation((cle: string) =>
+      cle === 'penalite_epargne_anticipee'
+        ? Promise.reject(new Error('Paramètre système introuvable'))
+        : Promise.resolve(0),
+    );
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ montant: 5000 }),
+    );
+    await expect(service.apercuRetrait(1, 1, { montant: 100 })).rejects.toThrow(
+      'Paramètre système introuvable',
+    );
+  });
+
+  it('ApercuRetraitDto : convertit les paramètres de requête (chaînes)', () => {
+    const ok = plainToClass(ApercuRetraitDto, { montant: '1500' });
+    expect(validateSync(ok)).toHaveLength(0);
+    expect(ok.montant).toBe(1500);
+
+    const total = plainToClass(ApercuRetraitDto, { total: 'true' });
+    expect(validateSync(total)).toHaveLength(0);
+    expect(total.total).toBe(true);
+
+    const invalide = plainToClass(ApercuRetraitDto, { montant: '12.5' });
+    expect(validateSync(invalide).length).toBeGreaterThan(0);
+  });
 });
 
 // ─── TransactionService.confirmerDepotEpargne ─────────────────────────────────
@@ -1135,5 +1269,25 @@ describe('WebhookFedapayService : idFedapay inconnu → ignoré, retourne 200', 
     );
     const result = await webhookService.traiter(rawBody, 'sig-fictive');
     expect(result).toEqual({ recu: true });
+  });
+});
+
+// ─── calculerRetraitAvecRetenue (fonction pure partagée aperçu / retrait) ────────
+describe('calculerRetraitAvecRetenue', () => {
+  it('retenue arrondie au supérieur, frais arrondis, net = montant − retenue − frais', () => {
+    expect(calculerRetraitAvecRetenue(10000, 2.75, 1)).toEqual({
+      retenue: 275,
+      frais: 100,
+      net: 9625,
+    });
+    expect(calculerRetraitAvecRetenue(999, 5, 0)).toEqual({
+      retenue: 50,
+      frais: 0,
+      net: 949,
+    });
+  });
+
+  it('net peut être nul ou négatif (le retrait réel le refuse)', () => {
+    expect(calculerRetraitAvecRetenue(1, 5, 0).net).toBe(0);
   });
 });

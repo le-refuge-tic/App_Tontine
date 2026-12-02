@@ -12,7 +12,7 @@ import {
   rapport,
   transactions,
 } from "@/api";
-import type { Regularite } from "@/api/types";
+import type { DemandeRetraitEpargne, Regularite } from "@/api/types";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
@@ -27,6 +27,12 @@ export const clesRequetes = {
   transaction: (id: number) => ["transaction", id] as const,
   epargnes: ["epargnes"] as const,
   epargne: (id: number) => ["epargnes", id] as const,
+  // Sous ["epargnes", id] : invalidée avec le projet après un retrait.
+  // Sous ["tableauBord"] : invalidée avec le solde après un retrait.
+  apercuRetraitCotisation: (demande: DemandeRetraitEpargne) =>
+    ["tableauBord", "apercuRetrait", "total" in demande ? "total" : demande.montant] as const,
+  apercuRetraitEpargne: (id: number, demande: DemandeRetraitEpargne) =>
+    ["epargnes", id, "apercuRetrait", "total" in demande ? "total" : demande.montant] as const,
 };
 
 // ── Lecture ────────────────────────────────────────────────────────────────
@@ -235,5 +241,48 @@ export function useModifierEpargne() {
       params: { nom?: string; objectifMontant?: number };
     }) => epargnes.modifierEpargne(id, params),
     onSuccess: () => invalider(),
+  });
+}
+
+/** Aperçu serveur d'un retrait de projet. `demande` null = pas de requête. */
+export function useApercuRetraitEpargne(id: number, demande: DemandeRetraitEpargne | null) {
+  const { estAuthentifie } = useAuth();
+  return useQuery({
+    queryKey: demande
+      ? clesRequetes.apercuRetraitEpargne(id, demande)
+      : (["epargnes", id, "apercuRetrait", "aucun"] as const),
+    queryFn: () => epargnes.apercuRetraitEpargne(id, demande!),
+    enabled: estAuthentifie && demande !== null,
+    // Pas de nouvel essai sur un 422 (montant invalide) : l'erreur est affichée.
+    retry: false,
+  });
+}
+
+export function useRetirerEpargne() {
+  const invalider = useInvaliderDonnees();
+  return useMutation({
+    mutationFn: ({
+      id,
+      demande,
+      jetonRetrait,
+    }: {
+      id: number;
+      demande: DemandeRetraitEpargne;
+      jetonRetrait: string;
+    }) => epargnes.retirerEpargne(id, demande, jetonRetrait),
+    onSuccess: () => invalider(),
+  });
+}
+
+/** Aperçu serveur d'un retrait de cotisation. `demande` null = pas de requête. */
+export function useApercuRetraitCotisation(demande: DemandeRetraitEpargne | null) {
+  const { estAuthentifie } = useAuth();
+  return useQuery({
+    queryKey: demande
+      ? clesRequetes.apercuRetraitCotisation(demande)
+      : (["tableauBord", "apercuRetrait", "aucun"] as const),
+    queryFn: () => retraits.apercuRetrait(demande!),
+    enabled: estAuthentifie && demande !== null,
+    retry: false,
   });
 }

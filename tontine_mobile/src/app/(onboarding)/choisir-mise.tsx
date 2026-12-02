@@ -9,6 +9,21 @@ import { Bouton } from "@/components/Bouton";
 import { Icone, type NomIcone } from "@/components/Icone";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
+import {
+  LIB_AJUSTER_PLUS_TARD,
+  LIB_A_CHAQUE_PAIEMENT,
+  LIB_CHOISIR_MA_MISE,
+  LIB_COMBIEN_COTISEZ,
+  LIB_COMMENCER_COTISATION,
+  LIB_ERREUR_DEMARRER_COTISATION,
+  LIB_FONDS_CAISSE_NON_RENDU,
+  LIB_NOTE_31_JOURS,
+  LIB_REGULARITE,
+  LIB_REGULARITE_JOUR,
+  LIB_REGULARITE_MOIS,
+  LIB_REGULARITE_SEMAINE,
+  LIB_VERROUILLE_CHAQUE_CYCLE,
+} from "@/constants/libelles";
 import { MISE_MINIMALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 import { useCreerSouscription } from "@/hooks/useRequetes";
@@ -17,9 +32,9 @@ import type { Regularite } from "@/api/types";
 import { hapticSucces } from "@/utils/haptics";
 
 const OPTIONS_REGULARITE: OptionSegmente[] = [
-  { valeur: "jour", libelle: "Jour" },
-  { valeur: "semaine", libelle: "Semaine" },
-  { valeur: "mois", libelle: "Mois" },
+  { valeur: "jour", libelle: LIB_REGULARITE_JOUR },
+  { valeur: "semaine", libelle: LIB_REGULARITE_SEMAINE },
+  { valeur: "mois", libelle: LIB_REGULARITE_MOIS },
 ];
 
 export default function ChoisirMise() {
@@ -41,7 +56,7 @@ export default function ChoisirMise() {
       // Ne pas naviguer ici : GateNavigation détecte la nouvelle souscription
       // dès que useEtatSouscription repasse à "oui" et redirige vers l'accueil.
     } catch (e) {
-      const msg = e instanceof ErreurApi ? e.message : "Impossible de démarrer la cotisation.";
+      const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_DEMARRER_COTISATION;
       afficher(msg, "erreur");
     }
   };
@@ -49,36 +64,36 @@ export default function ChoisirMise() {
   return (
     <Ecran>
       <View style={styles.contenu}>
-        <BandeauRetour titre="Choisir ma mise" />
+        <BandeauRetour titre={LIB_CHOISIR_MA_MISE} />
         <View style={styles.formulaire}>
-          <Text style={[theme.typographie.titre2, styles.titre]}>Combien cotisez-vous ?</Text>
+          <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_COMBIEN_COTISEZ}</Text>
           <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>
-            Vous pourrez ajuster plus tard.
+            {LIB_AJUSTER_PLUS_TARD}
           </Text>
 
           <SelecteurMise valeur={mise} onChange={setMise} minimum={MISE_MINIMALE} pas={PAS_MISE} puces={PUCES_MISE} />
 
           <Text style={[theme.typographie.corps2Medium, styles.label, { color: theme.couleurs.texteSecondaire }]}>
-            Régularité
+            {LIB_REGULARITE}
           </Text>
           <ControleSegmente options={OPTIONS_REGULARITE} valeur={regularite} onChange={(v) => setRegularite(v as Regularite)} />
 
           <Carte style={styles.recap}>
-            <LigneRecap icone="cash-outline" label="À chaque paiement" valeur={formaterFCFA(mise)} />
+            <LigneRecap icone="cash-outline" label={LIB_A_CHAQUE_PAIEMENT} valeur={formaterFCFA(mise)} />
             <View style={styles.separateur} />
-            <LigneRecap icone="lock-closed-outline" label="Fonds de caisse (non rendu)" valeur="Retenu chaque cycle" secondaire />
+            <LigneRecap icone="lock-closed-outline" label={LIB_FONDS_CAISSE_NON_RENDU} valeur={LIB_VERROUILLE_CHAQUE_CYCLE} secondaire />
           </Carte>
 
           <View style={styles.note}>
             <Icone nom="information-circle-outline" taille={18} couleur={theme.couleurs.texteSecondaire} />
             <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire, flex: 1 }]}>
-              Chaque mois compte 31 jours de paiement. Les mois plus courts ont un ou plusieurs jours doublés.
+              {LIB_NOTE_31_JOURS}
             </Text>
           </View>
         </View>
 
         <View style={styles.bas}>
-          <Bouton libelle="Commencer ma cotisation" chargement={creer.isPending} desactive={!miseValide} onPress={commencer} iconeDroite="arrow-forward-outline" />
+          <Bouton libelle={LIB_COMMENCER_COTISATION} chargement={creer.isPending} desactive={!miseValide} onPress={commencer} iconeDroite="arrow-forward-outline" />
         </View>
       </View>
     </Ecran>

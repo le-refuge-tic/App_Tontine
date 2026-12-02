@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { auth, getRefreshToken, getAccessToken, effacerJetons, definirRappelSessionPerdue } from "@/api";
+import { auth, getRefreshToken, effacerJetons, definirRappelSessionPerdue } from "@/api";
 import { EST_MODE_DEMO } from "@/constants/env";
 import { membreDemo } from "@/api/fixtures";
 import type { Membre } from "@/api/types";

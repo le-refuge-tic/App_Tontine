@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { theme } from "@/theme";
-import { MISE_MINIMALE } from "@/constants/app";
+import { LIB_MISE_MINIMALE_ERREUR, LIB_MONTANT_MISE } from "@/constants/libelles";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
@@ -48,7 +48,7 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
   /** Valide et propage la valeur numérique ; appelé à onBlur et par les boutons/puces. */
   const valider = (n: number) => {
     if (!Number.isFinite(n) || n < minimum) {
-      setErreur(`La mise minimale est de ${formaterFCFA(minimum)}`);
+      setErreur(LIB_MISE_MINIMALE_ERREUR(formaterFCFA(minimum)));
       // On ne modifie pas `valeur` : le parent garde sa dernière valeur valide.
       return;
     }
@@ -105,7 +105,6 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
 
   const moinsDesactive = valeur - pas < minimum;
   // La valeur affichée dans la carte récapitulative : valeur valide courante.
-  const valeurAffichee = texte === "" ? null : (Number.isFinite(parseInt(texte, 10)) && parseInt(texte, 10) >= minimum ? parseInt(texte, 10) : null);
 
   return (
     <View>
@@ -130,7 +129,7 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
               styles.valeur,
               { color: erreur ? theme.couleurs.danger : theme.couleurs.textePrimaire },
             ]}
-            accessibilityLabel="Montant de la mise"
+            accessibilityLabel={LIB_MONTANT_MISE}
             maxFontSizeMultiplier={1.2}
           />
           <Text

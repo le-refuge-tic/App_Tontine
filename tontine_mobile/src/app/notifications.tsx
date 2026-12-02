@@ -8,6 +8,12 @@ import { EtatErreur } from "@/components/EtatErreur";
 import { ListeSquelette } from "@/components/Squelette";
 import { Icone } from "@/components/Icone";
 import { theme } from "@/theme";
+import {
+  LIB_AUCUNE_NOTIFICATION,
+  LIB_AUCUNE_NOTIFICATION_MSG,
+  LIB_ERREUR_NOTIFICATIONS,
+  LIB_NOTIFICATIONS,
+} from "@/constants/libelles";
 import { useNotifications, useMarquerLue } from "@/hooks/useRequetes";
 import { formaterRelatif } from "@/utils/dates";
 import type { Notification } from "@/api/types";
@@ -26,12 +32,12 @@ export default function NotificationsEcran() {
   return (
     <SafeAreaView style={styles.racine} edges={["top"]}>
       <View style={styles.entete}>
-        <BandeauRetour titre="Notifications" />
+        <BandeauRetour titre={LIB_NOTIFICATIONS} />
       </View>
       {isPending ? (
         <View style={styles.corps}><ListeSquelette nombre={5} /></View>
       ) : isError ? (
-        <EtatErreur message="Impossible de charger les notifications." onReessayer={refetch} />
+        <EtatErreur message={LIB_ERREUR_NOTIFICATIONS} onReessayer={refetch} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.liste}
@@ -39,7 +45,7 @@ export default function NotificationsEcran() {
           showsVerticalScrollIndicator={false}
         >
           {(data ?? []).length === 0 ? (
-            <EtatVide icone="notifications-outline" titre="Aucune notification" message="Vos rappels et confirmations apparaîtront ici." />
+            <EtatVide icone="notifications-outline" titre={LIB_AUCUNE_NOTIFICATION} message={LIB_AUCUNE_NOTIFICATION_MSG} />
           ) : (
             (data ?? []).map((n) => (
               <Animated.View key={n.id} entering={FadeIn.duration(200)}>

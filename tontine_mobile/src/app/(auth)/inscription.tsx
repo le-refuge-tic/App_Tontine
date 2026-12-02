@@ -9,6 +9,25 @@ import { Icone } from "@/components/Icone";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
+import {
+  LIB_AU_MOINS_8,
+  LIB_BIENVENUE_PARMI_NOUS,
+  LIB_CREER_MON_COMPTE,
+  LIB_CRITERE_8,
+  LIB_CRITERE_CHIFFRE,
+  LIB_CRITERE_LETTRE,
+  LIB_ERREUR_INSCRIPTION,
+  LIB_ERREUR_MOT_DE_PASSE,
+  LIB_ERREUR_NOM,
+  LIB_ERREUR_NUMERO_INVALIDE,
+  LIB_ERREUR_TELEPHONE_10,
+  LIB_EXEMPLE_NOM,
+  LIB_EXEMPLE_TELEPHONE,
+  LIB_INSCRIPTION_SOUS_TITRE,
+  LIB_MOT_DE_PASSE,
+  LIB_NOM_COMPLET,
+  LIB_TELEPHONE,
+} from "@/constants/libelles";
 import { ErreurApi } from "@/api";
 import { normaliserTelephonePourEnvoi, validerTelephoneBenin, chiffresLocauxSaisis } from "@/utils/telephone";
 import { hapticErreur } from "@/utils/haptics";
@@ -33,18 +52,18 @@ export default function Inscription() {
     setErreurNom(null);
     setErreurPhone(null);
     setErreurPassword(null);
-    if (nom.trim().length < 2) { setErreurNom("Saisissez votre nom complet."); hapticErreur(); return; }
-    if (!validerTelephoneBenin(phone)) { setErreurPhone("Saisissez un numéro à 10 chiffres."); hapticErreur(); return; }
+    if (nom.trim().length < 2) { setErreurNom(LIB_ERREUR_NOM); hapticErreur(); return; }
+    if (!validerTelephoneBenin(phone)) { setErreurPhone(LIB_ERREUR_TELEPHONE_10); hapticErreur(); return; }
     const phoneNormalise = normaliserTelephonePourEnvoi(phone);
-    if (!phoneNormalise) { setErreurPhone("Numéro invalide."); hapticErreur(); return; }
-    if (!robuste) { setErreurPassword("Le mot de passe doit comporter 8 caractères, une lettre et un chiffre."); hapticErreur(); return; }
+    if (!phoneNormalise) { setErreurPhone(LIB_ERREUR_NUMERO_INVALIDE); hapticErreur(); return; }
+    if (!robuste) { setErreurPassword(LIB_ERREUR_MOT_DE_PASSE); hapticErreur(); return; }
 
     setEnvoi(true);
     try {
       await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password });
       router.push("/choisir-mise");
     } catch (e) {
-      const msg = e instanceof ErreurApi ? e.message : "Inscription impossible. Réessayez.";
+      const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_INSCRIPTION;
       setErreurPhone(msg);
       afficher(msg, "erreur");
     } finally {
@@ -55,24 +74,24 @@ export default function Inscription() {
   return (
     <Ecran>
       <View style={styles.contenu}>
-        <BandeauRetour titre="Créer mon compte" />
+        <BandeauRetour titre={LIB_CREER_MON_COMPTE} />
         <View style={styles.formulaire}>
-          <Text style={[theme.typographie.titre, styles.titre]}>Bienvenue parmi nous</Text>
+          <Text style={[theme.typographie.titre, styles.titre]}>{LIB_BIENVENUE_PARMI_NOUS}</Text>
           <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>
-            Quelques informations suffisent pour commencer.
+            {LIB_INSCRIPTION_SOUS_TITRE}
           </Text>
 
-          <Champ label="Nom complet" value={nom} onChangeText={setNom} placeholder="Koffi Adjovi" iconeGauche="person-outline" autoCapitalize="words" erreur={erreurNom} />
-          <Champ label="Téléphone" prefixe="+229 " clavier="number-pad" maxLength={10} value={phone} onChangeText={(t) => setPhone(chiffresLocauxSaisis(t))} placeholder="01 97 00 00 00" iconeGauche="call-outline" erreur={erreurPhone} />
-          <Champ label="Mot de passe" motDePasse value={password} onChangeText={setPassword} placeholder="Au moins 8 caractères" iconeGauche="lock-closed-outline" erreur={erreurPassword} />
+          <Champ label={LIB_NOM_COMPLET} value={nom} onChangeText={setNom} placeholder={LIB_EXEMPLE_NOM} iconeGauche="person-outline" autoCapitalize="words" erreur={erreurNom} />
+          <Champ label={LIB_TELEPHONE} prefixe="+229 " clavier="number-pad" maxLength={10} value={phone} onChangeText={(t) => setPhone(chiffresLocauxSaisis(t))} placeholder={LIB_EXEMPLE_TELEPHONE} iconeGauche="call-outline" erreur={erreurPhone} />
+          <Champ label={LIB_MOT_DE_PASSE} motDePasse value={password} onChangeText={setPassword} placeholder={LIB_AU_MOINS_8} iconeGauche="lock-closed-outline" erreur={erreurPassword} />
 
           <View style={styles.criteres}>
-            <Critere ok={okLong} texte="8 caractères minimum" />
-            <Critere ok={okLettre} texte="une lettre" />
-            <Critere ok={okChiffre} texte="un chiffre" />
+            <Critere ok={okLong} texte={LIB_CRITERE_8} />
+            <Critere ok={okLettre} texte={LIB_CRITERE_LETTRE} />
+            <Critere ok={okChiffre} texte={LIB_CRITERE_CHIFFRE} />
           </View>
 
-          <Bouton libelle="Créer mon compte" chargement={envoi} onPress={soumettre} style={styles.bouton} />
+          <Bouton libelle={LIB_CREER_MON_COMPTE} chargement={envoi} onPress={soumettre} style={styles.bouton} />
         </View>
       </View>
     </Ecran>

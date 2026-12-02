@@ -8,15 +8,16 @@ import { Bouton } from "@/components/Bouton";
 import { Icone } from "@/components/Icone";
 import { EtatErreur } from "@/components/EtatErreur";
 import { BarreProgression } from "@/components/BarreProgression";
+import { LigneApercu } from "@/components/LigneApercu";
+import { Pastille } from "@/components/Pastille";
+import { couleurStatutProjet, libelleStatutProjet } from "@/utils/statutProjet";
 import { CarteSquelette } from "@/components/Squelette";
+import { SqueletteProjet } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { useEpargne } from "@/hooks/useRequetes";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 import { formaterTaux } from "@/utils/formaterTaux";
 import {
-  LIB_STATUT_ACTIF,
-  LIB_STATUT_RETIRE,
-  LIB_STATUT_CLOTURE,
   LIB_OBJECTIF_COURT,
   LIB_MONTANT_EPARGNE,
   LIB_APERCU_TITRE,
@@ -28,13 +29,12 @@ import {
   LIB_NET_ESTIME,
   LIB_DEPOSER,
   LIB_RETIRER_PROJET,
-  LIB_RETIRER_BIENTOT,
   LIB_MODIFIER_PROJET,
   LIB_RESTE_A_ATTEINDRE,
   LIB_OBJECTIF_ATTEINT_BADGE,
+  LIB_ERREUR_PROJET,
   LIB_FRAIS_RETRAIT,
 } from "@/constants/libelles";
-import type { EpargneVue } from "@/api/types";
 
 export default function DetailProjet() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -55,7 +55,7 @@ export default function DetailProjet() {
           <BandeauRetour />
         </View>
         <View style={styles.contenu}>
-          <CarteSquelette />
+          <SqueletteProjet />
           <CarteSquelette />
         </View>
       </SafeAreaView>
@@ -70,7 +70,7 @@ export default function DetailProjet() {
         </View>
         <View style={styles.contenu}>
           <EtatErreur
-            message="Impossible de charger ce projet."
+            message={LIB_ERREUR_PROJET}
             onReessayer={() => epargneQ.refetch()}
           />
         </View>
@@ -80,8 +80,6 @@ export default function DetailProjet() {
 
   const e = epargneQ.data;
   const estActif = e.statut === "active";
-  const statut = libelleStatut(e.statut);
-  const couleurStatut = estActif ? theme.couleurs.succes : theme.couleurs.texteSecondaire;
   const objectifAtteint = e.apercu.objectifAtteint;
   const tauxTexte = formaterTaux(e.apercu.tauxApplicable);
 
@@ -105,17 +103,9 @@ export default function DetailProjet() {
         {/* Carte principale */}
         <Carte style={styles.cartePrincipale}>
           <View style={styles.rangeeStatut}>
-            <View style={[styles.pastilleStatut, { backgroundColor: couleurStatut + "22" }]}>
-              <Text style={[theme.typographie.legende, { color: couleurStatut }]}>
-                {statut}
-              </Text>
-            </View>
+            <Pastille libelle={libelleStatutProjet(e.statut)} couleur={couleurStatutProjet(e.statut)} />
             {objectifAtteint ? (
-              <View style={[styles.pastilleStatut, { backgroundColor: theme.couleurs.or + "33" }]}>
-                <Text style={[theme.typographie.legende, { color: theme.couleurs.or }]}>
-                  {LIB_OBJECTIF_ATTEINT_BADGE}
-                </Text>
-              </View>
+              <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.or} fond={theme.couleurs.orClair} />
             ) : null}
           </View>
 
@@ -201,68 +191,29 @@ export default function DetailProjet() {
           <>
             <Bouton
               libelle={LIB_DEPOSER}
-              onPress={() => router.push(`/projets/${e.id}-deposer`)}
+              onPress={() => router.push(`/projets/${e.id}/deposer`)}
               iconeGauche="add-circle-outline"
             />
             <Bouton
               libelle={LIB_MODIFIER_PROJET}
               variante="secondaire"
-              onPress={() => router.push(`/projets/${e.id}-modifier`)}
+              onPress={() => router.push(`/projets/${e.id}/modifier`)}
               iconeGauche="create-outline"
             />
           </>
         ) : null}
 
-        {/* Bouton retrait désactivé */}
+        {/* Retrait : désactivé si le solde est nul ou le projet inactif */}
         <Bouton
-          libelle={`${LIB_RETIRER_PROJET} — ${LIB_RETIRER_BIENTOT}`}
-          onPress={() => { }}
+          libelle={LIB_RETIRER_PROJET}
+          onPress={() => router.push(`/projets/${e.id}/retirer`)}
           variante="secondaire"
-          desactive
-          iconeGauche="lock-closed-outline"
+          desactive={!estActif || e.montant <= 0}
+          iconeGauche="arrow-up-circle-outline"
         />
       </ScrollView>
     </SafeAreaView>
   );
-}
-
-function LigneApercu({
-  label,
-  valeur,
-  couleur,
-  gras,
-}: {
-  label: string;
-  valeur: string;
-  couleur?: string;
-  gras?: boolean;
-}) {
-  return (
-    <View style={styles.ligneApercu}>
-      <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire, flex: 1 }]}>
-        {label}
-      </Text>
-      <Text
-        style={[
-          gras ? theme.typographie.corps2Medium : theme.typographie.corps2,
-          { color: couleur ?? theme.couleurs.textePrimaire },
-        ]}
-      >
-        {valeur}
-      </Text>
-    </View>
-  );
-}
-
-function libelleStatut(statut: EpargneVue["statut"]): string {
-  switch (statut) {
-    case "active":
-      return LIB_STATUT_ACTIF;
-    case "retiree":
-      return LIB_STATUT_RETIRE;
-    case "cloturee":
-      return LIB_STATUT_CLOTURE;
-  }
 }
 
 const styles = StyleSheet.create({
@@ -294,11 +245,6 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: "wrap",
   },
-  pastilleStatut: {
-    borderRadius: theme.rayons.pilule,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
   objectifBloc: {
     gap: 6,
   },
@@ -313,12 +259,6 @@ const styles = StyleSheet.create({
   apercuTete: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-  },
-  ligneApercu: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     gap: 8,
   },
 });

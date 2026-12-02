@@ -10,6 +10,31 @@ import { FeuilleBasse } from "@/components/FeuilleBasse";
 import { LigneMenu } from "@/components/LigneMenu";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
+import {
+  LIB_ANNULER,
+  LIB_CHANGER_LE_MDP,
+  LIB_CHANGER_MON_MDP,
+  LIB_CHOISIR_CODE,
+  LIB_CODE_DEFINI,
+  LIB_CODE_DEMANDE_RETRAIT,
+  LIB_CODE_RETRAIT_TITRE,
+  LIB_CONFIRMER,
+  LIB_CONFIRMER_DECONNEXION,
+  LIB_CONFIRMER_MDP_CONTINUER,
+  LIB_CONTINUER,
+  LIB_CRITERES_MDP,
+  LIB_DECONNEXION,
+  LIB_DEFINIR_CODE_RETRAIT,
+  LIB_ERREUR_CHANGER_MDP,
+  LIB_ERREUR_DEFINIR_CODE,
+  LIB_MDP_ACTUEL,
+  LIB_MDP_MODIFIE,
+  LIB_MON_PROFIL,
+  LIB_MOT_DE_PASSE,
+  LIB_NOUVEAU_MDP,
+  LIB_SE_DECONNECTER,
+  LIB_VERSION,
+} from "@/constants/libelles";
 import { VERSION_APP } from "@/constants/app";
 import { useAuth } from "@/hooks/useAuth";
 import { useChangerPassword, useDefinirCodeRetrait } from "@/hooks/useRequetes";
@@ -40,12 +65,12 @@ export default function Profil() {
 
   const surDeconnexion = () => {
     Alert.alert(
-      "Déconnexion",
-      "Voulez-vous vraiment vous déconnecter ?",
+      LIB_DECONNEXION,
+      LIB_CONFIRMER_DECONNEXION,
       [
-        { text: "Annuler", style: "cancel" },
+        { text: LIB_ANNULER, style: "cancel" },
         {
-          text: "Déconnexion",
+          text: LIB_DECONNEXION,
           style: "destructive",
           onPress: async () => {
             hapticSelection();
@@ -58,7 +83,7 @@ export default function Profil() {
 
   const surChangerPassword = async () => {
     if (nouveauPwd.length < 8 || !/[a-zA-Z]/.test(nouveauPwd) || !/\d/.test(nouveauPwd)) {
-      setErreurPwd("8 caractères minimum, une lettre et un chiffre.");
+      setErreurPwd(LIB_CRITERES_MDP);
       hapticErreur();
       return;
     }
@@ -69,9 +94,9 @@ export default function Profil() {
       setFeuille(null);
       setAncienPwd("");
       setNouveauPwd("");
-      afficher("Mot de passe modifié avec succès.", "succes");
+      afficher(LIB_MDP_MODIFIE, "succes");
     } catch (e) {
-      const msg = e instanceof ErreurApi ? e.message : "Impossible de changer le mot de passe.";
+      const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_CHANGER_MDP;
       setErreurPwd(msg);
       afficher(msg, "erreur");
       hapticErreur();
@@ -86,9 +111,9 @@ export default function Profil() {
       setFeuille(null);
       setPwdPourCode("");
       setEtapeCode("password");
-      afficher("Code de retrait défini.", "succes");
+      afficher(LIB_CODE_DEFINI, "succes");
     } catch (e) {
-      const msg = e instanceof ErreurApi ? e.message : "Impossible de définir le code.";
+      const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_DEFINIR_CODE;
       setErreurCode(msg);
       setReinitCode((n) => n + 1);
       hapticErreur();
@@ -107,7 +132,7 @@ export default function Profil() {
       <SafeAreaView style={styles.racine} edges={["top"]}>
         <ScrollView contentContainerStyle={styles.liste} showsVerticalScrollIndicator={false}>
           <View style={styles.entete}>
-            <BandeauRetour titre="Mon profil" />
+            <BandeauRetour titre={LIB_MON_PROFIL} />
           </View>
 
           {/* Identité */}
@@ -128,12 +153,12 @@ export default function Profil() {
           {/* Actions : chaque rangée est sa propre carte */}
           <LigneMenu
             icone="keypad-outline"
-            libelle="Définir / changer mon code de retrait"
+            libelle={LIB_DEFINIR_CODE_RETRAIT}
             onPress={ouvrirFeutilleCode}
           />
           <LigneMenu
             icone="lock-closed-outline"
-            libelle="Changer mon mot de passe"
+            libelle={LIB_CHANGER_MON_MDP}
             onPress={() => {
               setFeuille("password");
               setAncienPwd("");
@@ -142,38 +167,38 @@ export default function Profil() {
             }}
           />
 
-          <Bouton libelle="Se déconnecter" variante="danger" iconeGauche="log-out-outline" onPress={surDeconnexion} style={styles.boutonDeco} />
+          <Bouton libelle={LIB_SE_DECONNECTER} variante="danger" iconeGauche="log-out-outline" onPress={surDeconnexion} style={styles.boutonDeco} />
 
           <Text style={[theme.typographie.legende, styles.version, { color: theme.couleurs.grisPerdu }]}>
-            Version {VERSION_APP}
+            {LIB_VERSION(VERSION_APP)}
           </Text>
         </ScrollView>
       </SafeAreaView>
 
       {/* Feuille : changement de mot de passe */}
       <FeuilleBasse visible={feuille === "password"} onClose={() => setFeuille(null)}>
-        <Text style={[theme.typographie.titre2, styles.feuilleT]}>Changer le mot de passe</Text>
-        <Champ label="Mot de passe actuel" motDePasse value={ancienPwd} onChangeText={setAncienPwd} iconeGauche="lock-closed-outline" style={styles.champ} />
-        <Champ label="Nouveau mot de passe" motDePasse value={nouveauPwd} onChangeText={setNouveauPwd} iconeGauche="lock-open-outline" erreur={erreurPwd} style={styles.champ} />
-        <Bouton libelle="Confirmer" chargement={changerPassword.isPending} onPress={surChangerPassword} style={styles.champ} />
+        <Text style={[theme.typographie.titre2, styles.feuilleT]}>{LIB_CHANGER_LE_MDP}</Text>
+        <Champ label={LIB_MDP_ACTUEL} motDePasse value={ancienPwd} onChangeText={setAncienPwd} iconeGauche="lock-closed-outline" style={styles.champ} />
+        <Champ label={LIB_NOUVEAU_MDP} motDePasse value={nouveauPwd} onChangeText={setNouveauPwd} iconeGauche="lock-open-outline" erreur={erreurPwd} style={styles.champ} />
+        <Bouton libelle={LIB_CONFIRMER} chargement={changerPassword.isPending} onPress={surChangerPassword} style={styles.champ} />
       </FeuilleBasse>
 
       {/* Feuille : définir code de retrait */}
       <FeuilleBasse visible={feuille === "code"} onClose={() => setFeuille(null)}>
         {etapeCode === "password" ? (
           <>
-            <Text style={[theme.typographie.titre2, styles.feuilleT]}>Code de retrait</Text>
+            <Text style={[theme.typographie.titre2, styles.feuilleT]}>{LIB_CODE_RETRAIT_TITRE}</Text>
             <Text style={[theme.typographie.corps2, styles.feuilleS, { color: theme.couleurs.texteSecondaire }]}>
-              Confirmez votre mot de passe pour continuer.
+              {LIB_CONFIRMER_MDP_CONTINUER}
             </Text>
-            <Champ motDePasse value={pwdPourCode} onChangeText={setPwdPourCode} label="Mot de passe" iconeGauche="lock-closed-outline" style={styles.champ} />
-            <Bouton libelle="Continuer" onPress={() => { if (pwdPourCode.length > 0) setEtapeCode("code"); }} style={styles.champ} />
+            <Champ motDePasse value={pwdPourCode} onChangeText={setPwdPourCode} label={LIB_MOT_DE_PASSE} iconeGauche="lock-closed-outline" style={styles.champ} />
+            <Bouton libelle={LIB_CONTINUER} onPress={() => { if (pwdPourCode.length > 0) setEtapeCode("code"); }} style={styles.champ} />
           </>
         ) : (
           <ClavierCode
             longueur={4}
-            titre="Choisissez un code à 4 chiffres"
-            sousTitre="Ce code sera demandé à chaque retrait."
+            titre={LIB_CHOISIR_CODE}
+            sousTitre={LIB_CODE_DEMANDE_RETRAIT}
             erreur={erreurCode}
             cleReinit={reinitCode}
             onComplet={surDefinirCode}

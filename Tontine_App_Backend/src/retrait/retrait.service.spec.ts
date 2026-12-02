@@ -28,10 +28,13 @@ import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import {
+  SourceCaisse,
   StatutTransaction,
   TypeTransaction,
   TypeEcriture,
 } from '../common/enums';
+import { estRetraitCotisationAnticipe } from '../common/utils/retrait.util';
+import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 
 // ─── Tokens TypeORM ───────────────────────────────────────────────────────────
 const TX_REPO_TOKEN = `${Transaction.name}Repository` as const;
@@ -71,6 +74,27 @@ function fabriquePortefeuille(
  * jetonConsommeSave : permet de contrôler si la consommation réussit ou lève
  * une erreur (pour simuler le rejeu).
  */
+/** Réponses de ParametreSysteme : taux de cotisation fournis, le reste absent. */
+function definirTaux({
+  penalite,
+  retenue,
+}: {
+  penalite: number;
+  retenue: number;
+}) {
+  const valeurs: Record<string, number> = {
+    penalite_retrait_cotisation: penalite,
+    retenue_retrait_cotisation: retenue,
+  };
+  return (cle: string): Promise<number> =>
+    cle in valeurs
+      ? Promise.resolve(valeurs[cle])
+      : Promise.reject(new Error('absent'));
+}
+
+/** Cycle en cours renvoyé par le mock (null = aucun cycle en cours). */
+let cycleEnCoursTest: { dateFin: string } | null = null;
+
 function fabriqueManager(
   portefeuille: Portefeuille | null,
   fondsCaisse: number,
@@ -108,6 +132,17 @@ function fabriqueManager(
       getOne: jest.fn().mockResolvedValue(portefeuille),
     }),
   };
+  const cycleRepoInternal = {
+    createQueryBuilder: jest.fn().mockReturnValue({
+      innerJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      getOne: jest
+        .fn()
+        .mockImplementation(() => Promise.resolve(cycleEnCoursTest)),
+    }),
+  };
   const jetonConsommeRepoInternal = {
     create: jest.fn((data: Partial<JetonRetraitConsomme>) => ({
       ...data,
@@ -121,6 +156,7 @@ function fabriqueManager(
     if (name === 'Portefeuille') return portefeuilleRepoInternal;
     if (name === 'EcritureComptable') return ecritureRepoInternal;
     if (name === 'JetonRetraitConsomme') return jetonConsommeRepoInternal;
+    if (name === 'Cycle') return cycleRepoInternal;
     return {};
   });
   return { getRepository, _txRepo: txRepoInternal };
@@ -166,8 +202,13 @@ describe('RetraitService', () => {
       findOneBy: jest.fn().mockResolvedValue(fabriqueMembre()),
     };
     notifMock = { create: jest.fn().mockResolvedValue(undefined) };
+    cycleEnCoursTest = null;
     parametresMock = {
-      getNumber: jest.fn().mockRejectedValue(new Error('absent')),
+      getNumber: jest
+        .fn()
+        .mockImplementation((cle: string) =>
+          definirTaux({ penalite: 0, retenue: 0 })(cle),
+        ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -495,6 +536,139 @@ describe('RetraitService', () => {
     expect(transaction.montant).toBe(200);
     expect(transaction.type).toBe(TypeTransaction.RETRAIT);
   });
+
+  // ─── Pénalité / retenue (décision M. Roland) ───────────────────────────────
+
+  function configurerTaux(penalite: number, retenue: number) {
+    parametresMock.getNumber.mockImplementation(
+      definirTaux({ penalite, retenue }),
+    );
+  }
+
+  async function creerRetrait500() {
+    configurerManagerTransaction(1000, 0, 0, 50);
+    fedapayFaux.definirIdFedapayPayout('PO500');
+    const payout = jest.spyOn(fedapayFaux, 'creerEtEnvoyerPayout');
+    const { transaction } = await service.creer(1, {
+      montant: 500,
+      jetonRetrait: signerJeton(1),
+    });
+    return { transaction, montantVerse: payout.mock.calls[0][0].montant };
+  }
+
+  it('avant le dernier jour du cycle : pénalité 5 % figée et déduite du versement', async () => {
+    configurerTaux(5, 2.75);
+    cycleEnCoursTest = { dateFin: '2999-12-31' };
+    const { transaction, montantVerse } = await creerRetrait500();
+    expect(transaction.montant).toBe(500);
+    expect(transaction.montantRetenu).toBe(25);
+    expect(transaction.tauxRetenue).toBe(5);
+    expect(transaction.estAnticipe).toBe(true);
+    expect(montantVerse).toBe(475);
+  });
+
+  it('à partir du dernier jour du cycle : retenue 2,75 % arrondie au supérieur', async () => {
+    configurerTaux(5, 2.75);
+    cycleEnCoursTest = { dateFin: '2000-01-01' };
+    const { transaction, montantVerse } = await creerRetrait500();
+    // 500 × 2,75 % = 13,75 → 14
+    expect(transaction.montantRetenu).toBe(14);
+    expect(transaction.estAnticipe).toBe(false);
+    expect(montantVerse).toBe(486);
+  });
+
+  it('sans cycle en cours : retrait considéré à terme (2,75 %)', async () => {
+    configurerTaux(5, 2.75);
+    cycleEnCoursTest = null;
+    const { transaction } = await creerRetrait500();
+    expect(transaction.estAnticipe).toBe(false);
+    expect(transaction.tauxRetenue).toBe(2.75);
+  });
+
+  it('échoue si le taux manque dans ParametreSysteme (aucun taux en dur)', async () => {
+    parametresMock.getNumber.mockRejectedValue(
+      new Error('Paramètre système introuvable'),
+    );
+    configurerManagerTransaction(1000, 0, 0);
+    await expect(
+      service.creer(1, { montant: 500, jetonRetrait: signerJeton(1) }),
+    ).rejects.toThrow('Paramètre système introuvable');
+  });
+
+  it('422 si la retenue absorbe tout le montant (net ≤ 0)', async () => {
+    configurerTaux(5, 2.75);
+    cycleEnCoursTest = { dateFin: '2999-12-31' };
+    configurerManagerTransaction(1000, 0, 0);
+    // 1 × 5 % = 0,05 → retenue 1 → net 0
+    await expect(
+      service.creer(1, { montant: 1, jetonRetrait: signerJeton(1) }),
+    ).rejects.toThrow(UnprocessableEntityException);
+  });
+
+  describe('apercu()', () => {
+    function brancherManagerLecture(
+      soldeCotisation: number,
+      fondsCaisse: number,
+    ) {
+      const manager = fabriqueManager(
+        fabriquePortefeuille({ soldeCotisation }),
+        fondsCaisse,
+        0,
+      );
+      (
+        txRepoMock.manager as unknown as { getRepository: jest.Mock }
+      ).getRepository = manager.getRepository;
+    }
+
+    it('calcule pénalité, net et échéance sans rien écrire', async () => {
+      configurerTaux(5, 2.75);
+      cycleEnCoursTest = { dateFin: '2999-12-31' };
+      brancherManagerLecture(1500, 500);
+      const apercu = await service.apercu(1, { montant: 1000 });
+      expect(apercu).toEqual({
+        montant: 1000,
+        tauxApplicable: 5,
+        estAnticipe: true,
+        dateEcheance: '2999-12-31',
+        retenue: 50,
+        frais: 0,
+        netEstime: 950,
+        estRealisable: true,
+      });
+      expect(txRepoMock.manager.transaction).not.toHaveBeenCalled();
+    });
+
+    it('total=true : aperçu sur tout le retirable', async () => {
+      configurerTaux(5, 2.75);
+      cycleEnCoursTest = { dateFin: '2000-01-01' };
+      brancherManagerLecture(1500, 500);
+      const apercu = await service.apercu(1, { total: true });
+      expect(apercu.montant).toBe(1000);
+      expect(apercu.retenue).toBe(28); // 27,5 → 28
+    });
+
+    it('400 si ni montant ni total, 422 si montant > retirable', async () => {
+      configurerTaux(5, 2.75);
+      brancherManagerLecture(1500, 500);
+      await expect(service.apercu(1, {})).rejects.toThrow(BadRequestException);
+      await expect(service.apercu(1, { montant: 1001 })).rejects.toThrow(
+        UnprocessableEntityException,
+      );
+    });
+  });
+});
+
+describe('estRetraitCotisationAnticipe', () => {
+  it('anticipé avant le dernier jour, à terme ce jour-là et après', () => {
+    expect(estRetraitCotisationAnticipe('2026-12-02', '2026-12-31')).toBe(true);
+    expect(estRetraitCotisationAnticipe('2026-12-31', '2026-12-31')).toBe(
+      false,
+    );
+    expect(estRetraitCotisationAnticipe('2027-01-02', '2026-12-31')).toBe(
+      false,
+    );
+    expect(estRetraitCotisationAnticipe('2026-12-02', null)).toBe(false);
+  });
 });
 
 // ─── Tests TransactionService.confirmerRetrait ────────────────────────────────
@@ -538,6 +712,17 @@ describe('TransactionService.confirmerRetrait', () => {
     fondsCaisse: number,
   ) {
     const ecritures: EcritureComptable[] = [];
+    const caisses: CaisseApplication[] = [];
+    const caisseRepoMock = {
+      create: jest.fn(
+        (data: Partial<CaisseApplication>) =>
+          ({ ...data }) as CaisseApplication,
+      ),
+      save: jest.fn((c: CaisseApplication) => {
+        caisses.push(c);
+        return Promise.resolve(c);
+      }),
+    };
     const ecritureRepoMock = {
       create: jest.fn(
         (data: Partial<EcritureComptable>) =>
@@ -651,12 +836,14 @@ describe('TransactionService.confirmerRetrait', () => {
       if (name === 'Souscription') return souscriptionRepoMock;
       if (name === 'Cycle') return cycleRepoMock;
       if (name === 'JourCotisation') return jourRepoMock;
+      if (name === 'CaisseApplication') return caisseRepoMock;
       return {};
     });
 
     return {
       getRepository,
       _ecritures: ecritures,
+      _caisses: caisses,
       _cycleRepo: cycleRepoMock,
     };
   }
@@ -678,6 +865,50 @@ describe('TransactionService.confirmerRetrait', () => {
       ...overrides,
     });
   }
+
+  it('pénalité figée : RETRAIT = montant − pénalité, PENALITE_COTISATION + caisse penalite', async () => {
+    const tx = fabriqueTransaction({
+      montant: 1000,
+      montantRetenu: 50,
+      tauxRetenue: 5,
+      estAnticipe: true,
+    });
+    const manager = fabriqueManagerConfirmer(tx, 1500, 500);
+    await transactionService.confirmer(
+      1,
+      manager as unknown as Parameters<typeof transactionService.confirmer>[1],
+    );
+    const retrait = manager._ecritures.find(
+      (e: EcritureComptable) => e.type === TypeEcriture.RETRAIT,
+    );
+    const penalite = manager._ecritures.find(
+      (e: EcritureComptable) => e.type === TypeEcriture.PENALITE_COTISATION,
+    );
+    expect(retrait!.montant).toBe(950);
+    expect(penalite!.montant).toBe(50);
+    expect(retrait!.montant + penalite!.montant).toBe(1000);
+    expect(manager._caisses).toHaveLength(1);
+    expect(manager._caisses[0].source).toBe(SourceCaisse.PENALITE);
+  });
+
+  it('retenue à terme : RETENUE_COTISATION + caisse retenue_cotisation', async () => {
+    const tx = fabriqueTransaction({
+      montant: 1000,
+      montantRetenu: 28,
+      tauxRetenue: 2.75,
+      estAnticipe: false,
+    });
+    const manager = fabriqueManagerConfirmer(tx, 1500, 500);
+    await transactionService.confirmer(
+      1,
+      manager as unknown as Parameters<typeof transactionService.confirmer>[1],
+    );
+    const retenue = manager._ecritures.find(
+      (e: EcritureComptable) => e.type === TypeEcriture.RETENUE_COTISATION,
+    );
+    expect(retenue!.montant).toBe(28);
+    expect(manager._caisses[0].source).toBe(SourceCaisse.RETENUE_COTISATION);
+  });
 
   it('confirme un retrait partiel : 1 seule écriture RETRAIT', async () => {
     const tx = fabriqueTransaction({ montant: 1000, estRetraitTotal: false });

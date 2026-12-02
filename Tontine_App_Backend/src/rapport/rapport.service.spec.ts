@@ -194,14 +194,14 @@ describe('RapportService', () => {
       string,
       Record<string, unknown>,
     ][];
-    const appelType = appelsAndWhere.find(([, params]) =>
-      Object.values(params).includes(TypeEcriture.RETRAIT),
-    );
-    expect(appelType).toBeDefined();
-    // liberation_fonds ne doit pas apparaître dans les paramètres du filtre
+    // Les paramètres peuvent être des listes (filtre `IN`) : on les aplatit.
     const tousParams = appelsAndWhere.flatMap(([, params]) =>
-      Object.values(params),
+      Object.values(params).flat(),
     );
+    expect(tousParams).toContain(TypeEcriture.RETRAIT);
+    // La pénalité / retenue d'un retrait de cotisation fait partie des retraits.
+    expect(tousParams).toContain(TypeEcriture.PENALITE_COTISATION);
+    // liberation_fonds ne doit pas apparaître dans les paramètres du filtre
     expect(tousParams).not.toContain(TypeEcriture.LIBERATION_FONDS);
   });
 

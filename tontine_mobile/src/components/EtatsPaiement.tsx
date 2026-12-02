@@ -1,0 +1,171 @@
+import type { ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
+import { Ecran } from "@/components/Ecran";
+import { Bouton } from "@/components/Bouton";
+import { Carte } from "@/components/Carte";
+import { EtatErreur } from "@/components/EtatErreur";
+import { Icone } from "@/components/Icone";
+import { theme } from "@/theme";
+import {
+  LIB_FERMER,
+  LIB_PAIEMENT_ATTENTE_OPERATEUR,
+  LIB_PAIEMENT_ECHEC_DEFAUT,
+  LIB_PAIEMENT_REUSSI,
+  LIB_PAIEMENT_REVENIR,
+  LIB_PAIEMENT_TIMEOUT,
+  LIB_PAIEMENT_TIMEOUT_MSG,
+  LIB_PAIEMENT_VALIDER_TELEPHONE,
+  LIB_PAIEMENT_VERIFICATION,
+  LIB_RETOUR,
+  LIB_VERIFIER_A_NOUVEAU,
+} from "@/constants/libelles";
+import { formaterFCFA } from "@/utils/formaterFCFA";
+import type { Transaction } from "@/api/types";
+
+function EcranCentre({ children }: { children: ReactNode }) {
+  return (
+    <Ecran defilement={false}>
+      <View style={styles.centre}>{children}</View>
+    </Ecran>
+  );
+}
+
+/** Attente : paiement à valider sur le téléphone, puis confirmation de l'opérateur. */
+export function EcranAttentePaiement({
+  enAttentePaiement,
+  transaction,
+}: {
+  enAttentePaiement: boolean;
+  transaction: Transaction | null;
+}) {
+  return (
+    <EcranCentre>
+      <View style={styles.rondeAttente}>
+        <Icone nom={enAttentePaiement ? "phone-portrait-outline" : "time-outline"} taille={36} couleur={theme.couleurs.primaire} />
+      </View>
+      <Text style={[theme.typographie.titre2, styles.titre]} accessibilityLiveRegion="polite">
+        {enAttentePaiement ? LIB_PAIEMENT_VALIDER_TELEPHONE : LIB_PAIEMENT_VERIFICATION}
+      </Text>
+      {transaction ? (
+        <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
+          {formaterFCFA(transaction.montant)}
+        </Text>
+      ) : null}
+      <Text style={[theme.typographie.corps2, styles.message]}>
+        {enAttentePaiement ? LIB_PAIEMENT_REVENIR : LIB_PAIEMENT_ATTENTE_OPERATEUR}
+      </Text>
+    </EcranCentre>
+  );
+}
+
+/** Succès : coche animée, montant payé, puis un bouton de sortie. */
+export function EcranSuccesPaiement({
+  transaction,
+  onTerminer,
+  titre = LIB_PAIEMENT_REUSSI,
+  libelleBouton = LIB_FERMER,
+  message,
+}: {
+  transaction: Transaction;
+  onTerminer: () => void;
+  titre?: string;
+  libelleBouton?: string;
+  /** Texte facultatif sous le montant (ex : solde à 0 après un échec). */
+  message?: string;
+}) {
+  return (
+    <EcranCentre>
+      <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.rondeSucces}>
+        <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
+      </Animated.View>
+      <Text style={[theme.typographie.titre2, styles.titre]} accessibilityLiveRegion="polite">
+        {titre}
+      </Text>
+      <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
+        {formaterFCFA(transaction.montant)}
+      </Text>
+      {message ? <Text style={[theme.typographie.corps2, styles.message]}>{message}</Text> : null}
+      <Bouton libelle={libelleBouton} onPress={onTerminer} style={styles.boutonFin} />
+    </EcranCentre>
+  );
+}
+
+/** Délai dépassé : l'opérateur n'a pas encore confirmé. */
+export function EcranDelaiPaiement({
+  onVerifier,
+  onRetour,
+  message = LIB_PAIEMENT_TIMEOUT_MSG,
+  libelleRetour = LIB_RETOUR,
+}: {
+  /** Absent : pas de bouton « Vérifier à nouveau ». */
+  onVerifier?: () => void;
+  onRetour: () => void;
+  message?: string;
+  libelleRetour?: string;
+}) {
+  return (
+    <EcranCentre>
+      <View style={[styles.rondeAttente, { backgroundColor: theme.couleurs.orClair }]}>
+        <Icone nom="hourglass-outline" taille={36} couleur={theme.couleurs.or} />
+      </View>
+      <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_PAIEMENT_TIMEOUT}</Text>
+      <Text style={[theme.typographie.corps2, styles.message]}>{message}</Text>
+      {onVerifier ? (
+        <Bouton libelle={LIB_VERIFIER_A_NOUVEAU} onPress={onVerifier} iconeGauche="refresh-outline" style={styles.boutonFin} />
+      ) : null}
+      <Bouton libelle={libelleRetour} variante={onVerifier ? "secondaire" : "primaire"} onPress={onRetour} />
+    </EcranCentre>
+  );
+}
+
+/** Échec : message du serveur (ou message par défaut) et bouton réessayer. */
+export function EcranEchecPaiement({ message, onReessayer }: { message: string; onReessayer: () => void }) {
+  return (
+    <EcranCentre>
+      <Carte style={styles.carteEchec}>
+        <EtatErreur message={message || LIB_PAIEMENT_ECHEC_DEFAUT} onReessayer={onReessayer} />
+      </Carte>
+    </EcranCentre>
+  );
+}
+
+const styles = StyleSheet.create({
+  centre: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32,
+    gap: 16,
+  },
+  titre: {
+    color: theme.couleurs.textePrimaire,
+    textAlign: "center",
+  },
+  message: {
+    color: theme.couleurs.texteSecondaire,
+    textAlign: "center",
+  },
+  rondeAttente: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: theme.couleurs.primaireTresClair,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rondeSucces: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: theme.couleurs.succes,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  boutonFin: {
+    marginTop: 8,
+  },
+  carteEchec: {
+    alignSelf: "stretch",
+  },
+});

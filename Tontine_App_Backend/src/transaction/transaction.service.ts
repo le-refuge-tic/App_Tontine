@@ -274,7 +274,8 @@ export class TransactionService {
    * Confirme un retrait envoyé via FedaPay Payout. Effets :
    *
    * 1. Met le statut à `reussi` et relit les frais réels (lirePayout).
-   * 2. Écriture grand livre : RETRAIT débit.
+   * 2. Écriture grand livre : RETRAIT débit (montant − retenue), puis
+   *    PENALITE_COTISATION ou RETENUE_COTISATION débit (retenue) + caisse.
    * 3. Si retrait total :
    *    a. Écriture supplémentaire RETRAIT débit = soldeCotisation - montantRetrait.
    *    b. Clôturer la souscription active.
@@ -308,11 +309,12 @@ export class TransactionService {
     const membreId = transaction.membre.id;
     const ecritureRepo = manager.getRepository(EcritureComptable);
 
-    // 2. Écriture RETRAIT principale (débit du montant retiré).
+    // 2. Écriture RETRAIT principale : montant demandé − retenue (net versé + frais).
+    const montantRetenu = transaction.montantRetenu ?? 0;
     await ecritureRepo.save(
       ecritureRepo.create({
         type: TypeEcriture.RETRAIT,
-        montant: transaction.montant,
+        montant: transaction.montant - montantRetenu,
         sens: SensEcriture.DEBIT,
         description: 'Retrait vers Mobile Money',
         membre: { id: membreId },
@@ -323,6 +325,41 @@ export class TransactionService {
       }),
     );
 
+    // 2 bis. Pénalité (avant le dernier jour du cycle) ou retenue (à terme),
+    //        figée à la demande, + ligne de caisse de l'application.
+    //        Somme des deux écritures = montant demandé.
+    if (montantRetenu > 0) {
+      const anticipe = transaction.estAnticipe === true;
+      const ecritureRetenue = await ecritureRepo.save(
+        ecritureRepo.create({
+          type: anticipe
+            ? TypeEcriture.PENALITE_COTISATION
+            : TypeEcriture.RETENUE_COTISATION,
+          montant: montantRetenu,
+          sens: SensEcriture.DEBIT,
+          description: anticipe
+            ? 'Pénalité : retrait avant échéance'
+            : 'Retenue : retrait à terme',
+          membre: { id: membreId },
+          transaction: { id: transaction.id },
+          cycle: null,
+          pret: null,
+          remboursement: null,
+        }),
+      );
+      const caisseRepo = manager.getRepository(CaisseApplication);
+      await caisseRepo.save(
+        caisseRepo.create({
+          source: anticipe
+            ? SourceCaisse.PENALITE
+            : SourceCaisse.RETENUE_COTISATION,
+          montant: montantRetenu,
+          date: dateBeninISO(),
+          ecritureComptable: ecritureRetenue,
+        }),
+      );
+    }
+
     // 3. Traitement spécifique au retrait total.
     if (transaction.estRetraitTotal) {
       // Écriture de libération des fonds de caisse (retrait total uniquement).
@@ -330,7 +367,7 @@ export class TransactionService {
       // (fondsCaisseRetenu). Montant exact = fondsCaisseRetenu du membre.
       // Résultat après recalculerPortefeuille :
       //   soldeCotisation = SUM(cotisation credit)
-      //                   - SUM(retrait debit)        [= montant retrait]
+      //                   - SUM(retrait + retenue debit) [= montant retrait]
       //                   - SUM(liberation_fonds debit) [= fondsCaisseRetenu]
       //                   = 0  ✓
       // Aucune ligne dans CaisseApplication : les fonds y sont déjà acquis.
@@ -528,17 +565,20 @@ export class TransactionService {
    * seule transaction DB :
    *
    * 1. Met le statut à `reussi` et relit les frais réels (lirePayout).
-   * 2. Écriture `retrait_epargne` (débit) du montant net versé au membre.
+   * 2. Écriture `retrait_epargne` (débit) du montant demandé − retenue, soit
+   *    le net versé + les frais de retrait (comme le retrait de cotisation, qui
+   *    débite le montant demandé frais compris).
    * 3. Écriture de pénalité (si retrait anticipé, 5 %) ou de retenue (si à
    *    échéance, 2,75 %) (débit) du `montantRetenu` + ligne CaisseApplication
    *    de source correspondante, liée à cette écriture.
-   * 4. Diminue `Epargne.montant` de (net + retenue) ; si le solde tombe à 0,
-   *    passe le statut à `retiree`.
+   * 4. Diminue `Epargne.montant` du montant demandé (`RetraitEpargne.montant`) ;
+   *    si le solde tombe à 0, passe le statut à `retiree`.
    * 5. Recalcule le portefeuille.
    *
-   * La somme des deux écritures (net + retenue) = montant demandé − frais.
-   * Avec `pourcentage_frais_retrait = 0` (défaut), cette somme = montant
-   * demandé (cf. invariant du prompt : retrait 10 000 → 9 500 + 500).
+   * La somme des deux écritures = montant demandé, frais compris
+   * (ex. retrait 10 000, pénalité 500, frais 100 → 9 500 + 500 ; versé 9 400).
+   * On s'appuie sur `RetraitEpargne.montant` et non sur `fraisFedapay`, qui est
+   * réécrit à l'étape 1 avec les frais réels FedaPay.
    * Aucune écriture n'est créée avant le succès webhook.
    */
   private async confirmerRetraitEpargne(
@@ -572,18 +612,18 @@ export class TransactionService {
     }
 
     const montantRetenu = retraitEpargne.montantRetenu;
-    // Montant net versé au membre, tel que calculé à la création.
-    const montantNet = transaction.montant;
+    // Montant demandé par le membre (net versé + retenue + frais de retrait).
+    const montantDemande = retraitEpargne.montant;
     const estAnticipe = retraitEpargne.estAnticipe;
 
     const ecritureRepo = manager.getRepository(EcritureComptable);
     const caisseRepo = manager.getRepository(CaisseApplication);
 
-    // 2. Écriture retrait_epargne (débit, montant net versé).
+    // 2. Écriture retrait_epargne (débit, net versé + frais de retrait).
     await ecritureRepo.save(
       ecritureRepo.create({
         type: TypeEcriture.RETRAIT_EPARGNE,
-        montant: montantNet,
+        montant: montantDemande - montantRetenu,
         sens: SensEcriture.DEBIT,
         description: 'Retrait épargne',
         membre: { id: membreId },
@@ -629,17 +669,14 @@ export class TransactionService {
       );
     }
 
-    // 4. Diminuer Epargne.montant (net + retenue = montant demandé − frais).
+    // 4. Diminuer Epargne.montant du montant demandé (frais compris).
     if (transaction.epargne) {
       const epargneRepo = manager.getRepository(Epargne);
       const epargne = await epargneRepo.findOne({
         where: { id: transaction.epargne.id },
       });
       if (epargne) {
-        epargne.montant = Math.max(
-          0,
-          epargne.montant - (montantNet + montantRetenu),
-        );
+        epargne.montant = Math.max(0, epargne.montant - montantDemande);
         if (epargne.montant === 0) {
           epargne.statut = StatutEpargne.RETIREE;
         }
@@ -717,7 +754,7 @@ export class TransactionService {
         'coti_debit',
       )
       .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type IN ('retrait','liberation_fonds') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
+        `COALESCE(SUM(CASE WHEN e.type IN ('retrait','liberation_fonds','penalite_cotisation','retenue_cotisation') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
         'retrait_debit',
       )
       .addSelect(

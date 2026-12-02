@@ -47,12 +47,12 @@ export function Bouton({
       case "secondaire":
         return { fond: { backgroundColor: c.surface }, texte: c.textePrimaire, icone: c.primaire, avecOmbre: true };
       case "danger":
-        return { fond: { backgroundColor: c.danger }, texte: "#FFFFFF", icone: "#FFFFFF", avecOmbre: true };
+        return { fond: { backgroundColor: c.danger }, texte: theme.couleurs.blanc, icone: theme.couleurs.blanc, avecOmbre: true };
       case "fantome":
         return { fond: { backgroundColor: "transparent" }, texte: c.primaire, icone: c.primaire, avecOmbre: false };
       case "primaire":
       default:
-        return { fond: { backgroundColor: c.primaire }, texte: "#FFFFFF", icone: "#FFFFFF", avecOmbre: true };
+        return { fond: { backgroundColor: c.primaire }, texte: theme.couleurs.blanc, icone: theme.couleurs.blanc, avecOmbre: true };
     }
   }, [variante]);
 
@@ -67,11 +67,11 @@ export function Bouton({
       accessibilityState={{ disabled: inactif }}
       onPressIn={() => {
         if (inactif) return;
-        echelle.value = withSpring(0.97, { damping: 18, stiffness: 350 });
+        echelle.set(withSpring(0.97, { damping: 18, stiffness: 350 }));
         hapticLeger();
       }}
       onPressOut={() => {
-        echelle.value = withSpring(1, { damping: 18, stiffness: 350 });
+        echelle.set(withSpring(1, { damping: 18, stiffness: 350 }));
       }}
       style={style}
     >

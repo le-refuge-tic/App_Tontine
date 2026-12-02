@@ -31,6 +31,8 @@ export type TypeEcriture =
   | "epargne"
   | "retrait_epargne"
   | "penalite"
+  | "penalite_cotisation"
+  | "retenue_cotisation"
   | "retenue_epargne"
   | "interet"
   | "gage_bloque"
@@ -146,6 +148,39 @@ export interface ApercuEpargne {
   /** Montant restant à épargner pour atteindre l'objectif (0 si déjà atteint). */
   resteAAtteindre: number;
 }
+
+/** Aperçu d'un retrait de projet, renvoyé par GET /epargnes/:id/apercu-retrait. */
+export interface ApercuRetraitEpargne {
+  /** Montant demandé (le solde entier si retrait total). */
+  montant: number;
+  /** Taux en pourcentage (ex. 2.75), à afficher via formaterTaux. */
+  tauxApplicable: number;
+  objectifAtteint: boolean;
+  /** Pénalité (objectif non atteint) ou frais de retenue (objectif atteint). */
+  retenue: number;
+  frais: number;
+  netEstime: number;
+  /** Faux si la retenue et les frais absorbent tout le montant. */
+  estRealisable: boolean;
+}
+
+/** Aperçu d'un retrait de cotisation, renvoyé par GET /retraits/apercu. */
+export interface ApercuRetraitCotisation {
+  montant: number;
+  /** Taux en pourcentage (ex. 5 ou 2.75), à afficher via formaterTaux. */
+  tauxApplicable: number;
+  /** Vrai avant le dernier jour du cycle (pénalité), faux à terme (retenue). */
+  estAnticipe: boolean;
+  /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle. */
+  dateEcheance: string | null;
+  retenue: number;
+  frais: number;
+  netEstime: number;
+  estRealisable: boolean;
+}
+
+/** Demande de retrait de projet : un montant OU tout le solde. */
+export type DemandeRetraitEpargne = { montant: number } | { total: true };
 
 /** Vue d'une épargne (projet) telle que renvoyée par GET /epargnes et GET /epargnes/:id. */
 export interface EpargneVue {

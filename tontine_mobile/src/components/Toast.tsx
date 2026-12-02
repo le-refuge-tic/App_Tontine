@@ -1,14 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View, Text, Pressable } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
-  FadeIn,
-  FadeOut,
+  FadeOutUp,
+  SlideInUp,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { LIB_FERMER } from "@/constants/libelles";
 import { Icone, type NomIcone } from "./Icone";
 
 export type TypeToast = "info" | "succes" | "erreur" | "avertissement";
@@ -25,42 +27,48 @@ interface ContexteToast {
 
 const ToastContext = createContext<ContexteToast | null>(null);
 
-const COULEUR_ACCENT: Record<TypeToast, string> = {
-  info: theme.couleurs.primaire,
-  succes: theme.couleurs.succes,
-  erreur: theme.couleurs.danger,
-  avertissement: theme.couleurs.avertissement,
-};
+/** Durée d'affichage avant disparition automatique (ms). */
+const DUREE_TOAST_MS = 4200;
+/** Nombre maximal de toasts empilés à l'écran. */
+const MAX_TOASTS = 3;
 
-const ICONE: Record<TypeToast, NomIcone> = {
-  info: "information-circle-outline",
-  succes: "checkmark-circle-outline",
-  erreur: "alert-circle-outline",
-  avertissement: "warning-outline",
+const STYLE_TYPE: Record<TypeToast, { couleur: string; fond: string; icone: NomIcone }> = {
+  info: { couleur: theme.couleurs.primaire, fond: theme.couleurs.primaireTresClair, icone: "information-circle" },
+  succes: { couleur: theme.couleurs.succes, fond: theme.couleurs.primaireTresClair, icone: "checkmark-circle" },
+  erreur: { couleur: theme.couleurs.danger, fond: `${theme.couleurs.danger}1A`, icone: "alert-circle" },
+  avertissement: { couleur: theme.couleurs.avertissement, fond: theme.couleurs.orClair, icone: "warning" },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const insets = useSafeAreaInsets();
 
-  const afficher = useCallback((message: string, type: TypeToast = "info") => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, message, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
-  }, []);
+  const retirer = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  const afficher = useCallback(
+    (message: string, type: TypeToast = "info") => {
+      const id = Date.now() + Math.random();
+      // Pas de doublon : le même message déjà visible n'est pas réaffiché.
+      setToasts((t) => (t.some((x) => x.message === message) ? t : [...t, { id, message, type }].slice(-MAX_TOASTS)));
+      setTimeout(() => retirer(id), DUREE_TOAST_MS);
+    },
+    [retirer],
+  );
+
+  const valeur = useMemo(() => ({ afficher }), [afficher]);
 
   return (
-    <ToastContext.Provider value={{ afficher }}>
+    <ToastContext.Provider value={valeur}>
       {children}
-      <View style={styles.conteneur} pointerEvents="box-none">
+      <View style={[styles.conteneur, { top: insets.top + 8 }]} pointerEvents="box-none">
         {toasts.map((t) => (
           <Animated.View
             key={t.id}
-            entering={FadeIn.duration(160)}
-            exiting={FadeOut.duration(220)}
+            entering={SlideInUp.springify().damping(18)}
+            exiting={FadeOutUp.duration(200)}
+            style={styles.enveloppe}
           >
-            <Pressable onPress={() => setToasts((lst) => lst.filter((x) => x.id !== t.id))}>
-              <ToastElement toast={t} />
-            </Pressable>
+            <ToastElement toast={t} onFermer={() => retirer(t.id)} />
           </Animated.View>
         ))}
       </View>
@@ -68,42 +76,48 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Un toast individuel avec tremblement au montage. */
-function ToastElement({ toast }: { toast: ToastItem }) {
+/** Un toast : pastille d'icône colorée, message, bouton fermer. Léger tremblement pour une erreur. */
+function ToastElement({ toast, onFermer }: { toast: ToastItem; onFermer: () => void }) {
   const decalage = useSharedValue(0);
+  const { couleur, fond, icone } = STYLE_TYPE[toast.type];
 
   useEffect(() => {
-    // Tremblement horizontal : 6 allers-retours rapides puis retour au centre.
-    const d = 7; // amplitude en pixels
-    const t = 45; // durée d'un demi-cycle en ms
-    decalage.value = withSequence(
-      withTiming( d, { duration: t }),
-      withTiming(-d, { duration: t }),
-      withTiming( d, { duration: t }),
-      withTiming(-d, { duration: t }),
-      withTiming( d, { duration: t }),
-      withTiming(-d, { duration: t }),
-      withTiming(0, { duration: t }),
+    if (toast.type !== "erreur") return;
+    const amplitude = 5;
+    const duree = 50;
+    decalage.set(
+      withSequence(
+        withTiming(amplitude, { duration: duree }),
+        withTiming(-amplitude, { duration: duree }),
+        withTiming(amplitude / 2, { duration: duree }),
+        withTiming(0, { duration: duree }),
+      ),
     );
-  }, [decalage]);
+  }, [decalage, toast.type]);
 
-  const anim = useAnimatedStyle(() => ({
-    transform: [{ translateX: decalage.value }],
-  }));
-
-  const couleur = COULEUR_ACCENT[toast.type];
+  const anim = useAnimatedStyle(() => ({ transform: [{ translateX: decalage.value }] }));
 
   return (
     <Animated.View
-      style={[styles.toast, { borderLeftColor: couleur }, anim]}
+      style={[styles.toast, anim]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="assertive"
     >
-      <Icone nom={ICONE[toast.type]} taille={26} couleur={couleur} style={styles.icone} />
-      <Text
-        style={[theme.typographie.corpsMedium, styles.texte]}
-        maxFontSizeMultiplier={1.2}
-      >
+      <View style={[styles.pastille, { backgroundColor: fond }]}>
+        <Icone nom={icone} taille={22} couleur={couleur} />
+      </View>
+      <Text style={[theme.typographie.corps2Medium, styles.texte]} maxFontSizeMultiplier={1.3}>
         {toast.message}
       </Text>
+      <Pressable
+        onPress={onFermer}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={LIB_FERMER}
+        style={({ pressed }) => [styles.fermer, pressed && styles.presse]}
+      >
+        <Icone nom="close" taille={18} couleur={theme.couleurs.texteSecondaire} />
+      </Pressable>
     </Animated.View>
   );
 }
@@ -117,35 +131,52 @@ export function useToast(): ContexteToast {
 const styles = StyleSheet.create({
   conteneur: {
     position: "absolute",
-    top: 52,
     left: 0,
     right: 0,
-    alignItems: "center",
     paddingHorizontal: 16,
-    gap: 10,
-    // zIndex élevé pour passer au-dessus de tout
+    gap: 8,
     zIndex: 999,
+    elevation: 999,
+  },
+  // Largeur explicite : sans elle le toast se réduisait à son icône.
+  enveloppe: {
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
   },
   toast: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
+    gap: 12,
     backgroundColor: theme.couleurs.surface,
     borderRadius: 18,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    borderLeftWidth: 5,
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 8,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
     ...theme.ombres.carteElevee,
-    maxWidth: 460,
-    width: "100%",
   },
-  icone: {
-    flexShrink: 0,
+  pastille: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   texte: {
     color: theme.couleurs.textePrimaire,
     flex: 1,
-    flexShrink: 1,
     minWidth: 0,
+  },
+  fermer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  presse: {
+    backgroundColor: theme.couleurs.fond,
   },
 });

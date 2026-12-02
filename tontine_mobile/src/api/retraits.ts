@@ -1,8 +1,8 @@
 import { EST_MODE_DEMO } from "@/constants/env";
-import { delaiDemo, tableauDeBordDemo } from "./fixtures";
-import { requete } from "./client";
+import { apercuRetraitCotisationDemo, delaiDemo, tableauDeBordDemo } from "./fixtures";
+import { requete, ErreurApi } from "./client";
 import { preparerTransactionDemo } from "./transactions";
-import type { Transaction } from "./types";
+import type { ApercuRetraitCotisation, DemandeRetraitEpargne, Transaction } from "./types";
 
 export interface ResultatRetrait {
   transaction: Transaction;
@@ -48,4 +48,23 @@ export async function demanderRetrait(params: ParamsRetrait): Promise<ResultatRe
     method: "POST",
     body,
   });
+}
+
+/**
+ * GET /retraits/apercu — aperçu calculé par le serveur : pénalité (avant le
+ * dernier jour du cycle) ou retenue (à terme), frais et net. Sans jeton.
+ * Erreurs : 422 si montant > retirable ou solde nul.
+ */
+export async function apercuRetrait(demande: DemandeRetraitEpargne): Promise<ApercuRetraitCotisation> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    const retirable = tableauDeBordDemo.retirable ?? 0;
+    const montant = "total" in demande ? retirable : demande.montant;
+    if (montant <= 0 || montant > retirable) {
+      throw new ErreurApi("Montant supérieur au solde disponible.", 422);
+    }
+    return apercuRetraitCotisationDemo(montant);
+  }
+  const params = "total" in demande ? "total=true" : `montant=${demande.montant}`;
+  return requete<ApercuRetraitCotisation>(`/retraits/apercu?${params}`);
 }

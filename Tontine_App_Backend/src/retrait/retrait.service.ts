@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
@@ -22,6 +22,7 @@ import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { JwtRetraitPayload } from '../auth/interfaces/jwt-payload.interface';
 import {
+  StatutCycle,
   StatutTransaction,
   TypeEcriture,
   TypeTransaction,
@@ -29,9 +30,29 @@ import {
 import { dateBeninISO } from '../common/utils/dates.util';
 import { CreerRetraitDto } from './dto/creer-retrait.dto';
 import { calculerFrais } from '../depot/depot.service';
+import { Cycle } from '../cycle/entities/cycle.entity';
+import {
+  calculerRetraitAvecRetenue,
+  estRetraitCotisationAnticipe,
+} from '../common/utils/retrait.util';
 
 export interface ResultatRetrait {
   transaction: Transaction;
+}
+
+/** Aperçu d'un retrait de cotisation (`GET /retraits/apercu`). */
+export interface ApercuRetraitCotisation {
+  montant: number;
+  /** Taux en pourcentage (ex. 5 ou 2.75), lu dans ParametreSysteme. */
+  tauxApplicable: number;
+  /** Vrai si le retrait a lieu avant le dernier jour du cycle (pénalité). */
+  estAnticipe: boolean;
+  /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle en cours. */
+  dateEcheance: string | null;
+  retenue: number;
+  frais: number;
+  netEstime: number;
+  estRealisable: boolean;
 }
 
 @Injectable()
@@ -107,6 +128,145 @@ export class RetraitService {
   }
 
   /**
+   * Retirable réel d'un membre : solde de cotisation − fonds de caisse
+   * − soldes bloqués − retraits de cotisation en attente.
+   */
+  private async calculerRetirable(
+    membreId: number,
+    portefeuille: Portefeuille,
+    manager: EntityManager,
+  ): Promise<{ retirableReel: number; retraitReserve: number }> {
+    const fondsCaisseResult = await manager
+      .getRepository(EcritureComptable)
+      .createQueryBuilder('e')
+      .select('COALESCE(SUM(e.montant), 0)', 'total')
+      .where('e.membre_id = :membreId', { membreId })
+      .andWhere('e.type = :type', { type: TypeEcriture.FONDS_CAISSE })
+      .getRawOne<{ total: string }>();
+    const fondsCaisseRetenu = Number(fondsCaisseResult?.total ?? 0);
+
+    const retirable = Math.max(
+      0,
+      portefeuille.soldeCotisation -
+        fondsCaisseRetenu -
+        portefeuille.soldeBloque,
+    );
+
+    // NB : `epargne_id IS NULL` isole les retraits de cotisation des retraits
+    // d'épargne (même type `retrait`, mais sans effet sur la cotisation).
+    const retraitReserveResult = await manager
+      .getRepository(Transaction)
+      .createQueryBuilder('tx')
+      .select('COALESCE(SUM(tx.montant), 0)', 'total')
+      .where('tx.membre_id = :membreId', { membreId })
+      .andWhere('tx.type = :type', { type: TypeTransaction.RETRAIT })
+      .andWhere('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
+      .andWhere('tx.epargne_id IS NULL')
+      .getRawOne<{ total: string }>();
+    const retraitReserve = Number(retraitReserveResult?.total ?? 0);
+
+    return {
+      retirableReel: Math.max(0, retirable - retraitReserve),
+      retraitReserve,
+    };
+  }
+
+  /**
+   * Taux applicable à un retrait de cotisation (décision M. Roland) :
+   * avant le dernier jour du cycle en cours → `penalite_retrait_cotisation` ;
+   * ce jour-là ou après (ou sans cycle en cours) → `retenue_retrait_cotisation`.
+   * Pas de repli : un taux absent de ParametreSysteme fait échouer le retrait.
+   */
+  private async determinerRetenue(
+    membreId: number,
+    manager: EntityManager,
+  ): Promise<{
+    taux: number;
+    estAnticipe: boolean;
+    dateEcheance: string | null;
+  }> {
+    const cycle = await manager
+      .getRepository(Cycle)
+      .createQueryBuilder('c')
+      .innerJoin('c.souscription', 's')
+      .where('s.membre_id = :membreId', { membreId })
+      .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
+      .orderBy('c.date_fin', 'DESC')
+      .getOne();
+    const dateEcheance = cycle?.dateFin ?? null;
+    const estAnticipe = estRetraitCotisationAnticipe(
+      dateBeninISO(),
+      dateEcheance,
+    );
+    const taux = await this.parametres.getNumber(
+      estAnticipe
+        ? 'penalite_retrait_cotisation'
+        : 'retenue_retrait_cotisation',
+    );
+    return { taux, estAnticipe, dateEcheance };
+  }
+
+  /**
+   * Aperçu d'un retrait de cotisation (lecture seule, sans jeton) : mêmes
+   * règles et même calcul que `creer()`.
+   */
+  async apercu(
+    membreId: number,
+    demande: { montant?: number; total?: boolean },
+  ): Promise<ApercuRetraitCotisation> {
+    const aMontant = demande.montant !== undefined;
+    const aTotal = demande.total === true;
+    if (aMontant === aTotal) {
+      throw new BadRequestException(
+        'Fournissez `montant` (entier positif) ou `total=true`, pas les deux.',
+      );
+    }
+    const manager = this.txRepo.manager;
+    const portefeuille = await manager
+      .getRepository(Portefeuille)
+      .createQueryBuilder('p')
+      .where('p.membre_id = :membreId', { membreId })
+      .getOne();
+    if (!portefeuille) {
+      throw new UnprocessableEntityException('Portefeuille introuvable.');
+    }
+    const { retirableReel } = await this.calculerRetirable(
+      membreId,
+      portefeuille,
+      manager,
+    );
+    if (retirableReel === 0) {
+      throw new UnprocessableEntityException('Votre solde disponible est nul.');
+    }
+    const montant = aTotal ? retirableReel : demande.montant!;
+    if (montant > retirableReel) {
+      throw new UnprocessableEntityException(
+        'Montant supérieur au solde disponible.',
+      );
+    }
+
+    const retenue = await this.determinerRetenue(membreId, manager);
+    const pourcentageFraisRetrait = await this.parametres
+      .getNumber('pourcentage_frais_retrait')
+      .catch(() => 0);
+    const calcul = calculerRetraitAvecRetenue(
+      montant,
+      retenue.taux,
+      pourcentageFraisRetrait,
+    );
+    return {
+      montant,
+      tauxApplicable: retenue.taux,
+      estAnticipe: retenue.estAnticipe,
+      dateEcheance: retenue.dateEcheance,
+      retenue: calcul.retenue,
+      frais: calcul.frais,
+      netEstime: Math.max(0, calcul.net),
+      estRealisable: calcul.net > 0,
+    };
+  }
+
+  /**
    * Initie un retrait de cotisation vers Mobile Money.
    *
    * Flux :
@@ -149,7 +309,8 @@ export class RetraitService {
       savedTx: Transaction | null;
       montantDemande: number;
       fraisFedapay: number;
-    } = { savedTx: null, montantDemande: 0, fraisFedapay: 0 };
+      montantRetenu: number;
+    } = { savedTx: null, montantDemande: 0, fraisFedapay: 0, montantRetenu: 0 };
 
     await this.txRepo.manager.transaction(async (manager) => {
       // a. Consommer le jeton DANS la transaction DB.
@@ -177,44 +338,12 @@ export class RetraitService {
         throw new UnprocessableEntityException('Portefeuille introuvable.');
       }
 
-      // b. Calculer fondsCaisseRetenu.
-      const fondsCaisseResult = await manager
-        .getRepository(EcritureComptable)
-        .createQueryBuilder('e')
-        .select('COALESCE(SUM(e.montant), 0)', 'total')
-        .where('e.membre_id = :membreId', { membreId })
-        .andWhere('e.type = :type', { type: TypeEcriture.FONDS_CAISSE })
-        .getRawOne<{ total: string }>();
-      const fondsCaisseRetenu = Number(fondsCaisseResult?.total ?? 0);
-
-      // Calculer retirable brut.
-      const retirable = Math.max(
-        0,
-        portefeuille.soldeCotisation -
-          fondsCaisseRetenu -
-          portefeuille.soldeBloque,
+      // b-d. Retirable réel (solde − fonds de caisse − bloqué − retraits en attente).
+      const { retirableReel, retraitReserve } = await this.calculerRetirable(
+        membreId,
+        portefeuille,
+        manager,
       );
-
-      // Soustraire les retraits en attente.
-      // NB : `epargne_id IS NULL` isole les retraits de cotisation des
-      // retraits d'épargne (qui partagent le type `retrait` mais ne touchent
-      // pas au solde de cotisation). Sans ce filtre, un retrait d'épargne en
-      // attente réduirait à tort le retirable de cotisation.
-      const retraitReserveResult = await manager
-        .getRepository(Transaction)
-        .createQueryBuilder('tx')
-        .select('COALESCE(SUM(tx.montant), 0)', 'total')
-        .where('tx.membre_id = :membreId', { membreId })
-        .andWhere('tx.type = :type', { type: TypeTransaction.RETRAIT })
-        .andWhere('tx.statut = :statut', {
-          statut: StatutTransaction.EN_ATTENTE,
-        })
-        .andWhere('tx.epargne_id IS NULL')
-        .getRawOne<{ total: string }>();
-      const retraitReserve = Number(retraitReserveResult?.total ?? 0);
-
-      // d. Retirable réel.
-      const retirableReel = Math.max(0, retirable - retraitReserve);
 
       // e. Vérifier qu'il y a quelque chose à retirer.
       if (retirableReel === 0) {
@@ -252,10 +381,20 @@ export class RetraitService {
       const pourcentageFraisRetrait = await this.parametres
         .getNumber('pourcentage_frais_retrait')
         .catch(() => 0);
-      etat.fraisFedapay = this.calculerFraisRetrait(
+      // i bis. Pénalité (avant le dernier jour du cycle) ou retenue (à terme).
+      const retenue = await this.determinerRetenue(membreId, manager);
+      const calcul = calculerRetraitAvecRetenue(
         etat.montantDemande,
+        retenue.taux,
         pourcentageFraisRetrait,
       );
+      if (calcul.net <= 0) {
+        throw new UnprocessableEntityException(
+          'Montant trop faible : la retenue et les frais dépassent le montant demandé.',
+        );
+      }
+      etat.fraisFedapay = calcul.frais;
+      etat.montantRetenu = calcul.retenue;
 
       // j. Créer la transaction.
       const dateStr = dateBeninISO().replace(/-/g, '');
@@ -269,6 +408,9 @@ export class RetraitService {
         statut: StatutTransaction.EN_ATTENTE,
         joursCibles: null,
         estRetraitTotal: aTotal,
+        montantRetenu: calcul.retenue,
+        tauxRetenue: retenue.taux,
+        estAnticipe: retenue.estAnticipe,
         membre: { id: membreId },
       });
 
@@ -288,7 +430,8 @@ export class RetraitService {
     if (!membre) {
       throw new BadRequestException('Membre introuvable.');
     }
-    const montantVerse = etat.montantDemande - etat.fraisFedapay;
+    const montantVerse =
+      etat.montantDemande - etat.fraisFedapay - etat.montantRetenu;
     try {
       const resultat = await this.fedapayClient.creerEtEnvoyerPayout({
         montant: montantVerse,

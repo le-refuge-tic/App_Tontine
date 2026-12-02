@@ -1,0 +1,132 @@
+import type { ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { Ecran } from "@/components/Ecran";
+import { Bouton } from "@/components/Bouton";
+import { EtatErreur } from "@/components/EtatErreur";
+import { Icone } from "@/components/Icone";
+import { theme } from "@/theme";
+import { MOYEN_PAIEMENT } from "@/constants/app";
+import {
+  LIB_FERMER,
+  LIB_RETOUR,
+  LIB_RETRAIT_ECHEC,
+  LIB_RETRAIT_ECHEC_DEFAUT,
+  LIB_RETRAIT_EN_COURS,
+  LIB_RETRAIT_EN_COURS_MSG,
+  LIB_RETRAIT_INITIE,
+  LIB_RETRAIT_INITIE_MSG,
+  LIB_RETRAIT_TIMEOUT,
+  LIB_RETRAIT_TIMEOUT_MSG,
+} from "@/constants/libelles";
+import { formaterFCFA } from "@/utils/formaterFCFA";
+import type { Transaction } from "@/api/types";
+import type { EtatRetrait } from "@/hooks/useFluxRetrait";
+
+interface EtatsRetraitProps {
+  etat: EtatRetrait;
+  transaction: Transaction | null;
+  /** Bouton des écrans succès et délai dépassé. */
+  onFermer: () => void;
+  /** Bouton « Réessayer » de l'écran d'échec. */
+  onReessayer: () => void;
+  libelleFermer?: string;
+  /** Raison de l'échec renvoyée par le serveur (prioritaire sur le message générique). */
+  messageEchec?: string | null;
+}
+
+/**
+ * Écrans de fin de flux d'un retrait (attente, succès, délai dépassé, échec).
+ * Renvoie null à l'état « formulaire » : l'écran appelant affiche alors son formulaire.
+ */
+export function EtatsRetrait({ etat, transaction, onFermer, onReessayer, libelleFermer, messageEchec }: EtatsRetraitProps) {
+  if (etat === "attente") {
+    return (
+      <EcranCentre>
+        <Icone nom="time-outline" taille={56} couleur={theme.couleurs.primaire} />
+        <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_EN_COURS}</Text>
+        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_EN_COURS_MSG(MOYEN_PAIEMENT)}</Text>
+      </EcranCentre>
+    );
+  }
+
+  if (etat === "succes" && transaction) {
+    return (
+      <EcranCentre>
+        <View style={styles.rondeSucces}>
+          <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
+        </View>
+        <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_INITIE}</Text>
+        <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
+          {formaterFCFA(transaction.montant)}
+        </Text>
+        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_INITIE_MSG(MOYEN_PAIEMENT)}</Text>
+        <Bouton libelle={libelleFermer ?? LIB_FERMER} onPress={onFermer} style={styles.bouton} />
+      </EcranCentre>
+    );
+  }
+
+  if (etat === "timeout") {
+    return (
+      <EcranCentre>
+        <Icone nom="hourglass-outline" taille={56} couleur={theme.couleurs.or} />
+        <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_TIMEOUT}</Text>
+        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_TIMEOUT_MSG}</Text>
+        <Bouton libelle={libelleFermer ?? LIB_RETOUR} onPress={onFermer} />
+      </EcranCentre>
+    );
+  }
+
+  if (etat === "echec") {
+    const message = messageEchec
+      ? messageEchec
+      : transaction
+      ? LIB_RETRAIT_ECHEC(formaterFCFA(transaction.montant))
+      : LIB_RETRAIT_ECHEC_DEFAUT;
+    return (
+      <EcranCentre>
+        <EtatErreur message={message} onReessayer={onReessayer} />
+      </EcranCentre>
+    );
+  }
+
+  return null;
+}
+
+function EcranCentre({ children }: { children: ReactNode }) {
+  return (
+    <Ecran defilement={false}>
+      <View style={styles.centre}>{children}</View>
+    </Ecran>
+  );
+}
+
+const styles = StyleSheet.create({
+  centre: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    paddingHorizontal: theme.espacements.contenu,
+    paddingTop: 12,
+    paddingBottom: 12,
+  },
+  titre: {
+    color: theme.couleurs.textePrimaire,
+    textAlign: "center",
+  },
+  message: {
+    color: theme.couleurs.texteSecondaire,
+    textAlign: "center",
+  },
+  bouton: {
+    marginTop: 8,
+  },
+  rondeSucces: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: theme.couleurs.succes,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

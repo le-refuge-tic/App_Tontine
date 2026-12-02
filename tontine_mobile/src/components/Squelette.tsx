@@ -1,25 +1,37 @@
 import { useEffect } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { theme } from "@/theme";
 
 interface Props {
-  width?: number | string;
+  width?: number | `${number}%`;
   height?: number;
   rayon?: number;
+  /** Couleur du bloc (défaut : bordure ; voileSurFonce sur un fond vert foncé). */
+  couleur?: string;
   style?: ViewStyle;
 }
 
-/** Bloc squelette animé (pulstation douce). */
-export function Squelette({ width = "100%", height = 16, rayon = 8, style }: Props) {
-  const opacite = useSharedValue(0.4);
+/** Bloc squelette animé (pulsation douce, figée si l'utilisateur réduit les animations). */
+export function Squelette({ width = "100%", height = 16, rayon = 8, couleur = theme.couleurs.bordure, style }: Props) {
+  const reduireAnimations = useReducedMotion();
+  const opacite = useSharedValue(0.55);
   useEffect(() => {
-    opacite.value = withRepeat(withTiming(0.75, { duration: 900 }), -1, true);
-  }, []);
+    if (reduireAnimations) return;
+    opacite.set(withRepeat(withTiming(1, { duration: 900 }), -1, true));
+  }, [opacite, reduireAnimations]);
   const anim = useAnimatedStyle(() => ({ opacity: opacite.value }));
   return (
     <Animated.View
-      style={[{ width, height, backgroundColor: theme.couleurs.bordure, borderRadius: rayon }, anim, style]}
+      style={[{ width, height, backgroundColor: couleur, borderRadius: rayon }, anim, style]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
     />
   );
 }

@@ -4,6 +4,8 @@
  */
 
 // ── Général ────────────────────────────────────────────────────────────────
+export const LIB_AFFICHER = "Afficher";
+export const LIB_MASQUER = "Masquer";
 export const LIB_FONDS_CAISSE = "Fonds verrouillé";
 export const LIB_VERROUILLE = "verrouillé";   // jamais "retenu"
 
@@ -26,7 +28,6 @@ export const LIB_MONTANT_DEPOT = "Montant à ajouter (FCFA)";
 export const LIB_DEPOSER = "Déposer";
 export const LIB_MODIFIER_PROJET = "Modifier le projet";
 export const LIB_RETIRER_PROJET = "Retirer";
-export const LIB_RETIRER_BIENTOT = "Bientôt disponible";
 export const LIB_AUCUN_PROJET = "Aucun projet";
 export const LIB_AUCUN_PROJET_MSG = "Créez votre premier projet d'épargne.";
 
@@ -60,3 +61,257 @@ export const LIB_PROJET_CREE_ZERO =
   "Le paiement n'a pas abouti. Votre projet a été créé avec un solde de 0 FCFA. Vous pouvez y déposer de l'argent dès maintenant.";
 export const LIB_DEPOT_REUSSI = "Dépôt réussi";
 export const LIB_MODIF_REUSSIE = "Modifications enregistrées";
+
+// ── Retrait d'un projet ──────────────────────────────────────────────────
+export const LIB_RETIRER_DU_PROJET = "Retirer du projet";
+export const LIB_SOLDE_PROJET = "Solde du projet";
+export const LIB_RETRAIT_PARTIEL = "Retrait partiel";
+export const LIB_TOUT_RETIRER = "Tout retirer";
+export const LIB_MONTANT_A_RETIRER = "Montant à retirer";
+export const LIB_MAX = "Max";
+export const LIB_FRAIS_DE_RETRAIT = "Frais de retrait";
+export const LIB_TOUT_RETIRER_AVERTISSEMENT =
+  "Si tu retires tout, ton projet sera clôturé.";
+export const LIB_MONTANT_INVALIDE_PROJET =
+  "Montant invalide ou supérieur au solde du projet.";
+export const LIB_RETRAIT_NON_REALISABLE =
+  "Montant trop faible : la pénalité et les frais dépassent le montant.";
+export const LIB_APERCU_INDISPONIBLE = "Aperçu indisponible pour ce montant.";
+export const LIB_SAISIR_MONTANT = "Saisis un montant pour voir l'aperçu.";
+export const LIB_APERCU_CALCUL = "Calcul de l'aperçu…";
+export const LIB_RETOUR_PROJET = "Retour au projet";
+
+// ── Retrait : flux commun (cotisation et projet) ─────────────────────────
+export const LIB_RETIRER_VERS = (moyen: string) => `Retirer vers ${moyen}`;
+export const LIB_CODE_RETRAIT_TITRE = "Code de retrait";
+export const LIB_CODE_RETRAIT_SOUS_TITRE =
+  "Saisissez votre code à 4 chiffres pour confirmer.";
+export const LIB_RETRAIT_ERREUR_DEFAUT = "Code incorrect ou retrait impossible.";
+export const LIB_RETRAIT_EN_COURS = "Retrait en cours…";
+export const LIB_RETRAIT_EN_COURS_MSG = (moyen: string) =>
+  `Envoi vers ${moyen}. Patientez.`;
+export const LIB_RETRAIT_INITIE = "Retrait initié";
+export const LIB_RETRAIT_INITIE_MSG = (moyen: string) =>
+  `Les fonds seront envoyés sur ${moyen}.`;
+export const LIB_RETRAIT_TIMEOUT = "Retrait en attente de confirmation";
+export const LIB_RETRAIT_TIMEOUT_MSG =
+  "Votre retrait est en cours de traitement. Revenez vérifier votre solde dans quelques instants.";
+export const LIB_RETRAIT_ECHEC = (montant: string) =>
+  `Le retrait de ${montant} a échoué.`;
+export const LIB_RETRAIT_ECHEC_DEFAUT = "Le retrait a échoué.";
+export const LIB_FERMER = "Fermer";
+export const LIB_RETOUR = "Retour";
+
+// ── Accueil ──────────────────────────────────────────────────────────────
+export const LIB_SALUT_MATIN = "Bonjour";
+export const LIB_SALUT_APRES_MIDI = "Bon après-midi";
+export const LIB_SALUT_SOIR = "Bonsoir";
+export const LIB_PRENOM_DEFAUT = "à toi";
+export const LIB_ERREUR_SOLDE = "Impossible de charger votre solde.";
+export const LIB_PROCHAINE_ECHEANCE = "Prochaine échéance";
+export const LIB_AUJOURDHUI = "Aujourd'hui";
+export const LIB_AUCUNE_ECHEANCE = "Aucune échéance à venir";
+export const LIB_A_PAYER = "À payer";
+export const LIB_PAYER_ECHEANCE = (montant: string) => `Payer l'échéance de ${montant}`;
+export const LIB_CARNET_DU_MOIS = "Carnet du mois";
+export const LIB_PAS_DE_CYCLE = "Pas encore de cycle";
+export const LIB_PAS_DE_CYCLE_MSG =
+  "Votre cycle de cotisation apparaîtra ici dès qu'il sera ouvert.";
+export const LIB_ERREUR_CARNET = "Impossible de charger le carnet.";
+export const LIB_DERNIERES_OPERATIONS = "Dernières opérations";
+export const LIB_TOUT_VOIR = "Tout voir";
+export const LIB_AUCUNE_OPERATION = "Aucune opération";
+export const LIB_AUCUNE_OPERATION_MSG = "Vos cotisations apparaîtront ici.";
+export const LIB_ERREUR_OPERATIONS = "Impossible de charger les opérations.";
+export const LIB_NOTIFICATIONS = "Notifications";
+export const LIB_NOTIFICATIONS_NON_LUES = (n: number) =>
+  n > 0 ? `Notifications, ${n} non lue${n > 1 ? "s" : ""}` : "Notifications";
+export const LIB_MON_PROFIL = "Mon profil";
+
+// ── Retrait de cotisation ────────────────────────────────────────────────
+export const LIB_RETIRER = "Retirer";
+export const LIB_RETIRER_SOUS_TITRE = "Envoie ton argent sur Mobile Money.";
+export const LIB_MONTANT_RETIRABLE = "Montant retirable";
+export const LIB_FONDS_VERROUILLE_DETAIL = (montant: string) => `${montant} verrouillé (fonds de caisse)`;
+export const LIB_ERREUR_SOLDE_RETRAIT = "Impossible de charger votre solde.";
+export const LIB_TOUT_RETIRER_COTISATION_AVERTISSEMENT =
+  "Si vous retirez tout, votre compteur repart à 0 et les mises verrouillées restent à l'application.";
+export const LIB_MONTANT_INVALIDE_COTISATION =
+  "Montant invalide ou supérieur au montant retirable.";
+export const LIB_RETRAIT_VERS_MOYEN = (moyen: string) => `Retrait vers ${moyen}`;
+export const LIB_RESUME_RETRAIT = (montant: string) => `Retrait de ${montant}`;
+export const LIB_RESUME_RETRAIT_NET = (montant: string, net: string) =>
+  `Retrait de ${montant} · tu recevras ≈ ${net}`;
+export const LIB_TU_RECEVRAS = "Tu recevras environ";
+
+// ── Projets : liste ──────────────────────────────────────────────────────
+export const LIB_PROJETS_SOUS_TITRE = "Épargne pour tes objectifs.";
+export const LIB_ERREUR_PROJETS = "Impossible de charger vos projets.";
+export const LIB_ERREUR_PROJET = "Impossible de charger ce projet.";
+export const LIB_SUR_OBJECTIF = (objectif: string) => `sur ${objectif}`;
+export const LIB_OUVRIR_PROJET = (nom: string) => `Ouvrir le projet ${nom}`;
+
+// ── Rapport ──────────────────────────────────────────────────────────────
+export const LIB_RAPPORT = "Rapport";
+export const LIB_RAPPORT_SOUS_TITRE = "Toutes tes opérations, mois par mois.";
+export const LIB_FILTRE_TOUT = "Tout";
+export const LIB_FILTRE_COTISATIONS = "Cotisations";
+export const LIB_FILTRE_RETRAITS = "Retraits";
+export const LIB_MOIS_PRECEDENT = "Mois précédent";
+export const LIB_MOIS_SUIVANT = "Mois suivant";
+export const LIB_HIER = "Hier";
+export const LIB_TOTAL_COTISE = "Cotisé";
+export const LIB_TOTAL_RETIRE = "Retiré";
+export const LIB_TOTAL_FONDS_VERROUILLE = "Fonds verrouillé";
+export const LIB_AUCUNE_OPERATION_MOIS = "Aucune opération pour ce mois ou ce filtre.";
+
+// ── Cotiser ──────────────────────────────────────────────────────────────
+export const LIB_COTISER = "Cotiser";
+export const LIB_COTISER_SOUS_TITRE = "Paie ta mise du jour ou rattrape un jour manqué.";
+export const LIB_MONTANT_DU_JOUR = "Montant du jour";
+export const LIB_TOUCHER_JOUR_PERDU = "Touchez un jour perdu pour le rattraper";
+export const LIB_ERREUR_JOURS_RATTRAPABLES = "Impossible de charger les jours à rattraper.";
+export const LIB_A_JOUR_COTISATIONS = "Vous êtes à jour dans vos cotisations.";
+export const LIB_JOUR_DATE = (numero: number, date: string) => `Jour ${numero} — ${date}`;
+export const LIB_MOYEN_PAIEMENT = (moyen: string) => `Moyen de paiement : ${moyen}`;
+export const LIB_PAYER_AVEC_FEDAPAY = "Payer avec FedaPay";
+export const LIB_PAYER_MONTANT_FEDAPAY = (montant: string) => `Payer ${montant} avec FedaPay`;
+export const LIB_PAIEMENT_VALIDER_TELEPHONE = "Validez le paiement sur votre téléphone";
+export const LIB_PAIEMENT_VERIFICATION = "Vérification en cours…";
+export const LIB_PAIEMENT_REVENIR = "Revenez dans l'app après avoir confirmé le paiement.";
+export const LIB_PAIEMENT_ATTENTE_OPERATEUR = "Nous attendons la confirmation de votre opérateur…";
+export const LIB_PAIEMENT_REUSSI = "Paiement réussi";
+export const LIB_PAIEMENT_TIMEOUT = "Paiement en attente de confirmation";
+export const LIB_PAIEMENT_TIMEOUT_MSG =
+  "Votre opérateur n'a pas encore confirmé le paiement. Réessayez dans quelques instants.";
+export const LIB_VERIFIER_A_NOUVEAU = "Vérifier à nouveau";
+export const LIB_PAIEMENT_ECHEC_DEFAUT = "Le paiement a échoué ou n'a pas été validé.";
+
+// ── Composants communs ───────────────────────────────────────────────────
+export const LIB_ONGLET_ACCUEIL = "Accueil";
+export const LIB_ONGLET_COTISER = "Cotiser";
+export const LIB_ONGLET_PROJETS = "Projets";
+export const LIB_ONGLET_RETIRER = "Retirer";
+export const LIB_ONGLET_RAPPORT = "Rapport";
+export const LIB_SOLDE_COTISE = "Solde cotisé";
+export const LIB_JOUR_SUR = (jour: number, total: number) => `Jour ${jour} sur ${total}`;
+export const LIB_RETIRABLE = "Retirable";
+export const LIB_BLOQUE = "Bloqué";
+export const LIB_LEGENDE_PAYE = "Payé";
+export const LIB_LEGENDE_RATTRAPE = "Rattrapé";
+export const LIB_LEGENDE_A_PAYER = "À payer";
+export const LIB_LEGENDE_PERDU = "Perdu";
+export const LIB_LEGENDE_HORS_CYCLE = "Hors cycle";
+export const LIB_MISE_MINIMALE_ERREUR = (minimum: string) => `La mise minimale est de ${minimum}`;
+export const LIB_MONTANT_MISE = "Montant de la mise";
+
+// ── Bienvenue / connexion / inscription ──────────────────────────────────
+export const LIB_ACCROCHE = "Cotisez un peu chaque jour.\nRetrouvez tout à la fin.";
+export const LIB_SOUS_ACCROCHE =
+  "Une cotisation simple, un solde toujours visible, des retraits sécurisés.";
+export const LIB_ATOUT_SIMPLE = "Cotisation en quelques secondes avec Mobile Money";
+export const LIB_ATOUT_VISIBLE = "Ton solde et ton carnet toujours à jour";
+export const LIB_ATOUT_SECURISE = "Retraits protégés par ton code personnel";
+export const LIB_CREER_MON_COMPTE = "Créer mon compte";
+export const LIB_ME_CONNECTER = "Me connecter";
+export const LIB_CONNEXION = "Connexion";
+export const LIB_BON_RETOUR = "Bon retour";
+export const LIB_CONNEXION_SOUS_TITRE = "Connectez-vous pour gérer votre cotisation.";
+export const LIB_TELEPHONE = "Téléphone";
+export const LIB_MOT_DE_PASSE = "Mot de passe";
+export const LIB_EXEMPLE_TELEPHONE = "01 97 00 00 00";
+export const LIB_VOTRE_MOT_DE_PASSE = "Votre mot de passe";
+export const LIB_PAS_DE_COMPTE = "Pas encore de compte ? ";
+export const LIB_CREER_UN_COMPTE = "Créer un compte";
+export const LIB_ERREUR_TELEPHONE = "Saisissez un numéro de téléphone valide.";
+export const LIB_ERREUR_CHAMPS_VIDES = "Veuillez remplir tous les champs.";
+export const LIB_ERREUR_CONNEXION = "Connexion impossible. Réessayez.";
+export const LIB_BIENVENUE_PARMI_NOUS = "Bienvenue parmi nous";
+export const LIB_INSCRIPTION_SOUS_TITRE = "Quelques informations suffisent pour commencer.";
+export const LIB_NOM_COMPLET = "Nom complet";
+export const LIB_EXEMPLE_NOM = "Koffi Adjovi";
+export const LIB_AU_MOINS_8 = "Au moins 8 caractères";
+export const LIB_CRITERE_8 = "8 caractères minimum";
+export const LIB_CRITERE_LETTRE = "une lettre";
+export const LIB_CRITERE_CHIFFRE = "un chiffre";
+export const LIB_ERREUR_NOM = "Saisissez votre nom complet.";
+export const LIB_ERREUR_TELEPHONE_10 = "Saisissez un numéro à 10 chiffres.";
+export const LIB_ERREUR_NUMERO_INVALIDE = "Numéro invalide.";
+export const LIB_ERREUR_MOT_DE_PASSE =
+  "Le mot de passe doit comporter 8 caractères, une lettre et un chiffre.";
+export const LIB_ERREUR_INSCRIPTION = "Inscription impossible. Réessayez.";
+
+// ── Choisir ma mise ──────────────────────────────────────────────────────
+export const LIB_CHOISIR_MA_MISE = "Choisir ma mise";
+export const LIB_COMBIEN_COTISEZ = "Combien cotisez-vous ?";
+export const LIB_AJUSTER_PLUS_TARD = "Vous pourrez ajuster plus tard.";
+export const LIB_REGULARITE = "Régularité";
+export const LIB_REGULARITE_JOUR = "Jour";
+export const LIB_REGULARITE_SEMAINE = "Semaine";
+export const LIB_REGULARITE_MOIS = "Mois";
+export const LIB_A_CHAQUE_PAIEMENT = "À chaque paiement";
+export const LIB_FONDS_CAISSE_NON_RENDU = "Fonds de caisse (non rendu)";
+export const LIB_VERROUILLE_CHAQUE_CYCLE = "Verrouillé chaque cycle";
+export const LIB_NOTE_31_JOURS =
+  "Chaque mois compte 31 jours de paiement. Les mois plus courts ont un ou plusieurs jours doublés.";
+export const LIB_COMMENCER_COTISATION = "Commencer ma cotisation";
+export const LIB_ERREUR_DEMARRER_COTISATION = "Impossible de démarrer la cotisation.";
+export const LIB_REESSAYER = "Réessayer";
+
+// ── Dépôt sur un projet ──────────────────────────────────────────────────
+export const LIB_EXEMPLE_DEPOT = "2000";
+export const LIB_DEPOSER_FEDAPAY = "Déposer avec FedaPay";
+export const LIB_DEPOSER_MONTANT_FEDAPAY = (montant: string) => `Déposer ${montant} avec FedaPay`;
+export const LIB_DEPOT_TIMEOUT_MSG =
+  "Votre opérateur n'a pas encore confirmé. Revenez vérifier dans la liste.";
+export const LIB_ERREUR_MONTANT_ENTIER = "Le montant doit être un entier ≥ 1.";
+export const LIB_ERREUR_ID_PROJET = "Identifiant de projet invalide.";
+
+// ── Nouveau projet ───────────────────────────────────────────────────────
+export const LIB_EXEMPLE_NOM_PROJET = "Ex. Achat moto";
+export const LIB_EXEMPLE_OBJECTIF = "100000";
+export const LIB_EXEMPLE_PREMIER_DEPOT = "5000";
+export const LIB_CREER_ET_PAYER = "Créer et payer";
+export const LIB_CREER_ET_PAYER_MONTANT = (montant: string) => `Créer et payer ${montant}`;
+export const LIB_PROJET_TIMEOUT_MSG =
+  "Votre opérateur n'a pas encore confirmé. Vérifiez plus tard dans votre liste de projets.";
+export const LIB_VOIR_MES_PROJETS = "Voir mes projets";
+export const LIB_VOIR_LE_PROJET = "Voir le projet";
+export const LIB_ERREUR_NOM_PROJET = "Le nom doit comporter entre 2 et 100 caractères.";
+export const LIB_ERREUR_OBJECTIF_OBLIGATOIRE = "L'objectif est obligatoire.";
+export const LIB_ERREUR_OBJECTIF_ENTIER = "L'objectif doit être un entier ≥ 1.";
+
+// ── Modifier / profil / notifications / démarrage ───────────────────────
+export const LIB_ENREGISTRER = "Enregistrer";
+export const LIB_ANNULER = "Annuler";
+export const LIB_DECONNEXION = "Déconnexion";
+export const LIB_CONFIRMER_DECONNEXION = "Voulez-vous vraiment vous déconnecter ?";
+export const LIB_SE_DECONNECTER = "Se déconnecter";
+export const LIB_MDP_MODIFIE = "Mot de passe modifié avec succès.";
+export const LIB_ERREUR_CHANGER_MDP = "Impossible de changer le mot de passe.";
+export const LIB_CODE_DEFINI = "Code de retrait défini.";
+export const LIB_ERREUR_DEFINIR_CODE = "Impossible de définir le code.";
+export const LIB_DEFINIR_CODE_RETRAIT = "Définir / changer mon code de retrait";
+export const LIB_CHANGER_MON_MDP = "Changer mon mot de passe";
+export const LIB_VERSION = (version: string) => `Version ${version}`;
+export const LIB_CHANGER_LE_MDP = "Changer le mot de passe";
+export const LIB_MDP_ACTUEL = "Mot de passe actuel";
+export const LIB_NOUVEAU_MDP = "Nouveau mot de passe";
+export const LIB_CONFIRMER = "Confirmer";
+export const LIB_CONTINUER = "Continuer";
+export const LIB_CONFIRMER_MDP_CONTINUER = "Confirmez votre mot de passe pour continuer.";
+export const LIB_CHOISIR_CODE = "Choisissez un code à 4 chiffres";
+export const LIB_CODE_DEMANDE_RETRAIT = "Ce code sera demandé à chaque retrait.";
+export const LIB_ERREUR_NOTIFICATIONS = "Impossible de charger les notifications.";
+export const LIB_AUCUNE_NOTIFICATION = "Aucune notification";
+export const LIB_AUCUNE_NOTIFICATION_MSG = "Vos rappels et confirmations apparaîtront ici.";
+export const LIB_ERREUR_RESEAU = "Connexion impossible. Vérifiez votre réseau.";
+export const LIB_CRITERES_MDP = "8 caractères minimum, une lettre et un chiffre.";
+export const LIB_ERREUR_TITRE = "Une erreur est survenue";
+
+// ── Aperçu du retrait de cotisation ──────────────────────────────────────
+export const LIB_APERCU_COTISATION_ANTICIPE = (taux: string, finCycle: string) =>
+  `Pénalité de ${taux} % : retrait avant la fin du cycle (${finCycle})`;
+export const LIB_APERCU_COTISATION_A_TERME = (taux: string) =>
+  `Retenue de ${taux} % : ton cycle est arrivé à terme`;
+export const LIB_RETENUE_A_TERME = "Retenue (cycle à terme)";

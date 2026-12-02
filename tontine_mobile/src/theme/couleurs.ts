@@ -34,6 +34,18 @@ export const couleurs = {
   danger: "#D64545",
   /** Gris "perdu" (jours non payés, éléments inactifs). */
   grisPerdu: "#B9BDB6",
+  /** Blanc pur (texte et icônes sur fonds colorés). */
+  blanc: "#FFFFFF",
+  /** Texte secondaire posé sur un fond foncé (carte héro, solde). */
+  texteSurFonce: "rgba(255,255,255,0.78)",
+  /** Texte presque blanc sur fond foncé (mentions importantes). */
+  texteSurFonceFort: "rgba(255,255,255,0.9)",
+  /** Voile clair sur fond foncé (rail de progression, puces). */
+  voileSurFonce: "rgba(255,255,255,0.22)",
+  /** Bordure claire sur fond foncé (bouton contour). */
+  bordureSurFonce: "rgba(255,255,255,0.65)",
+  /** Voile derrière une feuille basse (primaire foncé translucide). */
+  voileModal: "rgba(8, 28, 22, 0.42)",
 } as const;
 
 export type Couleurs = typeof couleurs;

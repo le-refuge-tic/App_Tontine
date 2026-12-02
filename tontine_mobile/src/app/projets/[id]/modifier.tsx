@@ -11,10 +11,15 @@ import { CarteSquelette } from "@/components/Squelette";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
 import {
+  LIB_ANNULER,
+  LIB_ENREGISTRER,
+  LIB_ERREUR_NOM_PROJET,
+  LIB_ERREUR_OBJECTIF_ENTIER,
+  LIB_ERREUR_PROJET,
   LIB_MODIFIER_PROJET,
+  LIB_MODIF_REUSSIE,
   LIB_NOM_PROJET,
   LIB_OBJECTIF,
-  LIB_MODIF_REUSSIE,
   LIB_OBJECTIF_NON_MODIFIABLE,
 } from "@/constants/libelles";
 import { useEpargne, useModifierEpargne } from "@/hooks/useRequetes";
@@ -24,7 +29,7 @@ import type { EpargneVue } from "@/api/types";
 
 export default function ModifierProjet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  // La route est `/projets/42-modifier` → id = "42-modifier", extraire l'entier.
+  // Route `/projets/42/modifier` → id = "42".
   const idNum = parseInt(String(id), 10);
 
   const epargneQ = useEpargne(isNaN(idNum) ? null : idNum);
@@ -46,7 +51,7 @@ export default function ModifierProjet() {
         <View style={styles.contenu}>
           <BandeauRetour titre={LIB_MODIFIER_PROJET} />
           <EtatErreur
-            message="Impossible de charger ce projet."
+            message={LIB_ERREUR_PROJET}
             onReessayer={() => epargneQ.refetch()}
           />
         </View>
@@ -72,12 +77,12 @@ function Formulaire({ epargne, idNum }: { epargne: EpargneVue; idNum: number }) 
   const soumettre = async () => {
     const errs: Record<string, string> = {};
     if (nom.trim().length < 2 || nom.trim().length > 100) {
-      errs.nom = "Le nom doit comporter entre 2 et 100 caractères.";
+      errs.nom = LIB_ERREUR_NOM_PROJET;
     }
     if (objectifModifiable) {
       const n = Number(objectif);
       if (!Number.isInteger(n) || n < 1) {
-        errs.objectif = "L'objectif doit être un entier ≥ 1.";
+        errs.objectif = LIB_ERREUR_OBJECTIF_ENTIER;
       }
     }
     if (Object.keys(errs).length > 0) {
@@ -150,14 +155,14 @@ function Formulaire({ epargne, idNum }: { epargne: EpargneVue; idNum: number }) 
         ) : null}
 
         <Bouton
-          libelle="Enregistrer"
+          libelle={LIB_ENREGISTRER}
           onPress={soumettre}
           chargement={modifierEpargne.isPending}
           iconeGauche="checkmark-outline"
         />
 
         <Bouton
-          libelle="Annuler"
+          libelle={LIB_ANNULER}
           variante="secondaire"
           onPress={() => router.back()}
         />

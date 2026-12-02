@@ -676,6 +676,26 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
     ).toBe(SourceCaisse.RETENUE_EPARGNE);
   });
 
+  it('frais de retrait > 0 : le solde du projet et le grand livre baissent du montant demandé (frais compris)', async () => {
+    // Demande 10 000, pénalité 500, frais 100 → net versé 9 400.
+    const tx = fabriqueTransaction({ montant: 9400, fraisFedapay: 100 });
+    const manager = fabriqueManager(tx);
+    await transactionService.confirmer(
+      1,
+      manager as unknown as Parameters<typeof transactionService.confirmer>[1],
+    );
+    const retraitEcr = manager._ecritures.find(
+      (e) => e.type === TypeEcriture.RETRAIT_EPARGNE,
+    );
+    const penaliteEcr = manager._ecritures.find(
+      (e) => e.type === TypeEcriture.PENALITE,
+    );
+    // Débit retrait = net + frais (comme le retrait de cotisation).
+    expect(retraitEcr!.montant).toBe(9500);
+    expect(retraitEcr!.montant + penaliteEcr!.montant).toBe(10000);
+    expect(manager._epargnesMaj[0].montant).toBe(0);
+  });
+
   it('retrait total : épargne passe à 0 → statut retiree', async () => {
     const tx = fabriqueTransaction({
       montant: 9500,

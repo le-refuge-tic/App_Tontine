@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { LIB_JOUR_SUR, LIB_ONGLET_COTISER, LIB_ONGLET_RETIRER, LIB_SOLDE_COTISE } from "@/constants/libelles";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 import { hapticLeger } from "@/utils/haptics";
 import { BarreProgression } from "./BarreProgression";
@@ -26,24 +27,24 @@ export function CarteHero({ soldeCotise, jourCourant, totalJours, onCotiser, onR
       end={{ x: 1, y: 1 }}
       style={styles.carte}
     >
-      <Text style={[theme.typographie.corps2Medium, styles.label]} maxFontSizeMultiplier={1.1}>Solde cotisé</Text>
+      <Text style={[theme.typographie.corps2Medium, styles.label]} maxFontSizeMultiplier={1.1}>{LIB_SOLDE_COTISE}</Text>
       <Text style={[theme.typographie.heroMontant, styles.montant]} adjustsFontSizeToFit numberOfLines={1} maxFontSizeMultiplier={1.0}>{formaterFCFA(soldeCotise)}</Text>
 
       <View style={styles.statut}>
         <Text style={[theme.typographie.corps2Medium, styles.statutTexte]} maxFontSizeMultiplier={1.15}>
-          Jour {jourCourant} sur {totalJours}
+          {LIB_JOUR_SUR(jourCourant, totalJours)}
         </Text>
         <BarreProgression
           valeur={progression}
           hauteur={6}
           couleurRemplissage={theme.couleurs.or}
-          couleurFond="rgba(255,255,255,0.22)"
+          couleurFond={theme.couleurs.voileSurFonce}
         />
       </View>
 
       <View style={styles.boutons}>
-        <BoutonHero libelle="Cotiser" icone="arrow-down-circle-outline" plein onPress={onCotiser} />
-        <BoutonHero libelle="Retirer" icone="arrow-up-circle-outline" onPress={onRetirer} desactive={desactiveRetirer} />
+        <BoutonHero libelle={LIB_ONGLET_COTISER} icone="arrow-down-circle-outline" plein onPress={onCotiser} />
+        <BoutonHero libelle={LIB_ONGLET_RETIRER} icone="arrow-up-circle-outline" onPress={onRetirer} desactive={desactiveRetirer} />
       </View>
     </LinearGradient>
   );
@@ -71,11 +72,11 @@ function BoutonHero({
       onPress={onPress}
       onPressIn={() => {
         if (desactive) return;
-        echelle.value = withSpring(0.96, { damping: 18, stiffness: 320 });
+        echelle.set(withSpring(0.96, { damping: 18, stiffness: 320 }));
         hapticLeger();
       }}
       onPressOut={() => {
-        echelle.value = withSpring(1, { damping: 18, stiffness: 320 });
+        echelle.set(withSpring(1, { damping: 18, stiffness: 320 }));
       }}
       style={styles.boutonConteneur}
     >
@@ -87,7 +88,7 @@ function BoutonHero({
           anim,
         ]}
       >
-        <Icone nom={icone} taille={20} couleur={plein ? theme.couleurs.primaireFonce : "#FFFFFF"} />
+        <Icone nom={icone} taille={20} couleur={plein ? theme.couleurs.primaireFonce : theme.couleurs.blanc} />
         <Text style={[theme.typographie.bouton, plein ? styles.boutonPleinTexte : styles.boutonContourTexte]} maxFontSizeMultiplier={1.1}>
           {libelle}
         </Text>
@@ -103,10 +104,10 @@ const styles = StyleSheet.create({
     ...theme.ombres.carteElevee,
   },
   label: {
-    color: "rgba(255,255,255,0.78)",
+    color: theme.couleurs.texteSurFonce,
   },
   montant: {
-    color: "#FFFFFF",
+    color: theme.couleurs.blanc,
     marginTop: 6,
   },
   statut: {
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   statutTexte: {
-    color: "rgba(255,255,255,0.9)",
+    color: theme.couleurs.texteSurFonceFort,
   },
   boutons: {
     flexDirection: "row",
@@ -133,11 +134,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   boutonPlein: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: theme.couleurs.blanc,
   },
   boutonContour: {
     borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.65)",
+    borderColor: theme.couleurs.bordureSurFonce,
   },
   boutonInactif: {
     opacity: 0.45,
@@ -146,6 +147,6 @@ const styles = StyleSheet.create({
     color: theme.couleurs.primaireFonce,
   },
   boutonContourTexte: {
-    color: "#FFFFFF",
+    color: theme.couleurs.blanc,
   },
 });

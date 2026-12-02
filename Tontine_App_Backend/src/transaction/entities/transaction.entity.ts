@@ -61,6 +61,30 @@ export class Transaction {
   estRetraitTotal!: boolean;
 
   /**
+   * Retrait de cotisation : pénalité (avant échéance) ou retenue (à terme)
+   * figée à la demande, appliquée telle quelle à la confirmation. 0 sinon.
+   */
+  @Column({ type: 'int', default: 0 })
+  montantRetenu!: number;
+
+  /** Retrait de cotisation : taux appliqué en pourcentage (ex. 2.75). Null sinon. */
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: {
+      to: (v: number | null) => v,
+      from: (v: string | null) => (v === null ? null : Number(v)),
+    },
+  })
+  tauxRetenue!: number | null;
+
+  /** Retrait de cotisation : vrai si demandé avant le dernier jour du cycle. Null sinon. */
+  @Column({ type: 'boolean', nullable: true })
+  estAnticipe!: boolean | null;
+
+  /**
    * Épargne ciblée par cette transaction (dépôt ou retrait d'épargne).
    * Null pour les opérations de cotisation. Sert d'aiguillage dans
    * `TransactionService.confirmer()` : si non null, la transaction suit la

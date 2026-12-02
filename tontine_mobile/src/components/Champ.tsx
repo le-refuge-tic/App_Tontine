@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Pressable } from "react-native";
 import { theme } from "@/theme";
+import { LIB_AFFICHER, LIB_MASQUER } from "@/constants/libelles";
 import { Icone, type NomIcone } from "./Icone";
 
 interface Props {
@@ -21,6 +22,10 @@ interface Props {
   iconeGauche?: NomIcone;
   /** Préfixe fixe affiché (ex : "+229"). */
   prefixe?: string;
+  /** Suffixe fixe affiché à droite (ex : "F" pour un montant). */
+  suffixe?: string;
+  /** Style du texte saisi (ex : montant en gras). */
+  styleTexte?: import("react-native").TextStyle;
   /** Active le bouton d'affichage/masquage (mot de passe). */
   motDePasse?: boolean;
   clavier?: KeyboardTypeOptions;
@@ -40,6 +45,8 @@ export function Champ({
   erreur,
   iconeGauche,
   prefixe,
+  suffixe,
+  styleTexte,
   motDePasse = false,
   clavier = "default",
   autoCapitalize = "none",
@@ -76,10 +83,13 @@ export function Champ({
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
           onSubmitEditing={onSubmitEditing}
-          style={[theme.typographie.corpsMedium, styles.input, { color: editable ? c.textePrimaire : c.texteSecondaire }]}
+          style={[theme.typographie.corpsMedium, styles.input, { color: editable ? c.textePrimaire : c.texteSecondaire }, styleTexte]}
+          accessibilityLabel={label}
         />
+        {suffixe ? <Text style={[theme.typographie.corpsMedium, { color: c.texteSecondaire }]}>{suffixe}</Text> : null}
         {motDePasse ? (
-          <Pressable onPress={() => setVisible((v) => !v)} hitSlop={8} accessibilityLabel={visible ? "Masquer" : "Afficher"}>
+          <Pressable onPress={() => setVisible((v) => !v)} hitSlop={8} accessibilityLabel={visible ? LIB_MASQUER : LIB_AFFICHER}
+            accessibilityRole="button">
             <Icone nom={visible ? "eye-off-outline" : "eye-outline"} taille={20} couleur={c.texteSecondaire} style={styles.icone} />
           </Pressable>
         ) : null}

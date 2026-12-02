@@ -8,6 +8,21 @@ import { Bouton } from "@/components/Bouton";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
+import {
+  LIB_BON_RETOUR,
+  LIB_CONNEXION,
+  LIB_CONNEXION_SOUS_TITRE,
+  LIB_CREER_UN_COMPTE,
+  LIB_ERREUR_CHAMPS_VIDES,
+  LIB_ERREUR_CONNEXION,
+  LIB_ERREUR_TELEPHONE,
+  LIB_EXEMPLE_TELEPHONE,
+  LIB_ME_CONNECTER,
+  LIB_MOT_DE_PASSE,
+  LIB_PAS_DE_COMPTE,
+  LIB_TELEPHONE,
+  LIB_VOTRE_MOT_DE_PASSE,
+} from "@/constants/libelles";
 import { ErreurApi } from "@/api";
 import { normaliserTelephonePourEnvoi, chiffresLocauxSaisis } from "@/utils/telephone";
 import { hapticErreur } from "@/utils/haptics";
@@ -26,12 +41,12 @@ export default function Connexion() {
     setErreurGlobale(null);
     const phoneNormalise = normaliserTelephonePourEnvoi(phone);
     if (!phoneNormalise) {
-      setErreurPhone("Saisissez un numéro de téléphone valide.");
+      setErreurPhone(LIB_ERREUR_TELEPHONE);
       hapticErreur();
       return;
     }
     if (!password) {
-      setErreurGlobale("Veuillez remplir tous les champs.");
+      setErreurGlobale(LIB_ERREUR_CHAMPS_VIDES);
       hapticErreur();
       return;
     }
@@ -39,7 +54,7 @@ export default function Connexion() {
     try {
       await seConnecter({ phone: phoneNormalise, password });
     } catch (e) {
-      const msg = e instanceof ErreurApi ? e.message : "Connexion impossible. Réessayez.";
+      const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_CONNEXION;
       setErreurGlobale(msg);
       afficher(msg, "erreur");
     } finally {
@@ -50,30 +65,30 @@ export default function Connexion() {
   return (
     <Ecran>
       <View style={styles.contenu}>
-        <BandeauRetour titre="Connexion" />
+        <BandeauRetour titre={LIB_CONNEXION} />
         <View style={styles.formulaire}>
-          <Text style={[theme.typographie.titre, styles.titre]}>Bon retour</Text>
+          <Text style={[theme.typographie.titre, styles.titre]}>{LIB_BON_RETOUR}</Text>
           <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>
-            Connectez-vous pour gérer votre cotisation.
+            {LIB_CONNEXION_SOUS_TITRE}
           </Text>
 
           <Champ
-            label="Téléphone"
+            label={LIB_TELEPHONE}
             prefixe="+229 "
             clavier="number-pad"
             maxLength={13}
             value={phone}
             onChangeText={(t) => setPhone(chiffresLocauxSaisis(t))}
-            placeholder="01 97 00 00 00"
+            placeholder={LIB_EXEMPLE_TELEPHONE}
             iconeGauche="call-outline"
             erreur={erreurPhone}
           />
           <Champ
-            label="Mot de passe"
+            label={LIB_MOT_DE_PASSE}
             motDePasse
             value={password}
             onChangeText={setPassword}
-            placeholder="Votre mot de passe"
+            placeholder={LIB_VOTRE_MOT_DE_PASSE}
             iconeGauche="lock-closed-outline"
             returnKeyType="go"
             onSubmitEditing={soumettre}
@@ -81,12 +96,12 @@ export default function Connexion() {
             style={styles.champ}
           />
 
-          <Bouton libelle="Me connecter" chargement={envoi} onPress={soumettre} style={styles.bouton} />
+          <Bouton libelle={LIB_ME_CONNECTER} chargement={envoi} onPress={soumettre} style={styles.bouton} />
 
           <View style={styles.lien}>
-            <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>Pas encore de compte ? </Text>
-            <Pressable onPress={() => router.push("/inscription")} hitSlop={8}>
-              <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.primaire }]}>Créer un compte</Text>
+            <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>{LIB_PAS_DE_COMPTE}</Text>
+            <Pressable onPress={() => router.push("/inscription")} hitSlop={12} accessibilityRole="link">
+              <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.primaire }]}>{LIB_CREER_UN_COMPTE}</Text>
             </Pressable>
           </View>
         </View>

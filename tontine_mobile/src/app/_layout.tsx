@@ -13,6 +13,10 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { theme } from "@/theme";
+import {
+  LIB_ERREUR_RESEAU,
+  LIB_REESSAYER,
+} from "@/constants/libelles";
 import { NOM_APP } from "@/constants/app";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ToastProvider } from "@/components/Toast";
@@ -136,10 +140,10 @@ function EcranChargementBloque() {
       <Text style={[theme.typographie.titre, stylesAttente.nom]}>{NOM_APP}</Text>
       <ActivityIndicator color={theme.couleurs.primaire} style={stylesAttente.indicateur} />
       <Text style={[theme.typographie.corps2, stylesAttente.message]}>
-        Connexion impossible. Vérifiez votre réseau.
+        {LIB_ERREUR_RESEAU}
       </Text>
       <Bouton
-        libelle="Réessayer"
+        libelle={LIB_REESSAYER}
         variante="secondaire"
         iconeGauche="refresh-outline"
         onPress={() => void seDeconnecter()}

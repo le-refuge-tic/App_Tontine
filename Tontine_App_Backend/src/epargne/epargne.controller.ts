@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EpargneService } from './epargne.service';
@@ -16,6 +17,7 @@ import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { UpdateEpargneDto } from './dto/update-epargne.dto';
 import { AjouterDepotEpargneDto } from './dto/ajouter-depot-epargne.dto';
 import { CreateRetraitEpargneDto } from '../retrait-epargne/dto/create-retrait-epargne.dto';
+import { ApercuRetraitDto } from '../common/dto/apercu-retrait.dto';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Membre } from '../membre/entities/membre.entity';
 
@@ -77,6 +79,20 @@ export class EpargneController {
     @UtilisateurCourant() courant: Membre,
   ) {
     return this.epargneService.ajouterDepot(courant.id, id, dto);
+  }
+
+  @ApiOperation({
+    summary:
+      "Aperçu d'un retrait d'épargne (taux, retenue, frais, net) pour un " +
+      'montant ou le solde entier. Lecture seule, sans jeton.',
+  })
+  @Get(':id/apercu-retrait')
+  apercuRetrait(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: ApercuRetraitDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.epargneService.apercuRetrait(id, courant.id, query);
   }
 
   @ApiOperation({

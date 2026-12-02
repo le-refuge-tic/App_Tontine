@@ -20,6 +20,7 @@ import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { FedapayConfig } from '../config/configuration';
 import { calculerFrais } from '../depot/depot.service';
+import { calculerRetraitAvecRetenue } from '../common/utils/retrait.util';
 import {
   StatutEpargne,
   StatutTransaction,
@@ -64,6 +65,21 @@ export function objectifEstAtteint(
   objectifAtteintLe: Date | null,
 ): boolean {
   return objectifAtteintLe != null || montant >= objectifMontant;
+}
+
+/** Aperçu d'un retrait d'un montant donné (`GET /epargnes/:id/apercu-retrait`). */
+export interface ApercuRetraitEpargne {
+  /** Montant demandé (le solde entier si `total`). */
+  montant: number;
+  /** Taux en pourcentage (ex. 2.75), lu dans ParametreSysteme. */
+  tauxApplicable: number;
+  objectifAtteint: boolean;
+  retenue: number;
+  frais: number;
+  /** Net estimé (jamais négatif dans l'aperçu). */
+  netEstime: number;
+  /** Faux si le retrait serait refusé (net ≤ 0). */
+  estRealisable: boolean;
 }
 
 /** Aperçu indicatif du retrait total de l'épargne si l'on retirait maintenant. */
@@ -166,6 +182,70 @@ export class EpargneService {
     }
     const taux = await this.lireTaux();
     return this.versVue(epargne, taux);
+  }
+
+  /**
+   * Aperçu d'un retrait (partiel ou total) sans rien écrire ni consommer de
+   * jeton. Mêmes règles que `RetraitEpargneService.creer` : 404 si l'épargne
+   * n'est pas au membre, 422 si inactive, solde nul ou montant > solde.
+   */
+  async apercuRetrait(
+    id: number,
+    membreId: number,
+    demande: { montant?: number; total?: boolean },
+  ): Promise<ApercuRetraitEpargne> {
+    const aMontant = demande.montant !== undefined;
+    const aTotal = demande.total === true;
+    if (aMontant === aTotal) {
+      throw new BadRequestException(
+        'Fournissez `montant` (entier positif) ou `total=true`, pas les deux.',
+      );
+    }
+    const epargne = await this.epargneRepo.findOne({
+      where: { id },
+      relations: { membre: true },
+    });
+    if (!epargne || epargne.membre.id !== membreId) {
+      throw new NotFoundException(`Épargne introuvable : ${id}.`);
+    }
+    if (epargne.statut !== StatutEpargne.ACTIVE) {
+      throw new UnprocessableEntityException(
+        "Cette épargne n'est plus active.",
+      );
+    }
+    const montant = aTotal ? epargne.montant : demande.montant!;
+    if (montant <= 0) {
+      throw new UnprocessableEntityException(
+        'Le solde de cette épargne est nul.',
+      );
+    }
+    if (montant > epargne.montant) {
+      throw new UnprocessableEntityException(
+        "Montant supérieur au solde de l'épargne.",
+      );
+    }
+
+    const taux = await this.lireTaux();
+    const atteint = objectifEstAtteint(
+      epargne.montant,
+      epargne.objectifMontant,
+      epargne.objectifAtteintLe ?? null,
+    );
+    const tauxApplicable = atteint ? taux.retenue : taux.penalite;
+    const calcul = calculerRetraitAvecRetenue(
+      montant,
+      tauxApplicable,
+      taux.fraisRetraitPct,
+    );
+    return {
+      montant,
+      tauxApplicable,
+      objectifAtteint: atteint,
+      retenue: calcul.retenue,
+      frais: calcul.frais,
+      netEstime: Math.max(0, calcul.net),
+      estRealisable: calcul.net > 0,
+    };
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -502,12 +582,11 @@ export class EpargneService {
   }
 
   private async lireTaux(): Promise<TauxEpargne> {
-    const penalite = await this.parametres
-      .getNumber('penalite_epargne_anticipee')
-      .catch(() => 5);
-    const retenue = await this.parametres
-      .getNumber('retenue_epargne_echeance')
-      .catch(() => 2.75);
+    // Pas de repli sur les taux : ils doivent venir de ParametreSysteme.
+    const penalite = await this.parametres.getNumber(
+      'penalite_epargne_anticipee',
+    );
+    const retenue = await this.parametres.getNumber('retenue_epargne_echeance');
     const fraisRetraitPct = await this.parametres
       .getNumber('pourcentage_frais_retrait')
       .catch(() => 0);
@@ -521,17 +600,19 @@ export class EpargneService {
       epargne.objectifAtteintLe ?? null,
     );
     const tauxApplicable = atteint ? taux.retenue : taux.penalite;
-    const retenu = Math.ceil((epargne.montant * tauxApplicable) / 100);
-    const frais = calculerFrais(epargne.montant, taux.fraisRetraitPct);
-    const net = Math.max(0, epargne.montant - retenu - frais);
+    const calcul = calculerRetraitAvecRetenue(
+      epargne.montant,
+      tauxApplicable,
+      taux.fraisRetraitPct,
+    );
     const resteAAtteindre = Math.max(
       0,
       epargne.objectifMontant - epargne.montant,
     );
     return {
-      penaliteSiRetraitMaintenant: retenu,
+      penaliteSiRetraitMaintenant: calcul.retenue,
       tauxApplicable,
-      netEstime: net,
+      netEstime: Math.max(0, calcul.net),
       objectifAtteint: atteint,
       resteAAtteindre,
     };

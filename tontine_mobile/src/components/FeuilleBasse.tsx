@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
+import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { theme } from "@/theme";
 
 interface Props {
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(8, 28, 22, 0.42)",
+    backgroundColor: theme.couleurs.voileModal,
   },
   feuille: {
     backgroundColor: theme.couleurs.surface,

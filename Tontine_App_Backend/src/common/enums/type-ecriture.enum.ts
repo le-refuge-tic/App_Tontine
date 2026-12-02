@@ -25,4 +25,8 @@ export enum TypeEcriture {
    * les fonds y sont déjà acquis à l'application.
    */
   LIBERATION_FONDS = 'liberation_fonds',
+  /** Pénalité sur un retrait de cotisation avant le dernier jour du cycle (5 %). */
+  PENALITE_COTISATION = 'penalite_cotisation',
+  /** Retenue sur un retrait de cotisation à terme, dernier jour du cycle ou après (2,75 %). */
+  RETENUE_COTISATION = 'retenue_cotisation',
 }

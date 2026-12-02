@@ -1,5 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
+import {
+  LIB_ONGLET_ACCUEIL,
+  LIB_ONGLET_COTISER,
+  LIB_ONGLET_PROJETS,
+  LIB_ONGLET_RAPPORT,
+  LIB_ONGLET_RETIRER,
+} from "@/constants/libelles";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
 
@@ -12,11 +19,11 @@ interface BarreOngletsProps {
 }
 
 const ONGLETS: Record<string, { icone: NomIcone; iconeActive: NomIcone; libelle: string }> = {
-  index: { icone: "home-outline", iconeActive: "home", libelle: "Accueil" },
-  cotiser: { icone: "add-circle-outline", iconeActive: "add-circle", libelle: "Cotiser" },
-  projets: { icone: "wallet-outline", iconeActive: "wallet", libelle: "Projets" },
-  retirer: { icone: "arrow-up-circle-outline", iconeActive: "arrow-up-circle", libelle: "Retirer" },
-  rapport: { icone: "bar-chart-outline", iconeActive: "bar-chart", libelle: "Rapport" },
+  index: { icone: "home-outline", iconeActive: "home", libelle: LIB_ONGLET_ACCUEIL },
+  cotiser: { icone: "add-circle-outline", iconeActive: "add-circle", libelle: LIB_ONGLET_COTISER },
+  projets: { icone: "wallet-outline", iconeActive: "wallet", libelle: LIB_ONGLET_PROJETS },
+  retirer: { icone: "arrow-up-circle-outline", iconeActive: "arrow-up-circle", libelle: LIB_ONGLET_RETIRER },
+  rapport: { icone: "bar-chart-outline", iconeActive: "bar-chart", libelle: LIB_ONGLET_RAPPORT },
 };
 
 export function BarreOngletsFlottante({ state, navigateToTab, insets }: BarreOngletsProps) {

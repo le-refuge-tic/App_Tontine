@@ -4,10 +4,16 @@ import {
   epargnesDemoListe,
   epargnesDemoMap,
   prochainIdEpargneDemo,
+  tauxDemo,
+  apercuRetraitDemo,
+  appliquerRetraitDemo,
 } from "./fixtures";
-import { requete } from "./client";
+import { requete, ErreurApi } from "./client";
+import type { ResultatRetrait } from "./retraits";
 import { preparerTransactionDemo } from "./transactions";
 import type {
+  ApercuRetraitEpargne,
+  DemandeRetraitEpargne,
   EpargneVue,
   ResultatCreationEpargne,
   ResultatDepotEpargne,
@@ -57,7 +63,7 @@ export async function creerEpargne(params: {
       progressionPourcent: 0,
       apercu: {
         penaliteSiRetraitMaintenant: 0,
-        tauxApplicable: 5,
+        tauxApplicable: tauxDemo.penaliteAnticipee,
         netEstime: 0,
         objectifAtteint: false,
         resteAAtteindre: params.objectifMontant,
@@ -123,7 +129,9 @@ export async function modifierEpargne(
         ...e.apercu,
         objectifAtteint,
         resteAAtteindre: Math.max(0, nouvelObjectif - e.montant),
-        tauxApplicable: objectifAtteint ? 2.75 : 5,
+        tauxApplicable: objectifAtteint
+          ? tauxDemo.retenueEcheance
+          : tauxDemo.penaliteAnticipee,
       },
     };
     map.set(id, updated);
@@ -132,5 +140,57 @@ export async function modifierEpargne(
   return requete<EpargneVue>(`/epargnes/${id}`, {
     method: "PATCH",
     body: params,
+  });
+}
+
+// ── Retrait ────────────────────────────────────────────────────────────────
+
+function versParamsRequete(demande: DemandeRetraitEpargne): string {
+  return "total" in demande ? "total=true" : `montant=${demande.montant}`;
+}
+
+/**
+ * GET /epargnes/:id/apercu-retrait — aperçu calculé par le serveur (taux,
+ * retenue, frais, net). Lecture seule : ne consomme pas de jeton.
+ * Erreurs : 422 si montant > solde ou solde nul, 404 si projet inconnu.
+ */
+export async function apercuRetraitEpargne(
+  id: number,
+  demande: DemandeRetraitEpargne,
+): Promise<ApercuRetraitEpargne> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    const e = epargnesDemoMap().get(id);
+    if (!e) throw new ErreurApi("Projet introuvable.", 404);
+    const montant = "total" in demande ? e.montant : demande.montant;
+    if (montant <= 0 || montant > e.montant) {
+      throw new ErreurApi("Montant supérieur au solde du projet.", 422);
+    }
+    return apercuRetraitDemo(e, montant);
+  }
+  return requete<ApercuRetraitEpargne>(
+    `/epargnes/${id}/apercu-retrait?${versParamsRequete(demande)}`,
+  );
+}
+
+/**
+ * POST /epargnes/:id/retraits — retrait vers Mobile Money (jeton requis).
+ * Mêmes codes d'erreur que POST /retraits : 401 jeton, 409 retrait en cours,
+ * 422 montant invalide ou trop faible, 503 paiement indisponible.
+ */
+export async function retirerEpargne(
+  id: number,
+  demande: DemandeRetraitEpargne,
+  jetonRetrait: string,
+): Promise<ResultatRetrait> {
+  if (EST_MODE_DEMO) {
+    const apercu = await apercuRetraitEpargne(id, demande);
+    appliquerRetraitDemo(id, apercu.montant);
+    const transaction = preparerTransactionDemo(9500 + id, apercu.netEstime, "retrait");
+    return { transaction: { ...transaction, statut: "reussi" } };
+  }
+  return requete<ResultatRetrait>(`/epargnes/${id}/retraits`, {
+    method: "POST",
+    body: { ...demande, jetonRetrait },
   });
 }

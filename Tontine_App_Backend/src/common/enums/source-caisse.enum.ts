@@ -7,4 +7,6 @@ export enum SourceCaisse {
   PENALITE = 'penalite',
   RETENUE_EPARGNE = 'retenue_epargne',
   INTERET = 'interet',
+  /** Retenue sur un retrait de cotisation à terme (la pénalité utilise PENALITE). */
+  RETENUE_COTISATION = 'retenue_cotisation',
 }

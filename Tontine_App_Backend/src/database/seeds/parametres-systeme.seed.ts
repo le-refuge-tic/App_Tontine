@@ -10,72 +10,90 @@ import { Role, StatutMembre } from '../../common/enums';
 /**
  * Paramètres système (métier + sécurité). Idempotent : upsert sur la clé primaire.
  */
-const parametres: Array<{ cle: string; valeur: string; description: string }> = [
-  // ---- Métier ----
-  {
-    cle: 'mise_minimale',
-    valeur: '200',
-    description: "Mise de base minimale d'une souscription (FCFA)",
-  },
-  {
-    cle: 'jours_par_mois',
-    valeur: '31',
-    description: 'Nombre de jours de paiement par cycle',
-  },
-  {
-    cle: 'penalite_epargne_anticipee',
-    valeur: '5',
-    description: "Pénalité (%) sur un retrait d'épargne avant échéance",
-  },
-  {
-    cle: 'retenue_epargne_echeance',
-    valeur: '2.75',
-    description: "Retenue (%) sur un retrait d'épargne à ou après échéance",
-  },
-  {
-    cle: 'epargne_minimale',
-    valeur: '1',
-    description: "Montant minimal d'un dépôt d'épargne (FCFA)",
-  },
-  {
-    cle: 'mois_regularite_pret',
-    valeur: '6',
-    description: "Nombre de mois de régularité d'un prêt",
-  },
-  {
-    cle: 'multiplicateur_pret',
-    valeur: '4',
-    description: 'Multiplicateur du plafond de prêt (retirable du mois x multiplicateur)',
-  },
-  // ---- Sécurité anti-bruteforce ----
-  {
-    cle: 'max_tentatives_connexion',
-    valeur: '5',
-    description: 'Nombre maximal de tentatives de connexion avant blocage',
-  },
-  {
-    cle: 'duree_blocage_connexion_minutes',
-    valeur: '15',
-    description: 'Durée du blocage de connexion (minutes) après trop de tentatives',
-  },
-  {
-    cle: 'max_tentatives_code_retrait',
-    valeur: '3',
-    description: 'Nombre maximal de tentatives de code de retrait avant blocage',
-  },
-  {
-    cle: 'duree_blocage_code_retrait_minutes',
-    valeur: '30',
-    description: 'Durée du blocage du code de retrait (minutes) après trop de tentatives',
-  },
-  // ---- FedaPay ----
-  {
-    cle: 'pourcentage_frais_fedapay',
-    valeur: '0',
-    description:
-      'Pourcentage des frais FedaPay ajoutés au montant du dépôt (0 = aucun frais)',
-  },
-];
+const parametres: Array<{ cle: string; valeur: string; description: string }> =
+  [
+    // ---- Métier ----
+    {
+      cle: 'mise_minimale',
+      valeur: '200',
+      description: "Mise de base minimale d'une souscription (FCFA)",
+    },
+    {
+      cle: 'jours_par_mois',
+      valeur: '31',
+      description: 'Nombre de jours de paiement par cycle',
+    },
+    {
+      cle: 'penalite_epargne_anticipee',
+      valeur: '5',
+      description: "Pénalité (%) sur un retrait d'épargne avant échéance",
+    },
+    {
+      cle: 'retenue_epargne_echeance',
+      valeur: '2.75',
+      description: "Retenue (%) sur un retrait d'épargne à ou après échéance",
+    },
+    {
+      cle: 'epargne_minimale',
+      valeur: '1',
+      description: "Montant minimal d'un dépôt d'épargne (FCFA)",
+    },
+    {
+      cle: 'mois_regularite_pret',
+      valeur: '6',
+      description: "Nombre de mois de régularité d'un prêt",
+    },
+    {
+      cle: 'multiplicateur_pret',
+      valeur: '4',
+      description:
+        'Multiplicateur du plafond de prêt (retirable du mois x multiplicateur)',
+    },
+    // ---- Sécurité anti-bruteforce ----
+    {
+      cle: 'max_tentatives_connexion',
+      valeur: '5',
+      description: 'Nombre maximal de tentatives de connexion avant blocage',
+    },
+    {
+      cle: 'duree_blocage_connexion_minutes',
+      valeur: '15',
+      description:
+        'Durée du blocage de connexion (minutes) après trop de tentatives',
+    },
+    {
+      cle: 'max_tentatives_code_retrait',
+      valeur: '3',
+      description:
+        'Nombre maximal de tentatives de code de retrait avant blocage',
+    },
+    {
+      cle: 'duree_blocage_code_retrait_minutes',
+      valeur: '30',
+      description:
+        'Durée du blocage du code de retrait (minutes) après trop de tentatives',
+    },
+    // ---- Retrait de cotisation ----
+    {
+      cle: 'penalite_retrait_cotisation',
+      valeur: '5',
+      description:
+        'Pénalité (%) sur un retrait de cotisation avant le dernier jour du cycle',
+    },
+    {
+      cle: 'retenue_retrait_cotisation',
+      valeur: '2.75',
+      description:
+        'Retenue (%) sur un retrait de cotisation à terme (dernier jour du cycle ou après)',
+    },
+    // ---- FedaPay ----
+    {
+      cle: 'pourcentage_frais_fedapay',
+      valeur: '0',
+      description:
+        'Pourcentage des frais FedaPay ajoutés au montant du dépôt (0 = aucun frais)',
+    },
+  ];
 
 async function run(): Promise<void> {
   const dataSource = new DataSource(
@@ -94,7 +112,9 @@ async function run(): Promise<void> {
     // ---- 1. Paramètres système ----
     const paramRepo = dataSource.getRepository(ParametreSysteme);
     await paramRepo.upsert(parametres, ['cle']);
-    console.log(`Seed : ${parametres.length} paramètres système insérés/mis à jour.`);
+    console.log(
+      `Seed : ${parametres.length} paramètres système insérés/mis à jour.`,
+    );
 
     // ---- 2. Premier administrateur ----
     const adminPhone = process.env.ADMIN_PHONE;
@@ -111,7 +131,9 @@ async function run(): Promise<void> {
       // Normalisation du numéro (suppression espaces, +, tirets)
       const phoneMormalise = adminPhone.replace(/[\s+\-]/g, '');
 
-      const adminExistant = await membreRepo.findOneBy({ phone: phoneMormalise });
+      const adminExistant = await membreRepo.findOneBy({
+        phone: phoneMormalise,
+      });
       if (adminExistant) {
         console.log(
           `Seed : compte admin déjà existant (phone : ${phoneMormalise}) — ignoré.`,

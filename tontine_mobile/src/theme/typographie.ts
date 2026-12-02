@@ -19,11 +19,11 @@ export const typographie = {
   police,
   familles,
 
-  // Montants (ExtraBold).
-  heroMontant: { fontFamily: familles.extraBold, fontSize: 40, lineHeight: 46 } satisfies TextStyle,
-  montantGrand: { fontFamily: familles.extraBold, fontSize: 30, lineHeight: 36 } satisfies TextStyle,
-  montantMoyen: { fontFamily: familles.extraBold, fontSize: 22, lineHeight: 26 } satisfies TextStyle,
-  montantPetit: { fontFamily: familles.extraBold, fontSize: 16, lineHeight: 20 } satisfies TextStyle,
+  // Montants (ExtraBold, chiffres à largeur fixe : pas de « saut » quand ils changent).
+  heroMontant: { fontFamily: familles.extraBold, fontSize: 40, lineHeight: 46, fontVariant: ["tabular-nums"] } satisfies TextStyle,
+  montantGrand: { fontFamily: familles.extraBold, fontSize: 30, lineHeight: 36, fontVariant: ["tabular-nums"] } satisfies TextStyle,
+  montantMoyen: { fontFamily: familles.extraBold, fontSize: 22, lineHeight: 26, fontVariant: ["tabular-nums"] } satisfies TextStyle,
+  montantPetit: { fontFamily: familles.extraBold, fontSize: 16, lineHeight: 20, fontVariant: ["tabular-nums"] } satisfies TextStyle,
 
   // Titres.
   titre: { fontFamily: familles.bold, fontSize: 22, lineHeight: 28 } satisfies TextStyle,

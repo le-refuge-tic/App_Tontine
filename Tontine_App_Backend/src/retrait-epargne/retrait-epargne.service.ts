@@ -21,7 +21,6 @@ import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-r
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
-import { calculerFrais } from '../depot/depot.service';
 import {
   StatutEpargne,
   StatutTransaction,
@@ -31,6 +30,7 @@ import { dateBeninISO } from '../common/utils/dates.util';
 import type { JwtRetraitPayload } from '../auth/interfaces/jwt-payload.interface';
 import { CreateRetraitEpargneDto } from './dto/create-retrait-epargne.dto';
 import { objectifEstAtteint } from '../epargne/epargne.service';
+import { calculerRetraitAvecRetenue } from '../common/utils/retrait.util';
 
 export interface ResultatRetraitEpargne {
   transaction: Transaction;
@@ -222,24 +222,25 @@ export class RetraitEpargneService {
         epargne.objectifMontant,
         epargne.objectifAtteintLe ?? null,
       );
-      const taux = atteint
-        ? await this.parametres
-            .getNumber('retenue_epargne_echeance')
-            .catch(() => 2.75)
-        : await this.parametres
-            .getNumber('penalite_epargne_anticipee')
-            .catch(() => 5);
-
-      const retenue = Math.ceil((montantDemande * taux) / 100);
-      // TODO(decision) : mode d'arrondi de la retenue (provisoire : entier
-      //   supérieur, l'application garde l'arrondi).
+      // Pas de repli : un taux absent de ParametreSysteme doit faire échouer
+      // le retrait plutôt que d'appliquer un taux écrit en dur.
+      const taux = await this.parametres.getNumber(
+        atteint ? 'retenue_epargne_echeance' : 'penalite_epargne_anticipee',
+      );
 
       const pourcentageFraisRetrait = await this.parametres
         .getNumber('pourcentage_frais_retrait')
         .catch(() => 0);
-      const frais = calculerFrais(montantDemande, pourcentageFraisRetrait);
-
-      const montantNet = montantDemande - retenue - frais;
+      // Même calcul que l'aperçu (GET /epargnes/:id/apercu-retrait).
+      const {
+        retenue,
+        frais,
+        net: montantNet,
+      } = calculerRetraitAvecRetenue(
+        montantDemande,
+        taux,
+        pourcentageFraisRetrait,
+      );
       if (montantNet <= 0) {
         throw new UnprocessableEntityException(
           'Montant trop faible : la retenue et les frais dépassent le montant demandé.',

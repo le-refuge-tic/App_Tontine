@@ -1,5 +1,8 @@
 import { DELAI_DEMO_MS } from "@/constants/app";
+import { dateJourBeninISO } from "@/utils/dates";
 import type {
+  ApercuRetraitCotisation,
+  ApercuRetraitEpargne,
   CycleAvecJours,
   EcritureComptable,
   EpargneVue,
@@ -240,6 +243,14 @@ export function fabriquerJoursRattrapablesDemo(): JourRattrapable[] {
 }
 
 // ── Épargnes / Projets (démo) ─────────────────────────────────────────────
+// Taux du mode démo : ils jouent le rôle de ParametreSysteme côté serveur
+// (`retenue_epargne_echeance`, `penalite_epargne_anticipee`), en pourcentage.
+// Seul endroit où ces taux existent côté mobile.
+export const tauxDemo = {
+  retenueEcheance: 2.75,
+  penaliteAnticipee: 5,
+} as const;
+
 // Magasin mutable pour simuler création, dépôt, modification.
 let _prochainIdEpargne = 3;
 
@@ -257,7 +268,7 @@ const _epargnesMap = new Map<number, EpargneVue>([
       progressionPourcent: 25,
       apercu: {
         penaliteSiRetraitMaintenant: 1250,
-        tauxApplicable: 5,
+        tauxApplicable: tauxDemo.penaliteAnticipee,
         netEstime: 23750,
         objectifAtteint: false,
         resteAAtteindre: 75000,
@@ -277,7 +288,7 @@ const _epargnesMap = new Map<number, EpargneVue>([
       progressionPourcent: 100,
       apercu: {
         penaliteSiRetraitMaintenant: 1375,
-        tauxApplicable: 2.75,
+        tauxApplicable: tauxDemo.retenueEcheance,
         netEstime: 48625,
         objectifAtteint: true,
         resteAAtteindre: 0,
@@ -296,4 +307,70 @@ export function epargnesDemoMap(): Map<number, EpargneVue> {
 
 export function prochainIdEpargneDemo(): number {
   return _prochainIdEpargne++;
+}
+
+/**
+ * Simule le calcul du serveur (`calculerRetraitEpargne` côté backend) pour le
+ * mode démo uniquement : retenue arrondie au supérieur, pas de frais de retrait.
+ */
+export function apercuRetraitDemo(
+  e: EpargneVue,
+  montant: number,
+): ApercuRetraitEpargne {
+  const objectifAtteint = e.objectifAtteintLe !== null || e.montant >= e.objectifMontant;
+  const tauxApplicable = objectifAtteint
+    ? tauxDemo.retenueEcheance
+    : tauxDemo.penaliteAnticipee;
+  const retenue = Math.ceil((montant * tauxApplicable) / 100);
+  const net = montant - retenue;
+  return {
+    montant,
+    tauxApplicable,
+    objectifAtteint,
+    retenue,
+    frais: 0,
+    netEstime: Math.max(0, net),
+    estRealisable: net > 0,
+  };
+}
+
+/** Applique un retrait démo au magasin (solde, progression, aperçu, statut). */
+export function appliquerRetraitDemo(id: number, montant: number): void {
+  const e = _epargnesMap.get(id);
+  if (!e) return;
+  const solde = Math.max(0, e.montant - montant);
+  const apercuTotal = solde > 0 ? apercuRetraitDemo({ ...e, montant: solde }, solde) : null;
+  _epargnesMap.set(id, {
+    ...e,
+    montant: solde,
+    statut: solde === 0 ? "retiree" : e.statut,
+    progressionPourcent: Math.min(100, Math.floor((solde * 100) / e.objectifMontant)),
+    apercu: {
+      ...e.apercu,
+      penaliteSiRetraitMaintenant: apercuTotal?.retenue ?? 0,
+      netEstime: apercuTotal?.netEstime ?? 0,
+      resteAAtteindre: Math.max(0, e.objectifMontant - solde),
+    },
+  });
+}
+
+/**
+ * Simule GET /retraits/apercu en mode démo : pénalité avant le dernier jour du
+ * cycle de démo, retenue à terme, pas de frais.
+ */
+export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotisation {
+  const estAnticipe = dateJourBeninISO() < cycleDemo.dateFin;
+  const tauxApplicable = estAnticipe ? tauxDemo.penaliteAnticipee : tauxDemo.retenueEcheance;
+  const retenue = Math.ceil((montant * tauxApplicable) / 100);
+  const net = montant - retenue;
+  return {
+    montant,
+    tauxApplicable,
+    estAnticipe,
+    dateEcheance: cycleDemo.dateFin,
+    retenue,
+    frais: 0,
+    netEstime: Math.max(0, net),
+    estRealisable: net > 0,
+  };
 }

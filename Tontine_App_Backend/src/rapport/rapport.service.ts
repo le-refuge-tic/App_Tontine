@@ -34,6 +34,13 @@ export interface RapportMensuel {
   totaux: TotauxRapport;
 }
 
+/** Écritures qui sortent de la cotisation lors d'un retrait (hors libération de fonds). */
+const TYPES_RETRAIT_COTISATION: TypeEcriture[] = [
+  TypeEcriture.RETRAIT,
+  TypeEcriture.PENALITE_COTISATION,
+  TypeEcriture.RETENUE_COTISATION,
+];
+
 @Injectable()
 export class RapportService {
   constructor(
@@ -92,8 +99,11 @@ export class RapportService {
       qb.andWhere('e.type = :typeCot', { typeCot: TypeEcriture.COTISATION });
     } else if (type === 'retraits') {
       // liberation_fonds est exclu du filtre "retraits" : ce n'est pas un vrai
-      // retrait versé au membre.
-      qb.andWhere('e.type = :typeRet', { typeRet: TypeEcriture.RETRAIT });
+      // retrait versé au membre. La pénalité / retenue d'un retrait de
+      // cotisation y figure, pour que le membre voie ce qui a été prélevé.
+      qb.andWhere('e.type IN (:...typesRet)', {
+        typesRet: TYPES_RETRAIT_COTISATION,
+      });
     }
 
     const ecritures = await qb.getMany();
@@ -113,13 +123,14 @@ export class RapportService {
         )
         .reduce((s, e) => s + e.montant, 0),
       // liberation_fonds exclu du total retiré : seul le montant réellement
-      // versé au membre (écriture RETRAIT) compte. Les retraits d'épargne
+      // retiré de la cotisation (RETRAIT + pénalité / retenue) compte. Les retraits d'épargne
       // (`retrait_epargne`, `penalite`, `retenue_epargne`) sont exclus du
       // total retiré de cotisation : ils sont comptés dans `epargneRetire`.
       retire: ecrituresAvecProjet
         .filter(
           (e) =>
-            e.type === TypeEcriture.RETRAIT && e.sens === SensEcriture.DEBIT,
+            TYPES_RETRAIT_COTISATION.includes(e.type) &&
+            e.sens === SensEcriture.DEBIT,
         )
         .reduce((s, e) => s + e.montant, 0),
       fondsRetenu: ecrituresAvecProjet

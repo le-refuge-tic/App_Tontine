@@ -2,52 +2,85 @@ import { useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ControleSegmente, type OptionSegmente } from "@/components/ControleSegmente";
+import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { LigneOperation } from "@/components/LigneOperation";
 import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
-import { Icone } from "@/components/Icone";
+import { Icone, type NomIcone } from "@/components/Icone";
 import { Carte } from "@/components/Carte";
-import { ListeSquelette, Squelette } from "@/components/Squelette";
+import { ListeSquelette } from "@/components/Squelette";
+import { SqueletteTuiles } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
+import {
+  LIB_AUCUNE_OPERATION,
+  LIB_AUCUNE_OPERATION_MOIS,
+  LIB_AUJOURDHUI,
+  LIB_ERREUR_OPERATIONS,
+  LIB_FILTRE_COTISATIONS,
+  LIB_FILTRE_RETRAITS,
+  LIB_FILTRE_TOUT,
+  LIB_HIER,
+  LIB_MOIS_PRECEDENT,
+  LIB_MOIS_SUIVANT,
+  LIB_RAPPORT,
+  LIB_RAPPORT_SOUS_TITRE,
+  LIB_TOTAL_COTISE,
+  LIB_TOTAL_FONDS_VERROUILLE,
+  LIB_TOTAL_RETIRE,
+} from "@/constants/libelles";
 import { useRapport } from "@/hooks/useRequetes";
 import { formaterFCFA } from "@/utils/formaterFCFA";
-import { formaterMoisAnnee, maintenantComposants, composantsDepuisIso, formaterDateCourte } from "@/utils/dates";
+import { composantsDepuisIso, formaterJourGroupe, formaterMoisAnnee, maintenantComposants } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import type { EcritureComptable } from "@/api/types";
 
 const FILTRES: OptionSegmente[] = [
-  { valeur: "tout", libelle: "Tout" },
-  { valeur: "cotisations", libelle: "Cotisations" },
-  { valeur: "retraits", libelle: "Retraits" },
+  { valeur: "tout", libelle: LIB_FILTRE_TOUT },
+  { valeur: "cotisations", libelle: LIB_FILTRE_COTISATIONS },
+  { valeur: "retraits", libelle: LIB_FILTRE_RETRAITS },
 ];
 
 type Filtre = "tout" | "cotisations" | "retraits";
 
-function moisISO(annee: number, mois: number): string {
-  // mois est 0-indexé (comme Date.getMonth)
+interface Mois {
+  annee: number;
+  /** 0-11, comme Date.getMonth. */
+  mois: number;
+}
+
+function moisISO({ annee, mois }: Mois): string {
   return `${annee}-${String(mois + 1).padStart(2, "0")}`;
+}
+
+/** Regroupe les écritures par jour (l'ordre du serveur est conservé). */
+function grouperParJour(ecritures: EcritureComptable[]) {
+  const parJour = new Map<string, { title: string; data: EcritureComptable[] }>();
+  for (const e of ecritures) {
+    const c = composantsDepuisIso(e.date);
+    const cle = `${c.annee}-${c.mois}-${c.jour}`;
+    const groupe = parJour.get(cle) ?? { title: formaterJourGroupe(e.date, LIB_AUJOURDHUI, LIB_HIER), data: [] };
+    groupe.data.push(e);
+    parJour.set(cle, groupe);
+  }
+  return Array.from(parJour.values());
 }
 
 export default function Rapport() {
   const maintenant = maintenantComposants();
+  const moisCourant: Mois = { annee: maintenant.annee, mois: maintenant.mois };
   const [filtre, setFiltre] = useState<Filtre>("tout");
-  const [mois, setMois] = useState({ annee: maintenant.annee, mois: maintenant.mois });
+  const [mois, setMois] = useState<Mois>(moisCourant);
   const [rafraichit, setRafraichit] = useState(false);
 
-  const moisStr = moisISO(mois.annee, mois.mois);
-  const rapportQ = useRapport(moisStr, filtre);
+  const rapportQ = useRapport(moisISO(mois), filtre);
+  const estMoisCourant = moisISO(mois) === moisISO(moisCourant);
 
-  const allerMoisPrecedent = () => {
+  const changerMois = (delta: -1 | 1) => {
     hapticSelection();
-    setMois((m) =>
-      m.mois === 0 ? { annee: m.annee - 1, mois: 11 } : { annee: m.annee, mois: m.mois - 1 },
-    );
-  };
-  const allerMoisSuivant = () => {
-    hapticSelection();
-    setMois((m) =>
-      m.mois === 11 ? { annee: m.annee + 1, mois: 0 } : { annee: m.annee, mois: m.mois + 1 },
-    );
+    setMois((m) => {
+      const total = m.annee * 12 + m.mois + delta;
+      return { annee: Math.floor(total / 12), mois: total % 12 };
+    });
   };
 
   const rafraichir = async () => {
@@ -56,83 +89,129 @@ export default function Rapport() {
     setRafraichit(false);
   };
 
-  // Totaux fournis par le serveur.
+  // Totaux fournis par le serveur ; écritures déjà filtrées côté serveur.
   const totaux = rapportQ.data?.totaux ?? { cotise: 0, retire: 0, fondsRetenu: 0 };
-
-  // Écritures du rapport (déjà filtrées côté serveur).
-  const ecritures: EcritureComptable[] = rapportQ.data?.ecritures ?? [];
-
-  // Groupement par jour.
-  const parJour = new Map<string, { label: string; items: EcritureComptable[] }>();
-  ecritures.forEach((e) => {
-    const c = composantsDepuisIso(e.date);
-    const k = `${c.annee}-${c.mois}-${c.jour}`;
-    if (!parJour.has(k)) parJour.set(k, { label: formaterDateCourte(e.date), items: [] });
-    parJour.get(k)!.items.push(e);
-  });
-  const sections = Array.from(parJour.values()).map((v) => ({ title: v.label, data: v.items }));
+  const sections = grouperParJour(rapportQ.data?.ecritures ?? []);
 
   return (
     <SafeAreaView style={styles.racine} edges={["top"]}>
       <View style={styles.entete}>
-        <Text style={[theme.typographie.titre3, styles.entetetitre]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-          Rapport
-        </Text>
-
-        {/* Sélecteur de mois */}
+        <EnTeteEcran titre={LIB_RAPPORT} sousTitre={LIB_RAPPORT_SOUS_TITRE} />
         <View style={styles.selecteurMois}>
-          <Pressable onPress={allerMoisPrecedent} hitSlop={12} accessibilityLabel="Mois précédent">
-            <Icone nom="chevron-back" taille={24} couleur={theme.couleurs.textePrimaire} />
-          </Pressable>
-          <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.textePrimaire }]} maxFontSizeMultiplier={1.2}>
+          <BoutonMois icone="chevron-back" libelle={LIB_MOIS_PRECEDENT} onPress={() => changerMois(-1)} />
+          <Text
+            style={[theme.typographie.titre3, styles.moisTexte]}
+            maxFontSizeMultiplier={1.2}
+            accessibilityRole="header"
+          >
             {formaterMoisAnnee(mois)}
           </Text>
-          <Pressable onPress={allerMoisSuivant} hitSlop={12} accessibilityLabel="Mois suivant">
-            <Icone nom="chevron-forward" taille={24} couleur={theme.couleurs.textePrimaire} />
-          </Pressable>
+          <BoutonMois
+            icone="chevron-forward"
+            libelle={LIB_MOIS_SUIVANT}
+            onPress={() => changerMois(1)}
+            desactive={estMoisCourant}
+          />
         </View>
+        <ControleSegmente options={FILTRES} valeur={filtre} onChange={(v) => setFiltre(v as Filtre)} />
       </View>
-
-      <ControleSegmente
-        options={FILTRES}
-        valeur={filtre}
-        onChange={(v) => setFiltre(v as Filtre)}
-        style_wrapper={styles.filtreConteneur}
-      />
 
       {rapportQ.isPending ? (
         <View style={styles.corps}>
-          <Squelette width="100%" height={80} rayon={14} />
-          <ListeSquelette nombre={6} />
+          <SqueletteTuiles />
+          <Carte>
+            <ListeSquelette nombre={6} />
+          </Carte>
         </View>
       ) : rapportQ.isError ? (
-        <EtatErreur message="Impossible de charger les opérations." onReessayer={() => rapportQ.refetch()} />
+        <View style={styles.corps}>
+          <EtatErreur message={LIB_ERREUR_OPERATIONS} onReessayer={() => rapportQ.refetch()} />
+        </View>
       ) : (
         <SectionList
           sections={sections}
           keyExtractor={(e) => String(e.id)}
-          renderItem={({ item }) => <LigneOperation ecriture={item} />}
+          renderItem={({ item, index, section }) => (
+            <View
+              style={[
+                styles.ligne,
+                index === 0 && styles.ligneDebut,
+                index === section.data.length - 1 && styles.ligneFin,
+              ]}
+            >
+              <LigneOperation ecriture={item} />
+            </View>
+          )}
           renderSectionHeader={({ section: { title } }) => (
-            <View style={styles.enteteSection}>
-              <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.texteSecondaire }]}>{title}</Text>
-            </View>
+            <Text style={[theme.typographie.corps2Medium, styles.enteteSection]} accessibilityRole="header">
+              {title}
+            </Text>
           )}
-          ListHeaderComponent={() => (
+          ListHeaderComponent={
             <View style={styles.tuiles}>
-              <Tuile label="Cotisé" montant={totaux.cotise} icone="arrow-down-circle-outline" couleur={theme.couleurs.succes} />
-              <Tuile label="Retiré" montant={totaux.retire} icone="arrow-up-circle-outline" couleur={theme.couleurs.texteSecondaire} />
-              <Tuile label="Fonds retenu" montant={totaux.fondsRetenu} icone="lock-closed-outline" couleur={theme.couleurs.or} />
+              <Tuile
+                label={LIB_TOTAL_COTISE}
+                montant={totaux.cotise}
+                icone="arrow-down-circle"
+                couleur={theme.couleurs.succes}
+                fond={theme.couleurs.primaireTresClair}
+              />
+              <Tuile
+                label={LIB_TOTAL_RETIRE}
+                montant={totaux.retire}
+                icone="arrow-up-circle"
+                couleur={theme.couleurs.primaireFonce}
+                fond={theme.couleurs.fond}
+              />
+              <Tuile
+                label={LIB_TOTAL_FONDS_VERROUILLE}
+                montant={totaux.fondsRetenu}
+                icone="lock-closed"
+                couleur={theme.couleurs.or}
+                fond={theme.couleurs.orClair}
+              />
             </View>
-          )}
-          ListEmptyComponent={() => (
-            <EtatVide icone="receipt-outline" titre="Aucune opération" message="Aucune opération pour ce mois ou ce filtre." />
-          )}
-          refreshControl={<RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />}
+          }
+          ListEmptyComponent={
+            <Carte>
+              <EtatVide icone="receipt-outline" titre={LIB_AUCUNE_OPERATION} message={LIB_AUCUNE_OPERATION_MOIS} />
+            </Carte>
+          }
+          refreshControl={
+            <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
+          }
           contentContainerStyle={styles.liste}
           stickySectionHeadersEnabled={false}
+          showsVerticalScrollIndicator={false}
         />
       )}
     </SafeAreaView>
+  );
+}
+
+function BoutonMois({
+  icone,
+  libelle,
+  onPress,
+  desactive = false,
+}: {
+  icone: NomIcone;
+  libelle: string;
+  onPress: () => void;
+  desactive?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={desactive}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={libelle}
+      accessibilityState={{ disabled: desactive }}
+      style={({ pressed }) => [styles.boutonMois, (pressed || desactive) && styles.boutonMoisAttenue]}
+    >
+      <Icone nom={icone} taille={20} couleur={theme.couleurs.textePrimaire} />
+    </Pressable>
   );
 }
 
@@ -141,17 +220,29 @@ function Tuile({
   montant,
   icone,
   couleur,
+  fond,
 }: {
   label: string;
   montant: number;
-  icone: import("@/components/Icone").NomIcone;
+  icone: NomIcone;
   couleur: string;
+  fond: string;
 }) {
   return (
     <Carte style={styles.tuile}>
-      <Icone nom={icone} taille={22} couleur={couleur} />
-      <Text style={[theme.typographie.montantPetit, { color: theme.couleurs.textePrimaire }]}>{formaterFCFA(montant)}</Text>
-      <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]}>{label}</Text>
+      <View style={[styles.tuileIcone, { backgroundColor: fond }]}>
+        <Icone nom={icone} taille={18} couleur={couleur} />
+      </View>
+      <Text
+        style={[theme.typographie.montantPetit, { color: theme.couleurs.textePrimaire }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {formaterFCFA(montant)}
+      </Text>
+      <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]} numberOfLines={1}>
+        {label}
+      </Text>
     </Carte>
   );
 }
@@ -162,27 +253,30 @@ const styles = StyleSheet.create({
     backgroundColor: theme.couleurs.fond,
   },
   entete: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 12,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  entetetitre: {
-    color: theme.couleurs.textePrimaire,
-    flexShrink: 1,
+    paddingBottom: 12,
+    gap: 12,
   },
   selecteurMois: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    flexShrink: 0,
+    justifyContent: "space-between",
   },
-  filtreConteneur: {
-    marginHorizontal: theme.espacements.contenu,
-    marginBottom: 12,
+  moisTexte: {
+    color: theme.couleurs.textePrimaire,
+  },
+  boutonMois: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.couleurs.surface,
+    ...theme.ombres.carte,
+  },
+  boutonMoisAttenue: {
+    opacity: 0.4,
   },
   corps: {
     paddingHorizontal: theme.espacements.contenu,
@@ -190,21 +284,47 @@ const styles = StyleSheet.create({
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    paddingBottom: 96,
+    paddingBottom: 110,
+    flexGrow: 1,
   },
   tuiles: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 16,
+    marginBottom: 4,
   },
   tuile: {
     flex: 1,
+    minWidth: 0,
     padding: 12,
-    gap: 4,
+    gap: 6,
     alignItems: "flex-start",
   },
+  tuileIcone: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   enteteSection: {
-    paddingVertical: 8,
-    paddingTop: 14,
+    color: theme.couleurs.texteSecondaire,
+    paddingTop: 18,
+    paddingBottom: 8,
+    paddingHorizontal: 4,
+  },
+  // Les lignes d'un même jour forment une seule carte blanche.
+  ligne: {
+    backgroundColor: theme.couleurs.surface,
+    paddingHorizontal: 16,
+  },
+  ligneDebut: {
+    borderTopLeftRadius: theme.rayons.carte,
+    borderTopRightRadius: theme.rayons.carte,
+    paddingTop: 6,
+  },
+  ligneFin: {
+    borderBottomLeftRadius: theme.rayons.carte,
+    borderBottomRightRadius: theme.rayons.carte,
+    paddingBottom: 6,
   },
 });
