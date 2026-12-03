@@ -21,7 +21,11 @@ export class JetonRafraichissementService {
   }
 
   /** Crée et persiste un jeton de rafraîchissement pour un membre. */
-  async creer(membreId: number, jetonBrut: string, expireLe: Date): Promise<void> {
+  async creer(
+    membreId: number,
+    jetonBrut: string,
+    expireLe: Date,
+  ): Promise<void> {
     const jeton = this.repo.create({
       hashJeton: this.hash(jetonBrut),
       expireLe,

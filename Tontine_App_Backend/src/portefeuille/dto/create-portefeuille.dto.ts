@@ -10,13 +10,19 @@ export class CreatePortefeuilleDto {
   @IsInt()
   membreId!: number;
 
-  @ApiPropertyOptional({ example: 0, description: 'Solde de cotisation (FCFA).' })
+  @ApiPropertyOptional({
+    example: 0,
+    description: 'Solde de cotisation (FCFA).',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)
   soldeCotisation?: number;
 
-  @ApiPropertyOptional({ example: 0, description: 'Solde d\u2019épargne (FCFA).' })
+  @ApiPropertyOptional({
+    example: 0,
+    description: 'Solde d\u2019épargne (FCFA).',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)

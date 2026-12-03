@@ -6,6 +6,7 @@ import { ParametreSysteme } from '../../parametre-systeme/entities/parametre-sys
 import { Membre } from '../../membre/entities/membre.entity';
 import { Portefeuille } from '../../portefeuille/entities/portefeuille.entity';
 import { Role, StatutMembre } from '../../common/enums';
+import { normaliserPhone } from '../../auth/auth.service';
 
 /**
  * Paramètres système (métier + sécurité). Idempotent : upsert sur la clé primaire.
@@ -82,9 +83,9 @@ const parametres: Array<{ cle: string; valeur: string; description: string }> =
     },
     {
       cle: 'retenue_retrait_cotisation',
-      valeur: '2.75',
+      valeur: '0',
       description:
-        'Retenue (%) sur un retrait de cotisation à terme (dernier jour du cycle ou après)',
+        'Retenue (%) sur un retrait de cotisation à terme (dernier jour du cycle ou après). 0 = aucune retenue (décision M. Roland)',
     },
     // ---- FedaPay ----
     {
@@ -126,18 +127,16 @@ async function run(): Promise<void> {
       );
     } else {
       const membreRepo = dataSource.getRepository(Membre);
-      const portefeuilleRepo = dataSource.getRepository(Portefeuille);
 
-      // Normalisation du numéro (suppression espaces, +, tirets)
-      const phoneMormalise = adminPhone.replace(/[\s+\-]/g, '');
+      // Même normalisation que la connexion (indicatif ajouté), sinon l'admin
+      // créé ici ne pourrait jamais se connecter.
+      const phoneNormalise = normaliserPhone(adminPhone);
 
       const adminExistant = await membreRepo.findOneBy({
-        phone: phoneMormalise,
+        phone: phoneNormalise,
       });
       if (adminExistant) {
-        console.log(
-          `Seed : compte admin déjà existant (phone : ${phoneMormalise}) — ignoré.`,
-        );
+        console.log('Seed : compte admin déjà existant — ignoré.');
       } else {
         const rounds = Number(process.env.BCRYPT_ROUNDS ?? 12);
         const hashedPassword = await bcrypt.hash(adminPassword, rounds);
@@ -148,7 +147,7 @@ async function run(): Promise<void> {
 
           const admin = mRepo.create({
             nom: 'Administrateur',
-            phone: phoneMormalise,
+            phone: phoneNormalise,
             password: hashedPassword,
             role: Role.ADMIN,
             statut: StatutMembre.ACTIF,
@@ -164,7 +163,7 @@ async function run(): Promise<void> {
           await pRepo.save(portefeuille);
         });
 
-        console.log(`Seed : compte admin créé (phone : ${phoneMormalise}).`);
+        console.log('Seed : compte admin créé.');
       }
     }
   } finally {

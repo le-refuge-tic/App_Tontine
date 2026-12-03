@@ -63,11 +63,6 @@ export class JourCotisationService {
     return this.findOne(id);
   }
 
-  async remove(id: number): Promise<void> {
-    await this.findOne(id);
-    await this.repo.delete(id);
-  }
-
   /**
    * Marque un jour de cotisation comme (partiellement ou totalement) payé.
    *

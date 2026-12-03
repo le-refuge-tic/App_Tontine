@@ -42,7 +42,11 @@ export class Souscription {
   @Column({ type: 'date' })
   dateDemarrage!: string;
 
-  @Column({ type: 'enum', enum: StatutSouscription, default: StatutSouscription.ACTIVE })
+  @Column({
+    type: 'enum',
+    enum: StatutSouscription,
+    default: StatutSouscription.ACTIVE,
+  })
   statut!: StatutSouscription;
 
   @ManyToOne(() => Membre, (m) => m.souscriptions, {

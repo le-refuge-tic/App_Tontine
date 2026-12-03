@@ -1,4 +1,10 @@
-import { Column, Entity, Index, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { StatutJourCotisation } from '../../common/enums';
 import { Cycle } from '../../cycle/entities/cycle.entity';
 

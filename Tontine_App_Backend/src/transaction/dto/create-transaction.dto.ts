@@ -12,12 +12,18 @@ export class CreateTransactionDto {
   @IsEnum(TypeTransaction)
   type!: TypeTransaction;
 
-  @ApiProperty({ example: 5000, description: 'Montant (FCFA, strictement positif).' })
+  @ApiProperty({
+    example: 5000,
+    description: 'Montant (FCFA, strictement positif).',
+  })
   @IsInt()
   @Min(1)
   montant!: number;
 
-  @ApiPropertyOptional({ example: 0, description: 'Frais FedaPay (FCFA), payés par le membre.' })
+  @ApiPropertyOptional({
+    example: 0,
+    description: 'Frais FedaPay (FCFA), payés par le membre.',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)
@@ -27,7 +33,9 @@ export class CreateTransactionDto {
   @IsString()
   referenceUnique!: string;
 
-  @ApiPropertyOptional({ description: 'Identifiant FedaPay (renseigné à la confirmation).' })
+  @ApiPropertyOptional({
+    description: 'Identifiant FedaPay (renseigné à la confirmation).',
+  })
   @IsOptional()
   @IsString()
   idFedapay?: string;

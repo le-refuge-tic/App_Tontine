@@ -164,10 +164,10 @@ describe('RetraitEpargneService', () => {
     txRepoMock.manager.transaction.mockImplementation(
       async (cb: (m: unknown) => Promise<void>) => {
         const manager = fabriqueManager(epargne, pendingCount, jetonSave);
-        manager.getRepository('Transaction' as never).save = jest.fn(
-          (tx: Partial<Transaction>) =>
+        (manager.getRepository('Transaction') as { save: jest.Mock }).save =
+          jest.fn((tx: Partial<Transaction>) =>
             Promise.resolve({ ...tx, id: txId } as Transaction),
-        );
+          );
         await cb(manager);
       },
     );
@@ -431,15 +431,15 @@ describe('RetraitEpargneService', () => {
           0,
           saveConcurrent,
         );
-        manager.getRepository('Transaction' as never).save = jest.fn(
-          (tx: Partial<Transaction>) =>
+        (manager.getRepository('Transaction') as { save: jest.Mock }).save =
+          jest.fn((tx: Partial<Transaction>) =>
             Promise.resolve({ ...tx, id: 42 } as Transaction),
-        );
+          );
         await cb(manager);
       },
     );
     fedapayFaux.definirIdFedapayPayout('PO-PARALLELE');
-    txRepoMock.save = jest.fn().mockResolvedValue({ id: 42 } as Transaction);
+    txRepoMock.save = jest.fn().mockResolvedValue({ id: 42 });
     const jeton = signerJeton(1);
     const [r1, r2] = await Promise.allSettled([
       service.creer(1, 1, { montant: 100, jetonRetrait: jeton }),
@@ -559,17 +559,20 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
     };
     const ecritureRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (e: EcritureComptable) => {
+      save: jest.fn().mockImplementation((e: EcritureComptable) => {
         ecritures.push(e);
-        return { ...(e as object), id: ecritures.length } as EcritureComptable;
+        return Promise.resolve({
+          ...(e as object),
+          id: ecritures.length,
+        } as EcritureComptable);
       }),
       createQueryBuilder: jest.fn().mockReturnValue(recalculQb),
     };
     const caisseRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (c: CaisseApplication) => {
+      save: jest.fn().mockImplementation((c: CaisseApplication) => {
         caisses.push(c);
-        return c;
+        return Promise.resolve(c);
       }),
     };
     const epargneRepoMock = {
@@ -583,21 +586,24 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
           objectifAtteintLe: (tx.epargne as Epargne)?.objectifAtteintLe ?? null,
         }),
       ),
-      save: jest.fn().mockImplementation(async (e: Epargne) => {
+      save: jest.fn().mockImplementation((e: Epargne) => {
         epargnesMaj.push(e);
-        return e;
+        return Promise.resolve(e);
       }),
     };
     const portefeuilleRepoMock = {
       update: jest
         .fn()
-        .mockImplementation(async (_w: unknown, v: Partial<Portefeuille>) => {
+        .mockImplementation((_w: unknown, v: Partial<Portefeuille>) => {
           portefeuilleMaj.push(v);
+          return Promise.resolve();
         }),
     };
     const txRepoInternal = {
       findOne: jest.fn().mockResolvedValue(tx),
-      save: jest.fn().mockImplementation(async (t: Transaction) => t),
+      save: jest
+        .fn()
+        .mockImplementation((t: Transaction) => Promise.resolve(t)),
       update: jest.fn().mockResolvedValue(undefined),
     };
     const getRepository = jest.fn().mockImplementation((entity: unknown) => {
@@ -748,7 +754,7 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
     expect(epargneMaj.statut).toBe(StatutEpargne.ACTIVE);
   });
 
-  it("objectifAtteintLe reste acquis après retrait partiel : le retrait suivant est à 2,75 %", async () => {
+  it('objectifAtteintLe reste acquis après retrait partiel : le retrait suivant est à 2,75 %', async () => {
     // Scénario : objectif atteint, puis retrait partiel, puis nouveau retrait.
     // estAnticipe=false (objectif acquis) → retenue_epargne même si montant < objectif.
     const dateAtteinte = new Date('2026-03-01T10:00:00Z');
@@ -1025,9 +1031,7 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
     );
     // Toutes les écritures pointent vers le membre 1.
     expect(
-      manager._ecritures.every(
-        (e) => (e.membre as { id: number })?.id === 1,
-      ),
+      manager._ecritures.every((e) => (e.membre as { id: number })?.id === 1),
     ).toBe(true);
   });
 

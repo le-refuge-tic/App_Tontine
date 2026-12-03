@@ -1,4 +1,10 @@
-import { Column, Entity, Index, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { StatutGarantie } from '../../common/enums';
 import { Pret } from '../../pret/entities/pret.entity';
 import { Membre } from '../../membre/entities/membre.entity';

@@ -86,7 +86,10 @@ export class WebhookFedapayService {
     // les vraies données sont dans rawPayload.entity.
     let rawPayload: Record<string, unknown> = {};
     try {
-      rawPayload = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
+      rawPayload = JSON.parse(rawBody.toString('utf8')) as Record<
+        string,
+        unknown
+      >;
     } catch {
       // Corps non-JSON : on laisse rawPayload vide, l'extraction échouera proprement.
     }
@@ -131,9 +134,7 @@ export class WebhookFedapayService {
     const savedWebhook = await this.webhookRepo.save(webhook);
 
     // Log du payload complet pour déboguer la structure FedaPay sandbox.
-    this.logger.debug(
-      `Webhook payload complet : ${JSON.stringify(payload)}`,
-    );
+    this.logger.debug(`Webhook payload complet : ${JSON.stringify(payload)}`);
     this.logger.log(
       `Webhook event.name="${evenement}" event.object type=${typeof payload} keys=${typeof payload === 'object' && payload !== null ? Object.keys(payload).join(',') : 'N/A'} raw=${JSON.stringify(payload).substring(0, 500)}`,
     );
@@ -316,24 +317,38 @@ export class WebhookFedapayService {
   private extraireIdFedapay(payload: Record<string, unknown>): string | null {
     // Structure réelle : entity.id
     const entity = payload['entity'] as Record<string, unknown> | undefined;
-    if (entity && (typeof entity['id'] === 'number' || typeof entity['id'] === 'string')) {
+    if (
+      entity &&
+      (typeof entity['id'] === 'number' || typeof entity['id'] === 'string')
+    ) {
       return String(entity['id']);
     }
 
     // Fallback : id à la racine
-    if (typeof payload['id'] === 'number' || typeof payload['id'] === 'string') {
+    if (
+      typeof payload['id'] === 'number' ||
+      typeof payload['id'] === 'string'
+    ) {
       return String(payload['id']);
     }
 
     // Fallback : transaction.id (ancienne structure supposée)
-    const transaction = payload['transaction'] as Record<string, unknown> | undefined;
-    if (transaction && (typeof transaction['id'] === 'number' || typeof transaction['id'] === 'string')) {
+    const transaction = payload['transaction'] as
+      Record<string, unknown> | undefined;
+    if (
+      transaction &&
+      (typeof transaction['id'] === 'number' ||
+        typeof transaction['id'] === 'string')
+    ) {
       return String(transaction['id']);
     }
 
     // Fallback : payout.id
     const payout = payload['payout'] as Record<string, unknown> | undefined;
-    if (payout && (typeof payout['id'] === 'number' || typeof payout['id'] === 'string')) {
+    if (
+      payout &&
+      (typeof payout['id'] === 'number' || typeof payout['id'] === 'string')
+    ) {
       return String(payout['id']);
     }
 

@@ -1,17 +1,16 @@
-# CONTEXTE DU PROJET TONTINE (état au 27/11/2026)
+# CONTEXTE DU PROJET TONTINE (état au 03/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
-À placer à la racine de `tontine_mobile` (et, si utile, une copie dans
-`Tontine_App_Backend`). Ne contient aucun secret : ne jamais y en ajouter.
+Ne contient aucun secret : ne jamais y en ajouter.
+**Détail de la dernière session : voir `PASSATION.md` (même dossier).**
 
 ## 1. Qui, quoi, comment on travaille
 
 - Développeur : **Pédro Akpaoka**, développeur junior (React, Nest.js, SQL). Il
   construit une app mobile de **tontine** pour **M. Roland** (le client).
 - Claude (dans l'application de chat Claude) joue le rôle d'**architecte** :
-  il prépare les prompts, relit les plans et les récaps. Jusqu'ici l'outil de
-  code était Kiro (crédits épuisés puis revenus). Désormais Pédro peut aussi
-  utiliser **Claude Code** sur le PC d'un collègue de Refuge TIC.
+  il prépare les prompts, relit les plans et les récaps. Pédro utilise aussi
+  **Claude Code** sur le PC d'un collègue de Refuge TIC.
 - Réponds **toujours en français**, avec des étapes **détaillées et claires**
   (Pédro est junior : dis où cliquer, quelle commande lancer, quoi vérifier).
 - **Signale clairement tout changement de plan.**
@@ -25,157 +24,165 @@ Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 
 ## 2. Dépôts et stack
 
-| Projet | Dossier (PC de Pédro, hors service) | Stack |
+| Projet | Dossier | Stack |
 |---|---|---|
-| Backend | `Tontine_App_Backend` | NestJS, TypeScript strict, TypeORM + PostgreSQL, préfixe `/api/v1`, Swagger sur `/api/docs` |
-| Mobile | `tontine_mobile` | Expo Router, React Native, React Query |
+| Backend | `Tontine_App_Backend` | NestJS, TypeScript strict, TypeORM + PostgreSQL 18, préfixe `/api/v1`, Swagger sur `/api/docs` |
+| Mobile | `tontine_mobile` | Expo Router (SDK 58), React Native, React Query, Reanimated 4 |
 
 - Mobile : mode démo avec `EXPO_PUBLIC_MODE_DEMO=true`, mode réel sinon.
+  `EXPO_PUBLIC_API_URL=http://<IP du PC>:3000/api/v1` (IP actuelle : `ipconfig`).
 - Paiements : **FedaPay, environnement sandbox uniquement**.
-- Les dépôts sont sur GitHub (organisation `le-refuge-tic`). Sur ce PC, vérifier
-  que le `.env` du backend existe (jamais dans Git) avant de lancer quoi que ce
-  soit.
+- Dépôt GitHub : `le-refuge-tic/App_Tontine` (backend + mobile dans le même dépôt).
+- Base locale : `tontine_dev` (PostgreSQL 18, service Windows). Identifiants dans
+  le `.env` du backend (jamais dans Git).
+
+### Lancer en local
+- Backend : `cd Tontine_App_Backend && npm run start:dev` (port 3000).
+- Mobile : `cd tontine_mobile && npx expo start --lan` puis Expo Go sur
+  `exp://<IP du PC>:8081` (même Wi-Fi).
+- ⚠️ **Ne jamais lancer `npm run build` pendant que `start:dev` tourne** : le build
+  vide `dist/` et fait planter le serveur. Pour vérifier la compilation :
+  `npx tsc -p tsconfig.build.json --noEmit`.
+- Migrations : `npm run migration:run`. Seed : `npm run seed`.
+- Membre de test avec un solde (sans FedaPay) : `npm run seed:membre-solde`
+  (lit `SEED_MEMBRE_PHONE` et `SEED_MEMBRE_PASSWORD` dans le `.env`). Ses
+  écritures du mois précédent sont datées dans le passé via le champ `date`
+  de `EcritureComptable.enregistrer`, réservé aux seeds.
 
 ## 3. Conventions à respecter
 
 - Noms de variables, fonctions et fichiers **en français**.
 - **Migrations obligatoires** pour tout changement de base. Ne **jamais**
-  modifier une migration déjà exécutée : en créer une nouvelle.
-- **Montants entiers en FCFA, calculés par le serveur.** Le mobile ne recalcule
-  aucun montant.
-- **Grand livre immuable** : `EcritureComptable.enregistrer()` est la seule voie
-  d'écriture.
+  modifier une migration déjà exécutée (même pour du formatage) : en créer une
+  nouvelle. `1794929404867-Init.ts` est exclue du lint pour cette raison.
+- **Montants entiers, calculés par le serveur.** Le mobile ne recalcule aucun
+  montant (aperçus fournis par le serveur : `/retraits/apercu`,
+  `/epargnes/:id/apercu-retrait`).
+- **Grand livre immuable** : **`EcritureComptable.enregistrer(manager, données)`**
+  (méthode statique de l'entité) est la **seule** voie d'écriture. Elle vérifie
+  montant entier > 0 et pas à la fois cycle + prêt. Ne jamais appeler
+  `ecritureRepo.save()` directement.
+- **Aucune suppression directe** : toutes les suppressions passent par
+  `DELETE /admin/...` (`SuppressionsAdminService`), journalisées dans
+  `actions_admin`, refusées si des paiements ou écritures y sont rattachés.
+  Un membre ne se supprime pas : il se **clôture**.
 - Libellés mobile : tous dans `src/constants/libelles.ts`, jamais dans les écrans.
+  Couleurs : uniquement via `theme.couleurs` (aucune couleur en dur).
 - Dire **« verrouillé »** (jamais « retenu ») pour le fonds de caisse.
 - **Aucun taux écrit en dur**, ni côté mobile ni côté serveur. Les taux sont lus
-  dans `ParametreSysteme` (`penalite_epargne_anticipee`, `retenue_epargne_echeance`).
-  Côté mobile, le taux affiché vient de `apercu.tauxApplicable` et passe par
-  `src/utils/formaterTaux.ts`.
+  dans `ParametreSysteme` : `penalite_epargne_anticipee`, `retenue_epargne_echeance`
+  (projets), `penalite_retrait_cotisation`, `retenue_retrait_cotisation`
+  (cotisation). Côté mobile, le taux affiché vient de `apercu.tauxApplicable`
+  et passe par `src/utils/formaterTaux.ts`. Les paramètres indispensables sont
+  listés dans `parametre-systeme/parametres-indispensables.ts` (non supprimables).
+- Lint : backend et mobile à **0 erreur / 0 avertissement**. Le garder ainsi.
+  Un paramètre volontairement inutilisé se préfixe par `_`.
 - Ne jamais commiter `.env` : vérifier avec `git ls-files .env` (ne doit rien afficher).
 
-## 4. Règle métier du « projet » (décidée par M. Roland)
+## 4. Règles métier
 
+### Projet (épargne)
 Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 **ne changent pas**.
-
 - Pas de date de fin, pas de montant minimum, **objectif obligatoire** (entier ≥ 1).
 - L'objectif est **verrouillé après le 1er dépôt**.
-- Au retrait : **objectif atteint = retenue de 2,75 %** ; **objectif non atteint =
-  pénalité de 5 %** (pas de cumul, provisoire).
-- `objectif_atteint_le` reste **acquis** même après un retrait partiel.
-- Écriture grand livre : `PENALITE` (source caisse `PENALITE`) si `estAnticipe`,
-  sinon `RETENUE_EPARGNE` (source caisse `RETENUE_EPARGNE`). Voir
-  `confirmerRetraitEpargne` dans `transaction.service.ts`.
+- Au retrait : **objectif atteint = retenue de 2,75 %** ; **non atteint = pénalité
+  de 5 %** (pas de cumul).
+- `objectif_atteint_le` reste **acquis** même après un retrait partiel (confirmé
+  par M. Roland le 03/12/2026).
+- Grand livre : `PENALITE` (source caisse `PENALITE`) si `estAnticipe`, sinon
+  `RETENUE_EPARGNE`. Voir `confirmerRetraitEpargne` dans `transaction.service.ts`.
 
-### Décisions de M. Roland (transmises par Pédro le 02/12/2026)
-- **Pas de cumul** : 5 % pour un retrait avant échéance, 2,75 % pour un retrait
-  à terme. Jamais 5 % + 2,75 %.
-- Ces taux s'appliquent **aux projets ET au retrait de cotisation**.
-  - Projet : « échéance » = objectif atteint (`objectifAtteintLe`).
-  - Cotisation : « échéance » = **dernier jour du cycle** (`dateFin`) ; retrait ce
-    jour-là ou après = 2,75 %, avant = 5 %.
-  - Paramètres dédiés à la cotisation (`penalite_retrait_cotisation`,
-    `retenue_retrait_cotisation`) ; écritures `PENALITE` / `RETENUE_COTISATION`.
-- **Fonds de caisse** = la mise du membre, prélevée une seule fois **au premier
-  dépôt de chaque cycle** (déjà le comportement du code). Il n'a rien à voir avec
-  la pénalité : la pénalité ne va pas au fonds de caisse.
+### Cotisation
+- **Cycle = mois calendaire** ; des coefficients font que la somme des jours
+  vaut toujours **31** : le membre cotise `mise × 31` par mois. Fin du cycle =
+  dernier jour du mois (`dateFin`). La tâche de minuit clôture le cycle échu et
+  génère le suivant automatiquement.
+- **Fonds de caisse** = la mise, prélevée **au premier dépôt de chaque cycle**,
+  jamais rendue. Sans rapport avec la pénalité.
+- **Retrait de cotisation** (décisions du 02-03/12/2026) : **avant** le dernier
+  jour du cycle = pénalité de **5 %** ; ce jour-là ou après = **aucune retenue**
+  (`retenue_retrait_cotisation` = 0). Sans cycle en cours = à terme.
+  Retrait total : la pénalité porte sur la **partie retirable** (hors fonds de caisse).
+  Écritures : `PENALITE_COTISATION` (source caisse `PENALITE`), ou
+  `RETENUE_COTISATION` si la retenue à terme redevient > 0. **Ne pas utiliser
+  `PENALITE`**, compté dans le solde épargne.
+
+### Pénalité de cotisation, option A — CODÉE (03/12/2026, non commitée)
+- Seul l'argent **versé depuis le 1er jour du cycle en cours** (par date de
+  paiement, rattrapages compris) est pénalisé, fonds de caisse de la période
+  déduit. L'argent des cycles terminés part **en premier** et sans pénalité.
+- Code : `repartirRetraitCotisation` (`common/utils/retrait.util.ts`),
+  `calculerPartCycleEnCours` et `determinerRetenue` (`retrait.service.ts`).
+  `GET /retraits/apercu` renvoie en plus `montantSansPenalite` et `montantPenalise`.
+- Pas de migration. Retrait mixte : la part libre n'a aucune retenue
+  (`TODO(decision)` si la retenue à terme redevient > 0).
+
+### Décisions de Pédro (03/12/2026) — PAS ENCORE CODÉES, plan à présenter d'abord
+- **Fin de cycle** : 5 ou 2 jours avant la fin, demander au membre s'il veut
+  commencer un nouveau cycle (remplace la génération automatique).
+- **Plusieurs pays** (plan validé dans ses grandes lignes, détails ci-dessous) :
+  pays de départ = zone FCFA ; le code ne doit **pas dépendre du FCFA** (devise
+  portée par le pays) ; un pays a **plusieurs moyens de paiement** (ex. Bénin :
+  MTN, Moov, Celtiis). Aujourd'hui le Bénin est codé en dur : téléphone (229,
+  10 chiffres), fuseau `Africa/Porto-Novo` (jours, cycles, tâche de minuit,
+  pénalité), FedaPay (`country: 'BJ'`, `XOF`), libellé « MTN Mobile Money ».
+  Plan : table `pays` (code, nom, indicatif, longueur, fuseau, devise, actif) +
+  table des moyens de paiement par pays, membre rattaché à un pays (existants →
+  Bénin), `GET /pays` public, dates au fuseau du pays du membre, sélecteur de
+  pays à l'inscription/connexion, formatage des montants selon la devise.
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
-1. Objectif atteint puis retrait partiel : le projet reste-t-il « atteint » pour
-   les retraits suivants ?
-2. Sens du « 31 » de la cotisation : 31 paiements, ou mois calendaire ?
-   (détermine aussi l'« échéance » d'un retrait de cotisation)
+1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
+   par un administrateur ? (En attendant, l'admin peut réinitialiser via
+   `/admin/membres/:id/reinitialiser-...`.)
 Plus tard : épargne obligatoire (détails) et prêts.
 
 ## 5. Où en est le projet
 
-### Backend (commité, sauf 7b à vérifier)
-- Prompts 1 à 6c : authentification, cycles, cotisation, dépôts, retraits avec
-  jeton, épargne, idempotence du webhook.
-- Prompt 7 (projet v1 : nom, objectif, progression) et 7b.
-- Dernier compte connu : **207 tests** (à confirmer avec `npm test`).
-- Migration `1795700000000` : à exécuter si ce n'est pas fait.
-- `1795600000000-AjoutProjet.ts` contient un `TODO(decision)` périmé (objectif
-  « optionnel », durée libre) : ne pas le modifier.
+### Backend
+- Auth, cycles, cotisation, dépôts, retraits avec jeton, épargne/projets, webhook
+  idempotent, rapport.
+- Pénalité de retrait de cotisation (5 % avant la fin du cycle) + aperçu
+  `GET /retraits/apercu`.
+- Aperçu de retrait de projet `GET /epargnes/:id/apercu-retrait`.
+- **Module admin minimal** (`src/admin/`) : tableau de bord, membres, fiche,
+  déblocage, réinitialisations, statut (suspendre/réactiver/clôturer),
+  transactions, suppressions journalisées. Utilisable depuis Swagger.
+- Dernier compte : **275 tests**, 15 suites (`npm test`).
+- Dernière migration : `1796100000000-JournalSuppressions` (toutes exécutées sur
+  `tontine_dev`).
 
-### Mobile (fait)
-- M1 : auth, cotiser, retirer, rapport.
-- M2 : rattrapage dans Cotiser + écrans Projet.
-- M2b : écrans adaptés à la règle sans date.
+### Mobile
+- Écrans : auth, onboarding (mise), accueil, cotiser (+ rattrapage), retirer
+  (+ aperçu serveur), projets (liste, détail, nouveau, déposer, modifier,
+  retirer), rapport, profil, notifications.
+- Refonte UI/UX faite (mêmes couleurs) : composants communs (`EnTeteEcran`,
+  `SectionTitre`, `Pastille`, `ChampMontant`, `PucesMontant`, `CarteApercuRetrait`,
+  `EtatsPaiement`, `EtatsRetrait`, `ElementsRetrait`, `SquelettesContenu`),
+  toasts et états d'erreur revus, squelettes en forme du contenu.
+- Flux de retrait partagé : `src/hooks/useFluxRetrait.ts`.
 
-### Corrigé à la main le 27/11 (à vérifier avant de continuer)
-- `libelles.ts` : `LIB_APERCU_RETRAIT_ATTEINT` et `LIB_APERCU_RETRAIT_NON_ATTEINT`
-  sont maintenant des fonctions qui reçoivent le taux (chaîne). `LIB_FRAIS_RETRAIT`
-  = « Frais si retrait maintenant » (objectif atteint), `LIB_PENALITE` sinon.
-- `src/utils/formaterTaux.ts` créé. Version attendue (gère absent/illisible) :
+## 6. À FAIRE (dans cet ordre conseillé)
 
-```ts
-export function formaterTaux(taux: number | string | null | undefined): string {
-  if (taux === null || taux === undefined || String(taux).trim() === "") {
-    return "—";
-  }
-  const n = Number(String(taux).replace("%", "").replace(",", ".").trim());
-  if (Number.isNaN(n)) return "—";
-  return String(n).replace(".", ",");
-}
-```
-  Vérifier que le fichier se termine bien par `}`.
-- `src/app/projets/[id].tsx` adapté pour utiliser `apercu.tauxApplicable`
-  via `formaterTaux`.
+1. **Plan « plusieurs pays »** (voir section 4) : le présenter en détail avant
+   de coder (impact sur dates, téléphone, FedaPay, formatage des montants).
+2. **Plan « fin de cycle »** (voir section 4) : le présenter avant de coder.
+   (L'option A est codée.)
+3. **FedaPay HTTP 400** (section 7) : quand Pédro pourra tester.
+4. Tests manuels reportés : webhook simulé sur la cotisation (rapide ou bloqué
+   par le double verrou pessimiste de `confirmer()` ?), retraits de cotisation
+   et de projet de bout en bout.
+5. Préparer la mise en ligne : hébergeur HTTPS (backend + base), profil EAS
+   pointant vers l'URL réelle (aujourd'hui seul le profil `demo` existe).
+6. Plus tard : tableau de bord admin (interface), notifications push, épargne
+   obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
-## 6. À FAIRE (dans cet ordre)
-
-### A. Vérifications (sans nouvelle fonctionnalité)
-1. Dans `tontine_mobile` : `npx tsc --noEmit` (doit être vert).
-2. Dans `Tontine_App_Backend` : `npm run build` et `npm test` (verts).
-3. Recherche de `2,75`, `2.75`, `5 %`, `5%` dans `tontine_mobile/src` : aucun
-   taux en dur ne doit rester.
-4. **Vérifier ce que renvoie `apercu.tauxApplicable`** : `2.75` (pourcentage) ou
-   `0.0275` (fraction). Si c'est une fraction, il faut multiplier par 100 avant
-   l'affichage, sinon l'écran montrera « 0,0275 % ».
-5. Vérifier que `src/app/projets/[id]-modifier.tsx` et `[id]-deposer.tsx` sont des
-   routes valides d'Expo Router. Sinon les restructurer en
-   `projets/[id]/modifier.tsx` et `projets/[id]/deposer.tsx` (mettre à jour les
-   liens).
-6. Vérifier dans le service d'épargne côté backend comment `estAnticipe` est
-   **calculé** : il doit reposer sur `objectifAtteintLe` (non renseigné =
-   pénalité), jamais sur une date de fin.
-7. Si tout est vert : Pédro fait `git status`, `git ls-files .env` (rien ne doit
-   s'afficher), puis le commit.
-
-### B. Petits ajustements facultatifs (3 changements de texte)
-Le libellé serveur « Pénalité retrait anticipé » (défini dans
-`transaction.service.ts`, variable `descriptionRetenue`, et vérifié par
-`rapport.service.spec`) n'a plus de sens sans date de fin. Proposition :
-- `transaction.service.ts` : remplacer par « Pénalité : objectif non atteint »
-  (aligné sur `LIB_PENALITE_RAPPORT` côté mobile) ; mettre à jour le
-  commentaire de `confirmerRetraitEpargne`.
-- `rapport.service.spec` : remplacer les 3 occurrences du même texte.
-- Relancer `npx jest rapport.service transaction.service`.
-Les anciennes écritures de test gardent l'ancien texte : pas de migration pour ça.
-
-### C. M3 : écran de retrait d'un projet (priorité)
-Créer l'écran de retrait de projet, accessible depuis le bouton « Retirer » de
-`projets/[id].tsx` (actuellement « Bientôt disponible », à activer ; désactivé si
-le solde est nul).
-- Même **code de retrait** que le retrait de cotisation : réutiliser la logique
-  ou le composant existant, sans dupliquer.
-- Aperçu fourni par le serveur (taux applicable, frais ou pénalité, net estimé),
-  rafraîchi avec un petit délai quand le montant change.
-- Après succès : invalider les données du projet, de la liste des projets et du
-  rapport, puis revenir à l'écran du projet.
-- Fonctionne en mode démo ET en mode réel.
-- Procédure : lire, **présenter un plan, attendre l'accord**, coder, puis
-  fournir un récap avec les sorties réelles de `tsc`, `lint`, `npm test`.
-
-### D. Tests manuels reportés
-- Webhook simulé sur la cotisation : la réponse est-elle rapide, ou bloque-t-elle
-  à cause du double verrou pessimiste dans `confirmer()` ?
-- Tests de retrait de cotisation et de projet.
-
-### E. Plus tard
-Tableau de bord admin, notifications, épargne obligatoire, prêts, nettoyage des
-erreurs de lint dans les anciens tests.
+### Dépendances : failles restantes (acceptées pour l'instant)
+- Backend : 2 « high » dans `axios@0.28` utilisé par le **SDK FedaPay**
+  (`fedapay@1.2.5`) — pas de correctif sans risquer de casser FedaPay.
+- Mobile : 3 « moderate » (`minimatch` via Expo) — le correctif rétrograderait
+  Expo 58 → 52. Ne concerne que les outils de développement.
 
 ## 7. Problème FedaPay en cours : création de dépôt (HTTP 400)
 
@@ -190,37 +197,35 @@ erreurs de lint dans les anciens tests.
 - Suspects, par ordre de probabilité : `callbackUrl` vide ou non HTTPS ; format du
   téléphone (essayer 8 chiffres au lieu de 10) ; code pays `BJ` contre `bj` ;
   montant non entier ou trop faible.
-- Diagnostic proposé : (1) logger le payload envoyé avant l'appel ; (2) reproduire
-  l'appel avec `curl.exe` vers `https://sandbox-api.fedapay.com/v1/transactions`
-  pour lire le vrai message d'erreur.
-- **Nettoyage à faire une fois réglé** : retirer le log du payload ; dans le
-  `catch` de `creerTransaction`, supprimer la variable `msg` devenue inutile (le
-  lint se plaindra) et remettre un message de log propre.
+- Diagnostic proposé : (1) logger le payload envoyé avant l'appel (sans numéro ni
+  clé) ; (2) reproduire l'appel avec `curl.exe` vers
+  `https://sandbox-api.fedapay.com/v1/transactions` pour lire le vrai message.
+- La variable `msg` inutilisée du `catch` a déjà été retirée (nettoyage du lint).
+  Une fois réglé : retirer le log du payload s'il a été ajouté.
 - Ne jamais afficher une clé ou un vrai numéro de téléphone dans les logs ou le chat.
 
 ### Test local avec tunnel Cloudflare
-- Backend : `npm run start:dev` ; tunnel : `cloudflared tunnel --url http://localhost:3000`
-  (adapter le port).
-- L'adresse du tunnel **change à chaque lancement** : la recopier à chaque fois
-  dans le webhook FedaPay sandbox (tableau de bord, section Webhooks), avec le
-  chemin complet de la route webhook (préfixe `/api/v1` compris).
-- Pas de déploiement sur Render pour l'instant (choix de Pédro : tout en local).
+- `cloudflared` n'est **pas installé** sur ce PC.
+- Backend : `npm run start:dev` ; tunnel : `cloudflared tunnel --url http://localhost:3000`.
+- L'adresse du tunnel **change à chaque lancement** : la recopier dans le webhook
+  FedaPay sandbox (section Webhooks), avec le chemin complet (préfixe `/api/v1`).
+- Pas de déploiement pour l'instant (choix de Pédro : tout en local).
 
 ## 8. Règles de sécurité et d'hygiène
 
 - Ne jamais lire à voix haute, afficher ou commiter le contenu du `.env`.
+  Pour utiliser un identifiant du `.env` dans une commande, le lire sans l'afficher.
 - Ne jamais écrire de clé FedaPay, de secret JWT ou de mot de passe dans un
   fichier versionné, un test ou un message de commit.
-- Sur ce PC (prêté), ne rien enregistrer de personnel : identité Git en **local**
-  uniquement (`git config user.name` / `user.email` sans `--global`), et supprimer
-  les identifiants GitHub à la fin de la session.
+- Le compte admin vient du `.env` (`ADMIN_PHONE`, `ADMIN_PASSWORD`) via `npm run seed`.
+- Sur ce PC (prêté) : supprimer les identifiants GitHub à la fin de la session.
 - Respecter la limite d'utilisation de ce PC : demandes ciblées, pas d'exploration
   inutile de tout le dépôt.
 
 ## 9. Première action recommandée pour Claude Code
 
-1. Lis ce fichier en entier.
-2. Fais l'état des lieux de la section 6.A (commandes de vérification) et
-   rapporte les sorties réelles à Pédro.
-3. Demande à Pédro quelle priorité attaquer (6.C : M3, ou 7 : problème FedaPay).
+1. Lis ce fichier en entier, puis `PASSATION.md`.
+2. Vérifie l'état : `npm test` et `npx eslint src test` (backend),
+   `npx tsc --noEmit` et `npm run lint` (mobile). Rapporte les sorties réelles.
+3. Demande à Pédro la priorité (section 6).
 4. Pour toute nouvelle fonctionnalité : plan d'abord, accord ensuite, code après.

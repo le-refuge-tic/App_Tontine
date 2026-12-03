@@ -16,7 +16,10 @@ export class CreateGarantieDto {
   @Min(0)
   montantGage!: number;
 
-  @ApiPropertyOptional({ enum: StatutGarantie, description: 'Statut (en_attente par défaut).' })
+  @ApiPropertyOptional({
+    enum: StatutGarantie,
+    description: 'Statut (en_attente par défaut).',
+  })
   @IsOptional()
   @IsEnum(StatutGarantie)
   statut?: StatutGarantie;

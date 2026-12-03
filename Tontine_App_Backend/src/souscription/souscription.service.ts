@@ -82,11 +82,6 @@ export class SouscriptionService {
     return this.findOne(id);
   }
 
-  async remove(id: number, membreId?: number): Promise<void> {
-    await this.findOne(id, membreId);
-    await this.souscriptionRepo.delete(id);
-  }
-
   /**
    * Crée une souscription pour le membre connecté, son portefeuille s'il
    * n'existe pas, puis génère le premier cycle et ses jours — le tout dans une

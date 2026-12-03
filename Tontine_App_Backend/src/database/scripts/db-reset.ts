@@ -22,21 +22,21 @@ import { AppDataSource } from '../data-source';
 // ── Lecture des options de la ligne de commande ──────────────────────────────
 
 const args = process.argv.slice(2);
-const avecYes   = args.includes('--yes');
+const avecYes = args.includes('--yes');
 const avecForce = args.includes('--force');
 
 // ── Variables d'environnement ─────────────────────────────────────────────────
 
-const nodeEnv  = process.env.NODE_ENV  ?? 'development';
-const dbHost   = process.env.DB_HOST   ?? 'localhost';
-const dbName   = process.env.DB_NAME   ?? '(inconnue)';
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+const dbHost = process.env.DB_HOST ?? 'localhost';
+const dbName = process.env.DB_NAME ?? '(inconnue)';
 
 // ── Garde-fous ────────────────────────────────────────────────────────────────
 
 if (nodeEnv === 'production') {
   console.error(
     '\n❌  REFUSÉ : NODE_ENV vaut "production". ' +
-    'Ce script ne s\'exécute jamais en production.\n',
+      "Ce script ne s'exécute jamais en production.\n",
   );
   process.exit(1);
 }
@@ -45,8 +45,8 @@ const hostsLocaux = ['localhost', '127.0.0.1'];
 if (!hostsLocaux.includes(dbHost) && !avecForce) {
   console.error(
     `\n❌  REFUSÉ : DB_HOST vaut "${dbHost}", qui n'est pas un hôte local ` +
-    `(localhost / 127.0.0.1).\n` +
-    `    Ajoutez l'option --force si vous savez ce que vous faites.\n`,
+      `(localhost / 127.0.0.1).\n` +
+      `    Ajoutez l'option --force si vous savez ce que vous faites.\n`,
   );
   process.exit(1);
 }
@@ -106,7 +106,6 @@ async function main(): Promise<void> {
     for (const m of migsExecutees) {
       console.log(`    ✓ ${m.name}`);
     }
-
   } finally {
     // On ferme ici pour que le seed puisse ouvrir sa propre connexion
     await AppDataSource.destroy();

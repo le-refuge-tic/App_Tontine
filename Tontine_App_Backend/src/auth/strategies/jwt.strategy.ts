@@ -39,7 +39,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Jeton invalide : membre introuvable.');
     }
     if (membre.statut === StatutMembre.SUSPENDU) {
-      throw new UnauthorizedException('Compte suspendu. Contactez l\'administration.');
+      throw new UnauthorizedException(
+        "Compte suspendu. Contactez l'administration.",
+      );
     }
     if (membre.statut === StatutMembre.CLOTURE) {
       throw new UnauthorizedException('Compte clôturé.');

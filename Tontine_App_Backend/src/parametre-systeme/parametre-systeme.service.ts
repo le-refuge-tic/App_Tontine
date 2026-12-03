@@ -24,7 +24,9 @@ export class ParametreSystemeService {
   async findOne(cle: string): Promise<ParametreSysteme> {
     const param = await this.repo.findOneBy({ cle });
     if (!param) {
-      throw new NotFoundException(`Paramètre système introuvable : « ${cle} ».`);
+      throw new NotFoundException(
+        `Paramètre système introuvable : « ${cle} ».`,
+      );
     }
     return param;
   }
@@ -34,14 +36,12 @@ export class ParametreSystemeService {
     return this.repo.save(param);
   }
 
-  async update(cle: string, dto: UpdateParametreSystemeDto): Promise<ParametreSysteme> {
+  async update(
+    cle: string,
+    dto: UpdateParametreSystemeDto,
+  ): Promise<ParametreSysteme> {
     await this.repo.update(cle, dto);
     return this.findOne(cle);
-  }
-
-  async remove(cle: string): Promise<void> {
-    await this.findOne(cle);
-    await this.repo.delete(cle);
   }
 
   /**

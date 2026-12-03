@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   NotFoundException,
   Param,
@@ -62,10 +61,6 @@ export class MembreController {
     return this.service.update(id, dto);
   }
 
-  @Delete(':id')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Supprime un membre. Admin seulement.' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.service.remove(id);
-  }
+  // Pas de suppression de membre : elle casserait le grand livre (immuable).
+  // Utiliser la clôture : PATCH /admin/membres/:id/statut { statut: "cloture" }.
 }

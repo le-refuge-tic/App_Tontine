@@ -3,7 +3,9 @@ import { IsString, Matches } from 'class-validator';
 
 /** Corps de la requête POST /auth/code-retrait (définir ou changer). */
 export class DefinirCodeRetraitDto {
-  @ApiProperty({ description: 'Mot de passe actuel (confirmation d\'identité).' })
+  @ApiProperty({
+    description: "Mot de passe actuel (confirmation d'identité).",
+  })
   @IsString()
   password!: string;
 

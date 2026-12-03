@@ -14,16 +14,27 @@ export class NotificationController {
   /** Liste les notifications du membre connecté (admin : toutes). */
   @Get()
   findAll(@UtilisateurCourant() courant: Membre) {
-    return this.service.findAll(courant.role === Role.ADMIN ? undefined : courant.id);
+    return this.service.findAll(
+      courant.role === Role.ADMIN ? undefined : courant.id,
+    );
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() courant: Membre) {
-    return this.service.findOne(id, courant.role === Role.ADMIN ? undefined : courant.id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.service.findOne(
+      id,
+      courant.role === Role.ADMIN ? undefined : courant.id,
+    );
   }
 
   @Patch(':id/lue')
-  markAsRead(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() courant: Membre) {
+  markAsRead(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
     return this.service.markAsRead(
       id,
       courant.role === Role.ADMIN ? undefined : courant.id,

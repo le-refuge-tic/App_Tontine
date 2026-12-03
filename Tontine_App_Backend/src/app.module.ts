@@ -33,6 +33,7 @@ import { FedapayModule } from './fedapay/fedapay.module';
 import { DepotModule } from './depot/depot.module';
 import { RapportModule } from './rapport/rapport.module';
 import { RetraitModule } from './retrait/retrait.module';
+import { AdminModule } from './admin/admin.module';
 import { DevModule } from './dev/dev.module';
 
 const DEFAULT_DB: DbConfig = {
@@ -94,6 +95,7 @@ const modulesDevSeulement =
     DepotModule,
     RapportModule,
     RetraitModule,
+    AdminModule,
     ...modulesDevSeulement,
   ],
   controllers: [AppController],

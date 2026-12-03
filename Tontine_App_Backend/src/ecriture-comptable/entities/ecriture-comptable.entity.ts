@@ -6,6 +6,7 @@ import {
   ManyToOne,
   OneToOne,
   PrimaryGeneratedColumn,
+  type EntityManager,
 } from 'typeorm';
 import { SensEcriture, TypeEcriture } from '../../common/enums';
 import { Membre } from '../../membre/entities/membre.entity';
@@ -78,4 +79,67 @@ export class EcritureComptable {
   /** Caisse d'application associée (côté inverse, optionnel). */
   @OneToOne(() => CaisseApplication, (c) => c.ecritureComptable)
   caisseApplication?: CaisseApplication;
+
+  /**
+   * SEULE voie d'écriture dans le grand livre. Crée toujours une nouvelle ligne
+   * (jamais de mise à jour), dans la transaction du `manager` fourni, après
+   * avoir vérifié les règles : montant entier strictement positif, et pas à la
+   * fois un cycle et un prêt. Une violation est une erreur de programmation :
+   * on refuse d'écrire plutôt que de corrompre le grand livre.
+   */
+  static async enregistrer(
+    manager: EntityManager,
+    donnees: DonneesEcriture,
+  ): Promise<EcritureComptable> {
+    if (!Number.isInteger(donnees.montant) || donnees.montant <= 0) {
+      throw new Error(
+        `Grand livre : montant invalide (${donnees.montant}) pour une écriture « ${donnees.type} » ; un entier > 0 est obligatoire.`,
+      );
+    }
+    if (donnees.cycle && donnees.pret) {
+      throw new Error(
+        'Grand livre : une écriture ne peut pas viser à la fois un cycle et un prêt.',
+      );
+    }
+    if (donnees.date && donnees.date.getTime() > Date.now()) {
+      throw new Error(
+        'Grand livre : une écriture ne peut pas porter une date dans le futur.',
+      );
+    }
+    const repo = manager.getRepository(EcritureComptable);
+    return repo.save(
+      repo.create({
+        type: donnees.type,
+        montant: donnees.montant,
+        sens: donnees.sens,
+        description: donnees.description,
+        membre: donnees.membre,
+        transaction: donnees.transaction ?? null,
+        cycle: donnees.cycle ?? null,
+        pret: donnees.pret ?? null,
+        remboursement: donnees.remboursement ?? null,
+        // Sans date fournie, la base date l'écriture (cas normal).
+        ...(donnees.date ? { date: donnees.date } : {}),
+      }),
+    );
+  }
+}
+
+/** Données d'une nouvelle écriture (les liens se donnent par identifiant). */
+export interface DonneesEcriture {
+  type: TypeEcriture;
+  montant: number;
+  sens: SensEcriture;
+  description: string;
+  membre: { id: number };
+  transaction?: { id: number } | null;
+  cycle?: { id: number } | null;
+  pret?: { id: number } | null;
+  remboursement?: { id: number } | null;
+  /**
+   * Date de l'écriture, RÉSERVÉE AUX SEEDS DE DÉVELOPPEMENT (historique passé).
+   * Le code de production ne la fournit jamais : la base date l'écriture.
+   * Une date dans le futur est refusée.
+   */
+  date?: Date;
 }

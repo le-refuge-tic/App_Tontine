@@ -6,17 +6,27 @@ export class CreateJourCotisationDto {
   @IsInt()
   cycleId!: number;
 
-  @ApiProperty({ example: 1, description: 'Rang du jour dans le mois (1 à 31).' })
+  @ApiProperty({
+    example: 1,
+    description: 'Rang du jour dans le mois (1 à 31).',
+  })
   @IsInt()
   @Min(1)
   @Max(31)
   numeroJour!: number;
 
-  @ApiProperty({ example: '2026-01-01', description: 'Date prévue (AAAA-MM-JJ).' })
+  @ApiProperty({
+    example: '2026-01-01',
+    description: 'Date prévue (AAAA-MM-JJ).',
+  })
   @IsDateString()
   datePrevue!: string;
 
-  @ApiPropertyOptional({ example: 1, description: 'Coefficient du jour (la somme des coefficients d\u2019un cycle vaut 31).' })
+  @ApiPropertyOptional({
+    example: 1,
+    description:
+      'Coefficient du jour (la somme des coefficients d\u2019un cycle vaut 31).',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)

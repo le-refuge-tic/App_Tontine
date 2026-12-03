@@ -32,7 +32,8 @@ export function getRepositoryToken(entity: { name: string }): string {
 }
 
 export function getDataSourceToken(dataSource: unknown): string | symbol {
-  return typeof dataSource === 'string' && dataSource !== DEFAULT_DATA_SOURCE_NAME
+  return typeof dataSource === 'string' &&
+    dataSource !== DEFAULT_DATA_SOURCE_NAME
     ? `${dataSource}DataSource`
     : Symbol.for('DataSource');
 }
@@ -43,14 +44,17 @@ export function getDataSourceToken(dataSource: unknown): string | symbol {
 export const InjectRepository = (
   entity: { name: string },
   _dataSource?: unknown,
-): ParameterDecorator => Inject(getRepositoryToken(entity)) as ParameterDecorator;
+): ParameterDecorator => Inject(getRepositoryToken(entity));
 
 /**
  * Stub minimal de TypeOrmModule. Les méthodes renvoient un DynamicModule vide.
  * Non utilisé par les tests unitaires (qui ne montent que des services), mais
  * présent pour ne pas casser les imports de fichiers `*.module.ts` transitifs.
  */
-const stubModule = { module: class TypeOrmStubModule {}, providers: [] as unknown[] };
+const stubModule = {
+  module: class TypeOrmStubModule {},
+  providers: [] as unknown[],
+};
 export const TypeOrmModule = {
   forRoot: () => stubModule,
   forRootAsync: () => stubModule,

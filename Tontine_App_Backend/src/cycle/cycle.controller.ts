@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -77,10 +76,5 @@ export class CycleController {
     return this.service.update(id, dto);
   }
 
-  @Delete(':id')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Supprime un cycle. Admin seulement.' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.service.remove(id);
-  }
+  // Suppression : voir DELETE /admin/cycles/:id (journalisée, jamais sur des données payées).
 }

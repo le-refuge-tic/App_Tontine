@@ -31,17 +31,15 @@ export class EcritureComptableService {
   }
 
   /**
-   * Enregistre une écriture comptable. Si un `EntityManager` est fourni, utilise
-   * la transaction en cours (cas des dépôts/webhooks) ; sinon ouvre une nouvelle
-   * transaction.
+   * Enregistre une écriture comptable à partir d'un DTO. Délègue à
+   * `EcritureComptable.enregistrer`, seule voie d'écriture (mêmes contrôles).
+   * Sans `manager`, utilise le gestionnaire du dépôt (hors transaction).
    */
-  async enregistrer(
+  enregistrer(
     dto: CreateEcritureComptableDto,
     manager?: EntityManager,
   ): Promise<EcritureComptable> {
-    const repo = manager ? manager.getRepository(EcritureComptable) : this.repo;
-
-    const ecriture = repo.create({
+    return EcritureComptable.enregistrer(manager ?? this.repo.manager, {
       type: dto.type,
       montant: dto.montant,
       sens: dto.sens,
@@ -52,6 +50,5 @@ export class EcritureComptableService {
       pret: dto.pretId ? { id: dto.pretId } : null,
       remboursement: dto.remboursementId ? { id: dto.remboursementId } : null,
     });
-    return repo.save(ecriture);
   }
 }

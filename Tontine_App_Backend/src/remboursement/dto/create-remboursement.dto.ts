@@ -11,7 +11,10 @@ export class CreateRemboursementDto {
   @Min(0)
   montant!: number;
 
-  @ApiProperty({ example: '2026-02-15', description: 'Date du remboursement (AAAA-MM-JJ).' })
+  @ApiProperty({
+    example: '2026-02-15',
+    description: 'Date du remboursement (AAAA-MM-JJ).',
+  })
   @IsDateString()
   date!: string;
 }

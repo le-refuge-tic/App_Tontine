@@ -6,4 +6,6 @@ import { CreateEcritureComptableDto } from './create-ecriture-comptable.dto';
  * (les écritures sont immuables) : ce fichier n'existe que par cohérence avec la
  * structure standard d'un dossier de table.
  */
-export class UpdateEcritureComptableDto extends PartialType(CreateEcritureComptableDto) {}
+export class UpdateEcritureComptableDto extends PartialType(
+  CreateEcritureComptableDto,
+) {}

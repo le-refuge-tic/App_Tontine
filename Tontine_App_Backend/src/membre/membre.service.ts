@@ -1,7 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as bcrypt from 'bcrypt';
 import { ConfigService } from '@nestjs/config';
 import { Membre } from './entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
@@ -16,7 +15,8 @@ import { UpdateMembreDto } from './dto/update-membre.dto';
 export class MembreService {
   constructor(
     @InjectRepository(Membre) private readonly membreRepo: Repository<Membre>,
-    @InjectRepository(Portefeuille) private readonly portefeuilleRepo: Repository<Portefeuille>,
+    @InjectRepository(Portefeuille)
+    private readonly portefeuilleRepo: Repository<Portefeuille>,
     private readonly config: ConfigService,
   ) {}
 
@@ -45,11 +45,6 @@ export class MembreService {
     return this.findOne(id);
   }
 
-  async remove(id: number): Promise<void> {
-    await this.findOne(id);
-    await this.membreRepo.delete(id);
-  }
-
   /**
    * Utilisé uniquement en interne (AuthService) pour créer l'admin via le seed
    * et pour l'inscription. Ne pas exposer dans le controller public.
@@ -65,12 +60,23 @@ export class MembreService {
       const mRepo = manager.getRepository(Membre);
       const pRepo = manager.getRepository(Portefeuille);
 
-      const membre = mRepo.create({ nom, phone, password: hashedPassword, role, statut });
+      const membre = mRepo.create({
+        nom,
+        phone,
+        password: hashedPassword,
+        role,
+        statut,
+      });
       const saved = await mRepo.save(membre);
 
-      await pRepo.save(pRepo.create({
-        soldeCotisation: 0, soldeEpargne: 0, soldeBloque: 0, membre: saved,
-      }));
+      await pRepo.save(
+        pRepo.create({
+          soldeCotisation: 0,
+          soldeEpargne: 0,
+          soldeBloque: 0,
+          membre: saved,
+        }),
+      );
 
       return saved;
     });

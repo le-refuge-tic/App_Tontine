@@ -8,12 +8,14 @@ export class ChangerPasswordDto {
   ancienPassword!: string;
 
   @ApiProperty({
-    description: 'Nouveau mot de passe (min 8 caractères, au moins une lettre et un chiffre).',
+    description:
+      'Nouveau mot de passe (min 8 caractères, au moins une lettre et un chiffre).',
   })
   @IsString()
   @MinLength(8)
   @Matches(/^(?=.*[a-zA-Z])(?=.*\d).+$/, {
-    message: 'Le nouveau mot de passe doit contenir au moins une lettre et un chiffre.',
+    message:
+      'Le nouveau mot de passe doit contenir au moins une lettre et un chiffre.',
   })
   nouveauPassword!: string;
 }

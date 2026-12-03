@@ -53,7 +53,6 @@ export class FedapayClientFaux implements IFedapayClient {
 
   // eslint-disable-next-line @typescript-eslint/require-await
   async creerTransaction(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _p: CreerTransactionParams,
   ): Promise<ResultatCreerTransaction> {
     return { idFedapay: this._idFedapay, statut: 'pending' };
@@ -74,7 +73,6 @@ export class FedapayClientFaux implements IFedapayClient {
 
   // eslint-disable-next-line @typescript-eslint/require-await
   async creerEtEnvoyerPayout(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _params: CreerPayoutParams,
   ): Promise<ResultatCreerPayout> {
     return { idFedapayPayout: this._idFedapayPayout, statut: 'pending' };
@@ -92,7 +90,7 @@ export class FedapayClientFaux implements IFedapayClient {
 
   verifierSignatureWebhook(
     corps: Buffer,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+
     _entete: string,
   ): { name: string; object: Record<string, unknown> } {
     if (!this._sigValid) {

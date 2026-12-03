@@ -12,7 +12,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
-import { randomUUID } from 'crypto';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { JetonRafraichissementService } from '../jeton-rafraichissement/jeton-rafraichissement.service';
@@ -45,7 +44,7 @@ const LONGUEUR_LOCALE = 10;
  * (rétro-compatibilité Swagger / anciens comptes).
  */
 export function normaliserPhone(phone: string): string {
-  const chiffres = phone.replace(/[\s+\-]/g, '');
+  const chiffres = phone.replace(/[\s+-]/g, '');
   if (chiffres.length === LONGUEUR_LOCALE) {
     return `${PREFIXE_BENIN}${chiffres}`;
   }
@@ -353,7 +352,7 @@ export class AuthService {
       );
     }
 
-    await this.verifierBlocageCodeRetrait(membre);
+    this.verifierBlocageCodeRetrait(membre);
 
     const codeOk = await bcrypt.compare(codeBrut, membre.codeRetrait);
     if (!codeOk) {
@@ -436,7 +435,7 @@ export class AuthService {
   }
 
   /** Vérifie si le membre est bloqué pour le code de retrait. */
-  private async verifierBlocageCodeRetrait(membre: Membre): Promise<void> {
+  private verifierBlocageCodeRetrait(membre: Membre): void {
     if (
       membre.codeRetraitBloqueJusqua &&
       membre.codeRetraitBloqueJusqua > new Date()

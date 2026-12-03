@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -88,10 +87,5 @@ export class SouscriptionController {
     return this.service.update(id, dto, filtre);
   }
 
-  @Delete(':id')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Supprime une souscription. Admin seulement.' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.service.remove(id);
-  }
+  // Suppression : voir DELETE /admin/souscriptions/:id (journalisée, jamais sur des données payées).
 }

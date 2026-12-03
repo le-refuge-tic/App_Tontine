@@ -11,7 +11,8 @@ import { CaisseApplication } from './entities/caisse-application.entity';
 @Injectable()
 export class CaisseApplicationService {
   constructor(
-    @InjectRepository(CaisseApplication) private readonly repo: Repository<CaisseApplication>,
+    @InjectRepository(CaisseApplication)
+    private readonly repo: Repository<CaisseApplication>,
   ) {}
 
   findAll(): Promise<CaisseApplication[]> {
@@ -21,7 +22,9 @@ export class CaisseApplicationService {
   async findOne(id: number): Promise<CaisseApplication> {
     const caisse = await this.repo.findOneBy({ id });
     if (!caisse) {
-      throw new NotFoundException(`Caisse d\u2019application introuvable : ${id}.`);
+      throw new NotFoundException(
+        `Caisse d\u2019application introuvable : ${id}.`,
+      );
     }
     return caisse;
   }

@@ -24,7 +24,8 @@ export class CreateRetraitEpargneDto {
   montant?: number;
 
   @ApiPropertyOptional({
-    description: 'Retrait total du solde de cette épargne. Exclusif avec `montant`.',
+    description:
+      'Retrait total du solde de cette épargne. Exclusif avec `montant`.',
   })
   @ValidateIf((o: CreateRetraitEpargneDto) => !o.montant)
   @IsBoolean()

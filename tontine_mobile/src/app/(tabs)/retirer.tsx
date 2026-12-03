@@ -25,6 +25,7 @@ import { theme } from "@/theme";
 import { DELAI_APERCU_RETRAIT_MS, MOYEN_PAIEMENT } from "@/constants/app";
 import {
   LIB_APERCU_COTISATION_ANTICIPE,
+  LIB_APERCU_COTISATION_ARGENT_LIBRE,
   LIB_APERCU_COTISATION_A_TERME,
   LIB_ERREUR_SOLDE_RETRAIT,
   LIB_FONDS_VERROUILLE_DETAIL,
@@ -34,7 +35,6 @@ import {
   LIB_PENALITE,
   LIB_RESUME_RETRAIT,
   LIB_RESUME_RETRAIT_NET,
-  LIB_RETENUE_A_TERME,
   LIB_RETRAIT_NON_REALISABLE,
   LIB_RETIRER,
   LIB_RETIRER_SOUS_TITRE,
@@ -45,8 +45,21 @@ import { useApercuRetraitCotisation, useTableauDeBord, useDemanderRetrait } from
 import { useValeurDifferee } from "@/hooks/useValeurDifferee";
 import { useFluxRetrait } from "@/hooks/useFluxRetrait";
 import { formaterFCFA } from "@/utils/formaterFCFA";
-import { formaterDateCourte } from "@/utils/dates";
+import { dateJourBeninISO, formaterDateCourte } from "@/utils/dates";
 import { cleDemandeRetrait, versDemandeRetrait } from "@/utils/demandeRetrait";
+import type { ApercuRetraitCotisation } from "@/api/types";
+
+/**
+ * Phrase sous le titre de l'aperçu : pénalité (part versée pendant ce cycle),
+ * argent libre (cycles terminés, cycle pas encore fini) ou cycle à terme.
+ */
+function messageTauxCotisation(apercu: ApercuRetraitCotisation | undefined, taux: string): string {
+  if (apercu?.estAnticipe) {
+    return LIB_APERCU_COTISATION_ANTICIPE(taux, apercu.dateEcheance ? formaterDateCourte(apercu.dateEcheance) : "");
+  }
+  const cycleNonTermine = apercu?.dateEcheance != null && dateJourBeninISO() < apercu.dateEcheance;
+  return cycleNonTermine ? LIB_APERCU_COTISATION_ARGENT_LIBRE : LIB_APERCU_COTISATION_A_TERME;
+}
 
 export default function Retirer() {
   const tdb = useTableauDeBord();
@@ -155,12 +168,8 @@ export default function Retirer() {
             <CarteApercuRetrait
               apercu={apercuAJour}
               aTerme={apercuAJour ? !apercuAJour.estAnticipe : false}
-              messageTaux={(taux) =>
-                apercuAJour?.estAnticipe
-                  ? LIB_APERCU_COTISATION_ANTICIPE(taux, apercuAJour.dateEcheance ? formaterDateCourte(apercuAJour.dateEcheance) : "")
-                  : LIB_APERCU_COTISATION_A_TERME(taux)
-              }
-              libelleRetenue={apercuAJour?.estAnticipe ? LIB_PENALITE : LIB_RETENUE_A_TERME}
+              messageTaux={(taux) => messageTauxCotisation(apercuAJour, taux)}
+              libelleRetenue={LIB_PENALITE}
               enChargement={cleSaisie !== "" && !apercuAJour && !apercuQ.isError}
               erreur={cleSaisie !== "" && cleDifferee === cleSaisie && apercuQ.isError ? apercuQ.error : null}
             />

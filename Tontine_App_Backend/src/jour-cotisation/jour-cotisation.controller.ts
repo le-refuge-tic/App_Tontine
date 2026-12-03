@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -25,12 +24,20 @@ export class JourCotisationController {
 
   @Get()
   findAll(@UtilisateurCourant() courant: Membre) {
-    return this.service.findAll(courant.role === Role.ADMIN ? undefined : courant.id);
+    return this.service.findAll(
+      courant.role === Role.ADMIN ? undefined : courant.id,
+    );
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() courant: Membre) {
-    return this.service.findOne(id, courant.role === Role.ADMIN ? undefined : courant.id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.service.findOne(
+      id,
+      courant.role === Role.ADMIN ? undefined : courant.id,
+    );
   }
 
   @Post()
@@ -41,13 +48,12 @@ export class JourCotisationController {
 
   @Patch(':id')
   @Roles(Role.ADMIN)
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateJourCotisationDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateJourCotisationDto,
+  ) {
     return this.service.update(id, dto);
   }
 
-  @Delete(':id')
-  @Roles(Role.ADMIN)
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.service.remove(id);
-  }
+  // Suppression : voir DELETE /admin/jours-cotisation/:id (journalisée, jamais sur des données payées).
 }

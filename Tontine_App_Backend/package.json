@@ -24,6 +24,7 @@
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
     "seed": "ts-node src/database/seeds/parametres-systeme.seed.ts",
     "seed:demo": "ts-node src/database/seeds/demo.seed.ts",
+    "seed:membre-solde": "ts-node src/database/seeds/membre-solde.seed.ts",
     "db:reset": "ts-node src/database/scripts/db-reset.ts"
   },
   "dependencies": {

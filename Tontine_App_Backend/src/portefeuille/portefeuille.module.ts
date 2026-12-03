@@ -7,7 +7,9 @@ import { PortefeuilleService } from './portefeuille.service';
 import { PortefeuilleController } from './portefeuille.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Portefeuille, EcritureComptable, Transaction])],
+  imports: [
+    TypeOrmModule.forFeature([Portefeuille, EcritureComptable, Transaction]),
+  ],
   providers: [PortefeuilleService],
   controllers: [PortefeuilleController],
   exports: [PortefeuilleService],

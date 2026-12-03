@@ -249,6 +249,8 @@ export function fabriquerJoursRattrapablesDemo(): JourRattrapable[] {
 export const tauxDemo = {
   retenueEcheance: 2.75,
   penaliteAnticipee: 5,
+  /** Cotisation à terme : aucune retenue (`retenue_retrait_cotisation` = 0). */
+  retenueCotisationATerme: 0,
 } as const;
 
 // Magasin mutable pour simuler création, dépôt, modification.
@@ -356,11 +358,12 @@ export function appliquerRetraitDemo(id: number, montant: number): void {
 
 /**
  * Simule GET /retraits/apercu en mode démo : pénalité avant le dernier jour du
- * cycle de démo, retenue à terme, pas de frais.
+ * cycle de démo, retenue à terme, pas de frais. Tout le solde de démo a été
+ * versé pendant le cycle en cours : la pénalité porte donc sur tout le montant.
  */
 export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotisation {
   const estAnticipe = dateJourBeninISO() < cycleDemo.dateFin;
-  const tauxApplicable = estAnticipe ? tauxDemo.penaliteAnticipee : tauxDemo.retenueEcheance;
+  const tauxApplicable = estAnticipe ? tauxDemo.penaliteAnticipee : tauxDemo.retenueCotisationATerme;
   const retenue = Math.ceil((montant * tauxApplicable) / 100);
   const net = montant - retenue;
   return {
@@ -368,6 +371,8 @@ export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotis
     tauxApplicable,
     estAnticipe,
     dateEcheance: cycleDemo.dateFin,
+    montantSansPenalite: estAnticipe ? 0 : montant,
+    montantPenalise: estAnticipe ? montant : 0,
     retenue,
     frais: 0,
     netEstime: Math.max(0, net),

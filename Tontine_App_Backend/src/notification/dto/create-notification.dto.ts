@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { TypeNotification } from '../../common/enums';
 
 export class CreateNotificationDto {
@@ -15,7 +21,10 @@ export class CreateNotificationDto {
   @IsString()
   message!: string;
 
-  @ApiPropertyOptional({ example: false, description: 'Indique si la notification a été lue.' })
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Indique si la notification a été lue.',
+  })
   @IsOptional()
   @IsBoolean()
   lue?: boolean;

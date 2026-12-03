@@ -108,8 +108,7 @@ export class FedapayClientImpl implements IFedapayClient {
         ),
       ]);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.error(JSON.stringify(err, Object.getOwnPropertyNames(err as object)));
+      this.logger.error(JSON.stringify(err, Object.getOwnPropertyNames(err)));
       throw err;
     }
 

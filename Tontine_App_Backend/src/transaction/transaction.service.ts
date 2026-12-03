@@ -41,21 +41,21 @@ export class TransactionService {
     @Inject(FEDAPAY_CLIENT)
     private readonly fedapayClient: IFedapayClient,
     private readonly notificationService: NotificationService,
-  ) { }
+  ) {}
 
   findAll(membreId?: number, options?: PageOptions): Promise<Transaction[]> {
     return membreId !== undefined
       ? this.repo.find({
-        where: { membre: { id: membreId } },
-        skip: options?.skip,
-        take: options?.take,
-        order: { dateOperation: 'DESC' },
-      })
+          where: { membre: { id: membreId } },
+          skip: options?.skip,
+          take: options?.take,
+          order: { dateOperation: 'DESC' },
+        })
       : this.repo.find({
-        skip: options?.skip,
-        take: options?.take,
-        order: { dateOperation: 'DESC' },
-      });
+          skip: options?.skip,
+          take: options?.take,
+          order: { dateOperation: 'DESC' },
+        });
   }
 
   async findOne(id: number, membreId?: number): Promise<Transaction> {
@@ -209,7 +209,6 @@ export class TransactionService {
       parCycle.get(cycleId)!.push(jour);
     }
 
-    const ecritureRepo = manager.getRepository(EcritureComptable);
     const caisseRepo = manager.getRepository(CaisseApplication);
     const cycleRepo = manager.getRepository(Cycle);
 
@@ -220,7 +219,7 @@ export class TransactionService {
       );
 
       // Écriture cotisation (crédit).
-      const ecritureCotisation = ecritureRepo.create({
+      await EcritureComptable.enregistrer(manager, {
         type: TypeEcriture.COTISATION,
         montant: montantCotisation,
         sens: SensEcriture.CREDIT,
@@ -231,14 +230,13 @@ export class TransactionService {
         pret: null,
         remboursement: null,
       });
-      await ecritureRepo.save(ecritureCotisation);
 
       // Fonds de caisse — au premier dépôt du cycle uniquement.
       const doitRetenir = await this.doitRetenirFondsCaisse(cycleId, manager);
       if (doitRetenir) {
         const cycle = await cycleRepo.findOne({ where: { id: cycleId } });
         if (cycle && cycle.fondsCaisseRetenu > 0) {
-          const ecritureFonds = ecritureRepo.create({
+          const ecritureFonds = await EcritureComptable.enregistrer(manager, {
             type: TypeEcriture.FONDS_CAISSE,
             montant: cycle.fondsCaisseRetenu,
             sens: SensEcriture.DEBIT,
@@ -249,7 +247,7 @@ export class TransactionService {
             pret: null,
             remboursement: null,
           });
-          const savedFonds = await ecritureRepo.save(ecritureFonds);
+          const savedFonds = ecritureFonds;
 
           const caisse = caisseRepo.create({
             source: SourceCaisse.FONDS_CAISSE,
@@ -307,46 +305,42 @@ export class TransactionService {
     await txRepo.save(transaction);
 
     const membreId = transaction.membre.id;
-    const ecritureRepo = manager.getRepository(EcritureComptable);
 
     // 2. Écriture RETRAIT principale : montant demandé − retenue (net versé + frais).
     const montantRetenu = transaction.montantRetenu ?? 0;
-    await ecritureRepo.save(
-      ecritureRepo.create({
-        type: TypeEcriture.RETRAIT,
-        montant: transaction.montant - montantRetenu,
+    await EcritureComptable.enregistrer(manager, {
+      type: TypeEcriture.RETRAIT,
+      montant: transaction.montant - montantRetenu,
+      sens: SensEcriture.DEBIT,
+      description: 'Retrait vers Mobile Money',
+      membre: { id: membreId },
+      transaction: { id: transaction.id },
+      cycle: null,
+      pret: null,
+      remboursement: null,
+    });
+
+    // 2 bis. Pénalité (avant le dernier jour du cycle, sur la seule part versée
+    //        pendant le cycle en cours) ou retenue (à terme),
+    //        figée à la demande, + ligne de caisse de l'application.
+    //        Somme des deux écritures = montant demandé.
+    if (montantRetenu > 0) {
+      const anticipe = transaction.estAnticipe === true;
+      const ecritureRetenue = await EcritureComptable.enregistrer(manager, {
+        type: anticipe
+          ? TypeEcriture.PENALITE_COTISATION
+          : TypeEcriture.RETENUE_COTISATION,
+        montant: montantRetenu,
         sens: SensEcriture.DEBIT,
-        description: 'Retrait vers Mobile Money',
+        description: anticipe
+          ? 'Pénalité : retrait avant échéance (part versée pendant le cycle en cours)'
+          : 'Retenue : retrait à terme',
         membre: { id: membreId },
         transaction: { id: transaction.id },
         cycle: null,
         pret: null,
         remboursement: null,
-      }),
-    );
-
-    // 2 bis. Pénalité (avant le dernier jour du cycle) ou retenue (à terme),
-    //        figée à la demande, + ligne de caisse de l'application.
-    //        Somme des deux écritures = montant demandé.
-    if (montantRetenu > 0) {
-      const anticipe = transaction.estAnticipe === true;
-      const ecritureRetenue = await ecritureRepo.save(
-        ecritureRepo.create({
-          type: anticipe
-            ? TypeEcriture.PENALITE_COTISATION
-            : TypeEcriture.RETENUE_COTISATION,
-          montant: montantRetenu,
-          sens: SensEcriture.DEBIT,
-          description: anticipe
-            ? 'Pénalité : retrait avant échéance'
-            : 'Retenue : retrait à terme',
-          membre: { id: membreId },
-          transaction: { id: transaction.id },
-          cycle: null,
-          pret: null,
-          remboursement: null,
-        }),
-      );
+      });
       const caisseRepo = manager.getRepository(CaisseApplication);
       await caisseRepo.save(
         caisseRepo.create({
@@ -380,20 +374,17 @@ export class TransactionService {
         .getRawOne<{ total: string }>();
       const fondsCaisseRetenu = Number(fondsCaisseResult?.total ?? 0);
       if (fondsCaisseRetenu > 0) {
-        await ecritureRepo.save(
-          ecritureRepo.create({
-            type: TypeEcriture.LIBERATION_FONDS,
-            montant: fondsCaisseRetenu,
-            sens: SensEcriture.DEBIT,
-            description:
-              'Libération des fonds de caisse retenus (retrait total)',
-            membre: { id: membreId },
-            transaction: { id: transaction.id },
-            cycle: null,
-            pret: null,
-            remboursement: null,
-          }),
-        );
+        await EcritureComptable.enregistrer(manager, {
+          type: TypeEcriture.LIBERATION_FONDS,
+          montant: fondsCaisseRetenu,
+          sens: SensEcriture.DEBIT,
+          description: 'Libération des fonds de caisse retenus (retrait total)',
+          membre: { id: membreId },
+          transaction: { id: transaction.id },
+          cycle: null,
+          pret: null,
+          remboursement: null,
+        });
       }
       // a. Clôturer la souscription active.
       await manager
@@ -513,23 +504,19 @@ export class TransactionService {
 
     const membreId = transaction.membre.id;
 
-    const ecritureRepo = manager.getRepository(EcritureComptable);
-
     if (montantEpargne > 0) {
       // 2. Écriture épargne (crédit), liée à la transaction, sans cycle ni prêt.
-      await ecritureRepo.save(
-        ecritureRepo.create({
-          type: TypeEcriture.EPARGNE,
-          montant: montantEpargne,
-          sens: SensEcriture.CREDIT,
-          description: 'Dépôt épargne',
-          membre: { id: membreId },
-          transaction: { id: transaction.id },
-          cycle: null,
-          pret: null,
-          remboursement: null,
-        }),
-      );
+      await EcritureComptable.enregistrer(manager, {
+        type: TypeEcriture.EPARGNE,
+        montant: montantEpargne,
+        sens: SensEcriture.CREDIT,
+        description: 'Dépôt épargne',
+        membre: { id: membreId },
+        transaction: { id: transaction.id },
+        cycle: null,
+        pret: null,
+        remboursement: null,
+      });
 
       // 3. Mettre à jour Epargne.montant (cache du grand livre).
       if (transaction.epargne) {
@@ -616,23 +603,20 @@ export class TransactionService {
     const montantDemande = retraitEpargne.montant;
     const estAnticipe = retraitEpargne.estAnticipe;
 
-    const ecritureRepo = manager.getRepository(EcritureComptable);
     const caisseRepo = manager.getRepository(CaisseApplication);
 
     // 2. Écriture retrait_epargne (débit, net versé + frais de retrait).
-    await ecritureRepo.save(
-      ecritureRepo.create({
-        type: TypeEcriture.RETRAIT_EPARGNE,
-        montant: montantDemande - montantRetenu,
-        sens: SensEcriture.DEBIT,
-        description: 'Retrait épargne',
-        membre: { id: membreId },
-        transaction: { id: transaction.id },
-        cycle: null,
-        pret: null,
-        remboursement: null,
-      }),
-    );
+    await EcritureComptable.enregistrer(manager, {
+      type: TypeEcriture.RETRAIT_EPARGNE,
+      montant: montantDemande - montantRetenu,
+      sens: SensEcriture.DEBIT,
+      description: 'Retrait épargne',
+      membre: { id: membreId },
+      transaction: { id: transaction.id },
+      cycle: null,
+      pret: null,
+      remboursement: null,
+    });
 
     // 3. Écriture pénalité ou retenue (débit, montant_retenu) + ligne caisse.
     if (montantRetenu > 0) {
@@ -646,7 +630,7 @@ export class TransactionService {
         ? 'Pénalité : objectif non atteint'
         : 'Retenue de tenue du fonds';
 
-      const ecritureRetenue = ecritureRepo.create({
+      const ecritureRetenue = await EcritureComptable.enregistrer(manager, {
         type: typeRetenue,
         montant: montantRetenu,
         sens: SensEcriture.DEBIT,
@@ -657,7 +641,7 @@ export class TransactionService {
         pret: null,
         remboursement: null,
       });
-      const savedRetenue = await ecritureRepo.save(ecritureRetenue);
+      const savedRetenue = ecritureRetenue;
 
       await caisseRepo.save(
         caisseRepo.create({
@@ -787,18 +771,18 @@ export class TransactionService {
     const soldeCotisation = Math.max(
       0,
       Number(rawResult?.coti_credit ?? 0) -
-      Number(rawResult?.coti_debit ?? 0) -
-      Number(rawResult?.retrait_debit ?? 0),
+        Number(rawResult?.coti_debit ?? 0) -
+        Number(rawResult?.retrait_debit ?? 0),
     );
     const soldeEpargne = Math.max(
       0,
       Number(rawResult?.epargne_credit ?? 0) -
-      Number(rawResult?.epargne_debit ?? 0),
+        Number(rawResult?.epargne_debit ?? 0),
     );
     const soldeBloque = Math.max(
       0,
       Number(rawResult?.bloque_credit ?? 0) -
-      Number(rawResult?.bloque_debit ?? 0),
+        Number(rawResult?.bloque_debit ?? 0),
     );
     await manager
       .getRepository(Portefeuille)

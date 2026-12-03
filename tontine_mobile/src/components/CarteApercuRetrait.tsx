@@ -7,6 +7,8 @@ import {
   LIB_APERCU_TITRE,
   LIB_FRAIS_DE_RETRAIT,
   LIB_NET_ESTIME,
+  LIB_PART_PENALISEE,
+  LIB_PART_SANS_PENALITE,
   LIB_RETRAIT_NON_REALISABLE,
   LIB_SAISIR_MONTANT,
   LIB_TAUX,
@@ -27,6 +29,10 @@ export interface ChiffresApercuRetrait {
   frais: number;
   netEstime: number;
   estRealisable: boolean;
+  /** Cotisation seulement : part sans pénalité (cycles terminés). */
+  montantSansPenalite?: number;
+  /** Cotisation seulement : part pénalisée (versée pendant le cycle en cours). */
+  montantPenalise?: number;
 }
 
 interface Props {
@@ -64,6 +70,8 @@ export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue
   }
 
   const taux = formaterTaux(apercu.tauxApplicable);
+  // Répartition affichée seulement si le retrait mêle argent libre et pénalisé.
+  const estMixte = (apercu.montantSansPenalite ?? 0) > 0 && (apercu.montantPenalise ?? 0) > 0;
   return (
     <Carte style={styles.carte}>
       {entete}
@@ -72,12 +80,22 @@ export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue
       >
         {messageTaux(taux)}
       </Text>
-      <LigneApercu label={LIB_TAUX} valeur={`${taux} %`} />
-      <LigneApercu
-        label={libelleRetenue}
-        valeur={`− ${formaterFCFA(apercu.retenue)}`}
-        couleur={theme.couleurs.avertissement}
-      />
+      {estMixte ? (
+        <>
+          <LigneApercu label={LIB_PART_SANS_PENALITE} valeur={formaterFCFA(apercu.montantSansPenalite ?? 0)} />
+          <LigneApercu label={LIB_PART_PENALISEE} valeur={formaterFCFA(apercu.montantPenalise ?? 0)} />
+        </>
+      ) : null}
+      {apercu.retenue > 0 ? (
+        <>
+          <LigneApercu label={LIB_TAUX} valeur={`${taux} %`} />
+          <LigneApercu
+            label={libelleRetenue}
+            valeur={`− ${formaterFCFA(apercu.retenue)}`}
+            couleur={theme.couleurs.avertissement}
+          />
+        </>
+      ) : null}
       {apercu.frais > 0 ? <LigneApercu label={LIB_FRAIS_DE_RETRAIT} valeur={`− ${formaterFCFA(apercu.frais)}`} /> : null}
 
       <View style={styles.net} accessibilityLabel={`${LIB_NET_ESTIME} : ${formaterFCFA(apercu.netEstime)}`}>

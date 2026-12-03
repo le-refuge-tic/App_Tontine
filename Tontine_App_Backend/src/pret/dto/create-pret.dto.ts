@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsInt, IsNumber, IsOptional, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  Min,
+} from 'class-validator';
 
 export class CreatePretDto {
   @ApiProperty({ description: 'Membre emprunteur.' })
@@ -21,17 +27,26 @@ export class CreatePretDto {
   @Min(0)
   montantARembourser!: number;
 
-  @ApiPropertyOptional({ example: null, description: "Taux d'intérêt (numeric 5,2) ; non encore décidé." })
+  @ApiPropertyOptional({
+    example: null,
+    description: "Taux d'intérêt (numeric 5,2) ; non encore décidé.",
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
   tauxInteret?: number | null;
 
-  @ApiProperty({ example: '2026-01-15', description: 'Date de demande (AAAA-MM-JJ).' })
+  @ApiProperty({
+    example: '2026-01-15',
+    description: 'Date de demande (AAAA-MM-JJ).',
+  })
   @IsDateString()
   dateDemande!: string;
 
-  @ApiPropertyOptional({ example: '2026-01-20', description: "Date d'octroi (AAAA-MM-JJ), nullable." })
+  @ApiPropertyOptional({
+    example: '2026-01-20',
+    description: "Date d'octroi (AAAA-MM-JJ), nullable.",
+  })
   @IsOptional()
   @IsDateString()
   dateOctroi?: string;

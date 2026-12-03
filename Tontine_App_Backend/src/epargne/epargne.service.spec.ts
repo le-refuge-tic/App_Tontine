@@ -101,19 +101,23 @@ describe('EpargneService', () => {
     fedapayFaux.definirFees(0);
     epargneRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (e: Epargne) => ({
-        ...e,
-        id: 1,
-      })),
+      save: jest.fn().mockImplementation((e: Epargne) =>
+        Promise.resolve({
+          ...e,
+          id: 1,
+        }),
+      ),
       find: jest.fn().mockResolvedValue([]),
       findOne: jest.fn(),
     };
     txRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (t: Transaction) => ({
-        ...t,
-        id: 100,
-      })),
+      save: jest.fn().mockImplementation((t: Transaction) =>
+        Promise.resolve({
+          ...t,
+          id: 100,
+        }),
+      ),
       find: jest.fn().mockResolvedValue([]),
     };
     membreRepoMock = {
@@ -234,7 +238,7 @@ describe('EpargneService', () => {
   });
 
   it('rejette un montant inférieur au minimum (400)', async () => {
-    parametresMock.getNumber.mockImplementationOnce(async () => 100);
+    parametresMock.getNumber.mockImplementationOnce(() => Promise.resolve(100));
     await expect(
       service.creer(1, {
         montantInitial: 50,
@@ -249,10 +253,10 @@ describe('EpargneService', () => {
       .spyOn(fedapayFaux, 'creerTransaction')
       .mockRejectedValue(new Error('Réseau KO'));
     const saved: Transaction[] = [];
-    txRepoMock.save = jest.fn().mockImplementation(async (t: Transaction) => {
+    txRepoMock.save = jest.fn().mockImplementation((t: Transaction) => {
       const out = { ...t, id: 100 };
       saved.push(out);
-      return out;
+      return Promise.resolve(out);
     });
     await expect(
       service.creer(1, {
@@ -524,7 +528,7 @@ describe('EpargneService', () => {
         objectifAtteintLe: null,
       }),
     );
-    epargneRepoMock.save.mockImplementation(async (e: Epargne) => e);
+    epargneRepoMock.save.mockImplementation((e: Epargne) => Promise.resolve(e));
 
     const vue = await service.modifier(1, 1, { nom: 'Nouveau nom' });
     expect(vue.nom).toBe('Nouveau nom');
@@ -542,7 +546,7 @@ describe('EpargneService', () => {
         objectifAtteintLe: null,
       }),
     );
-    epargneRepoMock.save.mockImplementation(async (e: Epargne) => e);
+    epargneRepoMock.save.mockImplementation((e: Epargne) => Promise.resolve(e));
 
     const vue = await service.modifier(1, 1, { objectifMontant: 20000 });
     expect(vue.objectifMontant).toBe(20000);
@@ -590,7 +594,7 @@ describe('EpargneService', () => {
         objectifMontant: 10000,
       }),
     );
-    epargneRepoMock.save.mockImplementation(async (e: Epargne) => e);
+    epargneRepoMock.save.mockImplementation((e: Epargne) => Promise.resolve(e));
 
     const vue = await service.modifier(1, 1, { nom: 'Nouveau nom' });
     expect(vue.nom).toBe('Nouveau nom');
@@ -780,7 +784,9 @@ describe('TransactionService.confirmerDepotEpargne', () => {
           provide: `${Transaction.name}Repository`,
           useValue: {
             findOne: jest.fn(),
-            save: jest.fn().mockImplementation(async (t: Transaction) => t),
+            save: jest
+              .fn()
+              .mockImplementation((t: Transaction) => Promise.resolve(t)),
           },
         },
         { provide: FEDAPAY_CLIENT, useValue: fedapayFaux },
@@ -865,9 +871,12 @@ describe('TransactionService.confirmerDepotEpargne', () => {
     };
     const ecritureRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (e: EcritureComptable) => {
+      save: jest.fn().mockImplementation((e: EcritureComptable) => {
         ecritures.push(e);
-        return { ...(e as object), id: ecritures.length } as EcritureComptable;
+        return Promise.resolve({
+          ...(e as object),
+          id: ecritures.length,
+        } as EcritureComptable);
       }),
       createQueryBuilder: jest.fn().mockReturnValue(recalculQb),
     };
@@ -882,23 +891,26 @@ describe('TransactionService.confirmerDepotEpargne', () => {
     });
     const epargneRepoMock = {
       findOne: jest.fn().mockResolvedValue(epargneDepart),
-      save: jest.fn().mockImplementation(async (e: Epargne) => {
+      save: jest.fn().mockImplementation((e: Epargne) => {
         // Mettre à jour l'épargne de départ en mémoire pour les prochains appels.
         Object.assign(epargneDepart, e);
-        epargnesMaj.push({ ...e } as Epargne);
-        return e;
+        epargnesMaj.push({ ...e });
+        return Promise.resolve(e);
       }),
     };
     const portefeuilleRepoMock = {
       update: jest
         .fn()
-        .mockImplementation(async (_w: unknown, v: Partial<Portefeuille>) => {
+        .mockImplementation((_w: unknown, v: Partial<Portefeuille>) => {
           portefeuilleMaj.push(v);
+          return Promise.resolve();
         }),
     };
     const txRepoInternal = {
       findOne: jest.fn().mockResolvedValue(tx),
-      save: jest.fn().mockImplementation(async (t: Transaction) => t),
+      save: jest
+        .fn()
+        .mockImplementation((t: Transaction) => Promise.resolve(t)),
       update: jest.fn().mockResolvedValue(undefined),
     };
     const getRepository = jest.fn().mockImplementation((entity: unknown) => {
@@ -991,7 +1003,7 @@ describe('TransactionService.confirmerDepotEpargne', () => {
 
     // Reconfigurer le mock findOne pour renvoyer cet état.
     (
-      manager.getRepository({ name: 'Epargne' } as never) as {
+      manager.getRepository({ name: 'Epargne' }) as {
         findOne: jest.Mock;
       }
     ).findOne.mockResolvedValue({ ...manager._epargneDepart });
@@ -1014,7 +1026,7 @@ describe('TransactionService.confirmerDepotEpargne', () => {
     manager._epargneDepart.montant = 3000;
     manager._epargneDepart.objectifAtteintLe = dateAtteinte;
     (
-      manager.getRepository({ name: 'Epargne' } as never) as {
+      manager.getRepository({ name: 'Epargne' }) as {
         findOne: jest.Mock;
       }
     ).findOne.mockResolvedValue({ ...manager._epargneDepart });
@@ -1085,12 +1097,14 @@ describe('TransactionService.confirmerDepotEpargne', () => {
     const caisses: unknown[] = [];
     const caisseRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (c: unknown) => {
+      save: jest.fn().mockImplementation((c: unknown) => {
         caisses.push(c);
-        return c;
+        return Promise.resolve(c);
       }),
     };
-    const originalGetRepo = manager.getRepository.bind(manager);
+    const originalGetRepo = manager.getRepository.bind(manager) as (
+      entity: unknown,
+    ) => unknown;
     manager.getRepository = jest.fn().mockImplementation((entity: unknown) => {
       const name = (entity as { name?: string }).name ?? String(entity);
       if (name === 'CaisseApplication') return caisseRepoMock;
@@ -1213,10 +1227,12 @@ describe('WebhookFedapayService : idFedapay inconnu → ignoré, retourne 200', 
             findOne: jest.fn().mockResolvedValue(null),
             findOneBy: jest.fn().mockResolvedValue(null),
             create: jest.fn().mockImplementation((v: unknown) => v),
-            save: jest.fn().mockImplementation(async (v: unknown) => ({
-              ...(v as object),
-              id: 1,
-            })),
+            save: jest.fn().mockImplementation((v: unknown) =>
+              Promise.resolve({
+                ...(v as object),
+                id: 1,
+              }),
+            ),
             update: jest.fn().mockResolvedValue(undefined),
           },
         },

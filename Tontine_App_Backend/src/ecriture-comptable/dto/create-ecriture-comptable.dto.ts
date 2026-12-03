@@ -11,12 +11,18 @@ export class CreateEcritureComptableDto {
   @IsEnum(TypeEcriture)
   type!: TypeEcriture;
 
-  @ApiProperty({ example: 5000, description: 'Montant (FCFA, strictement positif).' })
+  @ApiProperty({
+    example: 5000,
+    description: 'Montant (FCFA, strictement positif).',
+  })
   @IsInt()
   @Min(1)
   montant!: number;
 
-  @ApiProperty({ enum: SensEcriture, description: "Sens de l'écriture (credit / debit)." })
+  @ApiProperty({
+    enum: SensEcriture,
+    description: "Sens de l'écriture (credit / debit).",
+  })
   @IsEnum(SensEcriture)
   sens!: SensEcriture;
 
@@ -33,12 +39,16 @@ export class CreateEcritureComptableDto {
   @IsInt()
   transactionId?: number;
 
-  @ApiPropertyOptional({ description: 'Cycle lié (nullable) ; ne peut pas coexister avec un prêt.' })
+  @ApiPropertyOptional({
+    description: 'Cycle lié (nullable) ; ne peut pas coexister avec un prêt.',
+  })
   @IsOptional()
   @IsInt()
   cycleId?: number;
 
-  @ApiPropertyOptional({ description: 'Prêt lié (nullable) ; ne peut pas coexister avec un cycle.' })
+  @ApiPropertyOptional({
+    description: 'Prêt lié (nullable) ; ne peut pas coexister avec un cycle.',
+  })
   @IsOptional()
   @IsInt()
   pretId?: number;

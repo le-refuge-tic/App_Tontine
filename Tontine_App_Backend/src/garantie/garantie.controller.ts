@@ -1,5 +1,11 @@
 import {
-  Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { GarantieService } from './garantie.service';
@@ -18,12 +24,20 @@ export class GarantieController {
 
   @Get()
   findAll(@UtilisateurCourant() courant: Membre) {
-    return this.service.findAll(courant.role === Role.ADMIN ? undefined : courant.id);
+    return this.service.findAll(
+      courant.role === Role.ADMIN ? undefined : courant.id,
+    );
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() courant: Membre) {
-    return this.service.findOne(id, courant.role === Role.ADMIN ? undefined : courant.id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.service.findOne(
+      id,
+      courant.role === Role.ADMIN ? undefined : courant.id,
+    );
   }
 
   @Post()
@@ -34,13 +48,12 @@ export class GarantieController {
 
   @Patch(':id')
   @Roles(Role.ADMIN)
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateGarantieDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateGarantieDto,
+  ) {
     return this.service.update(id, dto);
   }
 
-  @Delete(':id')
-  @Roles(Role.ADMIN)
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.service.remove(id);
-  }
+  // Suppression : voir DELETE /admin/garanties/:id (journalisée).
 }

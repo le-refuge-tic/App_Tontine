@@ -307,9 +307,4 @@ export class CycleService {
     await this.cycleRepo.update(id, dto);
     return this.findOne(id);
   }
-
-  async remove(id: number): Promise<void> {
-    await this.findOne(id);
-    await this.cycleRepo.delete(id);
-  }
 }

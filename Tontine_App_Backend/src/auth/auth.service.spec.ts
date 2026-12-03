@@ -38,7 +38,10 @@ const JETON_REPO_TOKEN = `${JetonRafraichissement.name}Repository` as const;
 const ROUNDS = 4; // Tours réduits pour accélérer les tests
 
 async function fabriqueMembre(
-  overrides: Partial<Membre> & { passwordBrut?: string; codeBrut?: string } = {},
+  overrides: Partial<Membre> & {
+    passwordBrut?: string;
+    codeBrut?: string;
+  } = {},
 ): Promise<Membre> {
   const { passwordBrut = 'Password1', codeBrut, ...rest } = overrides;
   const m = Object.assign(new Membre(), {
@@ -132,18 +135,21 @@ describe('AuthService', () => {
     jest.clearAllMocks();
 
     // Réinitialise le mock du manager pour qu'il puisse être configuré par test
-    membreRepoMock.manager.transaction.mockImplementation(async (cb: (m: unknown) => unknown) =>
-      cb({
-        getRepository: jest.fn().mockImplementation((entity: unknown) => {
-          if (entity === Membre) return membreRepoMock;
-          if (entity === Portefeuille) return portefeuilleRepoMock;
-          return {};
+    membreRepoMock.manager.transaction.mockImplementation(
+      async (cb: (m: unknown) => unknown) =>
+        await cb({
+          getRepository: jest.fn().mockImplementation((entity: unknown) => {
+            if (entity === Membre) return membreRepoMock;
+            if (entity === Portefeuille) return portefeuilleRepoMock;
+            return {};
+          }),
         }),
-      }),
     );
 
     portefeuilleRepoMock.create.mockImplementation((v: unknown) => v);
-    portefeuilleRepoMock.save.mockImplementation(async (v: unknown) => v);
+    portefeuilleRepoMock.save.mockImplementation((v: unknown) =>
+      Promise.resolve(v),
+    );
     membreRepoMock.findOneBy.mockResolvedValue(null);
 
     // Accès au repo privé via le service (détection de vol)
@@ -172,10 +178,16 @@ describe('AuthService', () => {
     it('renvoie membre + tokens avec les bons identifiants', async () => {
       const membre = await fabriqueMembre({ passwordBrut: 'Password1' });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
-      (membreRepoMock as typeof membreRepoMock & { create?: jest.Mock }).create = jest.fn().mockReturnValue(membre);
-      (membreRepoMock as typeof membreRepoMock & { save?: jest.Mock }).save = jest.fn().mockResolvedValue(membre);
+      (
+        membreRepoMock as typeof membreRepoMock & { create?: jest.Mock }
+      ).create = jest.fn().mockReturnValue(membre);
+      (membreRepoMock as typeof membreRepoMock & { save?: jest.Mock }).save =
+        jest.fn().mockResolvedValue(membre);
 
-      const result = await service.seConnecter({ phone: '97000000', password: 'Password1' });
+      const result = await service.seConnecter({
+        phone: '97000000',
+        password: 'Password1',
+      });
 
       expect(result.membre).toBe(membre);
       expect(result.accessToken).toBe('access.token.mock');
@@ -183,7 +195,10 @@ describe('AuthService', () => {
       expect(jetonServiceMock.creer).toHaveBeenCalledTimes(1);
       expect(membreRepoMock.update).toHaveBeenCalledWith(
         membre.id,
-        expect.objectContaining({ tentativesConnexionEchouees: 0, connexionBloqueeJusqua: null }),
+        expect.objectContaining({
+          tentativesConnexionEchouees: 0,
+          connexionBloqueeJusqua: null,
+        }),
       );
     });
 
@@ -208,7 +223,10 @@ describe('AuthService', () => {
     });
 
     it('incrémente le compteur à chaque échec', async () => {
-      const membre = await fabriqueMembre({ passwordBrut: 'CorrectPass1', tentativesConnexionEchouees: 2 });
+      const membre = await fabriqueMembre({
+        passwordBrut: 'CorrectPass1',
+        tentativesConnexionEchouees: 2,
+      });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
       await expect(
@@ -222,42 +240,65 @@ describe('AuthService', () => {
     });
 
     it('bloque après 5 échecs (5ème tentative déclenche le blocage)', async () => {
-      const membre = await fabriqueMembre({ passwordBrut: 'CorrectPass1', tentativesConnexionEchouees: 4 });
+      const membre = await fabriqueMembre({
+        passwordBrut: 'CorrectPass1',
+        tentativesConnexionEchouees: 4,
+      });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
       await expect(
         service.seConnecter({ phone: '97000000', password: 'Mauvais1' }),
       ).rejects.toThrow(UnauthorizedException);
 
-      const mise_a_jour = membreRepoMock.update.mock.calls[0][1] as Partial<Membre>;
+      const mise_a_jour = (
+        membreRepoMock.update.mock.calls as [unknown, Partial<Membre>][]
+      )[0][1];
       expect(mise_a_jour.tentativesConnexionEchouees).toBe(5);
       expect(mise_a_jour.connexionBloqueeJusqua).toBeInstanceOf(Date);
-      expect((mise_a_jour.connexionBloqueeJusqua as Date).getTime()).toBeGreaterThan(Date.now());
+      expect(
+        (mise_a_jour.connexionBloqueeJusqua as Date).getTime(),
+      ).toBeGreaterThan(Date.now());
     });
 
     it('renvoie 429 quand le compte est bloqué, même avec le bon password', async () => {
       const blocage = new Date(Date.now() + 10 * 60 * 1000);
-      const membre = await fabriqueMembre({ passwordBrut: 'Password1', connexionBloqueeJusqua: blocage });
+      const membre = await fabriqueMembre({
+        passwordBrut: 'Password1',
+        connexionBloqueeJusqua: blocage,
+      });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
-      const err = await service.seConnecter({ phone: '97000000', password: 'Password1' }).catch(e => e);
+      const err = await service
+        .seConnecter({ phone: '97000000', password: 'Password1' })
+        .catch((e: unknown) => e);
 
       expect(err).toBeInstanceOf(HttpException);
-      expect((err as HttpException).getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+      expect((err as HttpException).getStatus()).toBe(
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
       expect((err as HttpException).message).toContain('Réessayez dans');
     });
 
     it('débloque automatiquement après expiration du blocage', async () => {
       const blocageExpire = new Date(Date.now() - 1000);
-      const membre = await fabriqueMembre({ passwordBrut: 'Password1', connexionBloqueeJusqua: blocageExpire });
+      const membre = await fabriqueMembre({
+        passwordBrut: 'Password1',
+        connexionBloqueeJusqua: blocageExpire,
+      });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
-      const result = await service.seConnecter({ phone: '97000000', password: 'Password1' });
+      const result = await service.seConnecter({
+        phone: '97000000',
+        password: 'Password1',
+      });
 
       expect(result.membre).toBe(membre);
       expect(membreRepoMock.update).toHaveBeenCalledWith(
         membre.id,
-        expect.objectContaining({ tentativesConnexionEchouees: 0, connexionBloqueeJusqua: null }),
+        expect.objectContaining({
+          tentativesConnexionEchouees: 0,
+          connexionBloqueeJusqua: null,
+        }),
       );
     });
   });
@@ -265,18 +306,22 @@ describe('AuthService', () => {
   // ─── rafraichir ──────────────────────────────────────────────────────────
 
   describe('rafraichir', () => {
-    it('émet un nouveau couple et révoque l\'ancien (rotation)', async () => {
+    it("émet un nouveau couple et révoque l'ancien (rotation)", async () => {
       const membre = await fabriqueMembre();
       const jetonActif = Object.assign(new JetonRafraichissement(), {
         membre,
         expireLe: new Date(Date.now() + 1_000_000),
         revoqueLe: null,
       });
-      (jetonServiceMock.trouverActif as jest.Mock).mockResolvedValue(jetonActif);
+      (jetonServiceMock.trouverActif as jest.Mock).mockResolvedValue(
+        jetonActif,
+      );
 
       const result = await service.rafraichir('refresh-token-brut');
 
-      expect(jetonServiceMock.revoquer).toHaveBeenCalledWith('refresh-token-brut');
+      expect(jetonServiceMock.revoquer).toHaveBeenCalledWith(
+        'refresh-token-brut',
+      );
       expect(jetonServiceMock.creer).toHaveBeenCalledTimes(1);
       expect(result.accessToken).toBe('access.token.mock');
     });
@@ -290,9 +335,13 @@ describe('AuthService', () => {
         revoqueLe: new Date(),
       });
 
-      await expect(service.rafraichir('refresh-token-brut')).rejects.toThrow(UnauthorizedException);
+      await expect(service.rafraichir('refresh-token-brut')).rejects.toThrow(
+        UnauthorizedException,
+      );
 
-      expect(jetonServiceMock.revoquerTousPourMembre).toHaveBeenCalledWith(membre.id);
+      expect(jetonServiceMock.revoquerTousPourMembre).toHaveBeenCalledWith(
+        membre.id,
+      );
     });
 
     it('refuse si le jeton est expiré', async () => {
@@ -302,9 +351,13 @@ describe('AuthService', () => {
         expireLe: new Date(Date.now() - 1000),
         revoqueLe: null,
       });
-      (jetonServiceMock.trouverActif as jest.Mock).mockResolvedValue(jetonExpire);
+      (jetonServiceMock.trouverActif as jest.Mock).mockResolvedValue(
+        jetonExpire,
+      );
 
-      await expect(service.rafraichir('expired-token')).rejects.toThrow(UnauthorizedException);
+      await expect(service.rafraichir('expired-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
       expect(jetonServiceMock.revoquer).toHaveBeenCalledWith('expired-token');
     });
   });
@@ -317,7 +370,10 @@ describe('AuthService', () => {
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
       await expect(
-        service.definirCodeRetrait(1, { password: 'Password1', codeRetrait: 'Password1' }),
+        service.definirCodeRetrait(1, {
+          password: 'Password1',
+          codeRetrait: 'Password1',
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -326,12 +382,15 @@ describe('AuthService', () => {
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
       await expect(
-        service.definirCodeRetrait(1, { password: 'Password1', codeRetrait: '1234' }),
+        service.definirCodeRetrait(1, {
+          password: 'Password1',
+          codeRetrait: '1234',
+        }),
       ).resolves.toBeUndefined();
 
       expect(membreRepoMock.update).toHaveBeenCalledWith(
         1,
-        expect.objectContaining({ codeRetrait: expect.any(String) }),
+        expect.objectContaining({ codeRetrait: expect.any(String) as unknown }),
       );
     });
   });
@@ -340,7 +399,10 @@ describe('AuthService', () => {
 
   describe('verifierCodeRetrait', () => {
     it('renvoie un jeton de retrait si le code est correct', async () => {
-      const membre = await fabriqueMembre({ passwordBrut: 'Password1', codeBrut: '1234' });
+      const membre = await fabriqueMembre({
+        passwordBrut: 'Password1',
+        codeBrut: '1234',
+      });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
       const jeton = await service.verifierCodeRetrait(1, '1234');
@@ -353,17 +415,24 @@ describe('AuthService', () => {
     });
 
     it('lève UnauthorizedException si le code est incorrect', async () => {
-      const membre = await fabriqueMembre({ passwordBrut: 'Password1', codeBrut: '1234' });
+      const membre = await fabriqueMembre({
+        passwordBrut: 'Password1',
+        codeBrut: '1234',
+      });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
-      await expect(service.verifierCodeRetrait(1, '9999')).rejects.toThrow(UnauthorizedException);
+      await expect(service.verifierCodeRetrait(1, '9999')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
-    it('lève BadRequestException si aucun code de retrait n\'est défini', async () => {
+    it("lève BadRequestException si aucun code de retrait n'est défini", async () => {
       const membre = await fabriqueMembre({ passwordBrut: 'Password1' }); // pas de codeBrut
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
-      await expect(service.verifierCodeRetrait(1, '1234')).rejects.toThrow(BadRequestException);
+      await expect(service.verifierCodeRetrait(1, '1234')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('bloque après 3 échecs consécutifs', async () => {
@@ -374,9 +443,13 @@ describe('AuthService', () => {
       });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
-      await expect(service.verifierCodeRetrait(1, '9999')).rejects.toThrow(UnauthorizedException);
+      await expect(service.verifierCodeRetrait(1, '9999')).rejects.toThrow(
+        UnauthorizedException,
+      );
 
-      const mise_a_jour = membreRepoMock.update.mock.calls[0][1] as Partial<Membre>;
+      const mise_a_jour = (
+        membreRepoMock.update.mock.calls as [unknown, Partial<Membre>][]
+      )[0][1];
       expect(mise_a_jour.tentativesCodeRetraitEchouees).toBe(3);
       expect(mise_a_jour.codeRetraitBloqueJusqua).toBeInstanceOf(Date);
     });
@@ -389,10 +462,14 @@ describe('AuthService', () => {
       });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
-      const err = await service.verifierCodeRetrait(1, '9999').catch(e => e);
+      const err = await service
+        .verifierCodeRetrait(1, '9999')
+        .catch((e: unknown) => e);
 
       expect(err).toBeInstanceOf(HttpException);
-      expect((err as HttpException).getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+      expect((err as HttpException).getStatus()).toBe(
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     });
   });
 });

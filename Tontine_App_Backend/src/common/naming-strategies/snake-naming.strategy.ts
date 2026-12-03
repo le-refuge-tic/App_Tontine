@@ -15,7 +15,10 @@ import { toSnakeCase } from '../utils/case.utils';
  * sans ajouter de dépendance.
  */
 export class SnakeNamingStrategy extends DefaultNamingStrategy {
-  override tableName(targetName: string, userSpecifiedName: string | undefined): string {
+  override tableName(
+    targetName: string,
+    userSpecifiedName: string | undefined,
+  ): string {
     return userSpecifiedName ?? toSnakeCase(targetName);
   }
 
@@ -24,7 +27,9 @@ export class SnakeNamingStrategy extends DefaultNamingStrategy {
     customName: string | undefined,
     embeddedPrefixes: string[],
   ): string {
-    const prefix = embeddedPrefixes.length ? `${toSnakeCase(embeddedPrefixes.join('_'))}_` : '';
+    const prefix = embeddedPrefixes.length
+      ? `${toSnakeCase(embeddedPrefixes.join('_'))}_`
+      : '';
     return prefix + (customName ?? toSnakeCase(propertyName));
   }
 
@@ -32,7 +37,10 @@ export class SnakeNamingStrategy extends DefaultNamingStrategy {
     return toSnakeCase(propertyName);
   }
 
-  override joinColumnName(relationName: string, referencedColumnName: string): string {
+  override joinColumnName(
+    relationName: string,
+    referencedColumnName: string,
+  ): string {
     return toSnakeCase(`${relationName}_${referencedColumnName}`);
   }
 
@@ -47,7 +55,10 @@ export class SnakeNamingStrategy extends DefaultNamingStrategy {
     );
   }
 
-  override joinTableColumnDuplicationPrefix(columnName: string, index: number): string {
+  override joinTableColumnDuplicationPrefix(
+    columnName: string,
+    index: number,
+  ): string {
     return toSnakeCase(`${columnName}_${index}`);
   }
 

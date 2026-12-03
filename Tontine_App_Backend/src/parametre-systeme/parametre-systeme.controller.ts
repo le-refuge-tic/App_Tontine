@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ParametreSystemeService } from './parametre-systeme.service';
 import { CreateParametreSystemeDto } from './dto/create-parametre-systeme.dto';
@@ -15,19 +15,24 @@ export class ParametreSystemeController {
   constructor(private readonly service: ParametreSystemeService) {}
 
   @Get()
-  findAll() { return this.service.findAll(); }
+  findAll() {
+    return this.service.findAll();
+  }
 
   @Get(':cle')
-  findOne(@Param('cle') cle: string) { return this.service.findOne(cle); }
+  findOne(@Param('cle') cle: string) {
+    return this.service.findOne(cle);
+  }
 
   @Post()
-  create(@Body() dto: CreateParametreSystemeDto) { return this.service.create(dto); }
+  create(@Body() dto: CreateParametreSystemeDto) {
+    return this.service.create(dto);
+  }
 
   @Patch(':cle')
   update(@Param('cle') cle: string, @Body() dto: UpdateParametreSystemeDto) {
     return this.service.update(cle, dto);
   }
 
-  @Delete(':cle')
-  remove(@Param('cle') cle: string) { return this.service.remove(cle); }
+  // Suppression : voir DELETE /admin/parametres-systeme/:cle (journalisée).
 }

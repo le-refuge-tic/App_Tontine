@@ -7,7 +7,11 @@ import { FedapayModule } from '../fedapay/fedapay.module';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Transaction]), FedapayModule, NotificationModule],
+  imports: [
+    TypeOrmModule.forFeature([Transaction]),
+    FedapayModule,
+    NotificationModule,
+  ],
   providers: [TransactionService],
   controllers: [TransactionController],
   exports: [TransactionService],

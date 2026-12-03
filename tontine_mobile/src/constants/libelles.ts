@@ -311,7 +311,8 @@ export const LIB_ERREUR_TITRE = "Une erreur est survenue";
 
 // ── Aperçu du retrait de cotisation ──────────────────────────────────────
 export const LIB_APERCU_COTISATION_ANTICIPE = (taux: string, finCycle: string) =>
-  `Pénalité de ${taux} % : retrait avant la fin du cycle (${finCycle})`;
-export const LIB_APERCU_COTISATION_A_TERME = (taux: string) =>
-  `Retenue de ${taux} % : ton cycle est arrivé à terme`;
-export const LIB_RETENUE_A_TERME = "Retenue (cycle à terme)";
+  `Pénalité de ${taux} % sur l'argent versé pendant ce cycle (fin du cycle : ${finCycle})`;
+export const LIB_APERCU_COTISATION_A_TERME = "Aucune pénalité : ton cycle est arrivé à terme";
+export const LIB_APERCU_COTISATION_ARGENT_LIBRE = "Aucune pénalité : cet argent vient de cycles terminés";
+export const LIB_PART_SANS_PENALITE = "Sans pénalité (cycles terminés)";
+export const LIB_PART_PENALISEE = "Soumis à la pénalité (ce cycle)";

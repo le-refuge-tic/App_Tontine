@@ -1,0 +1,97 @@
+import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import {
+  StatutMembre,
+  StatutTransaction,
+  TypeTransaction,
+} from '../../common/enums';
+
+/** Taille de page par défaut et maximale des listes admin. */
+export const LIMITE_PAR_DEFAUT = 20;
+export const LIMITE_MAX = 100;
+
+/** Pagination commune (`?page=1&limite=20`). */
+export class PaginationDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ default: LIMITE_PAR_DEFAUT, maximum: LIMITE_MAX })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(LIMITE_MAX)
+  limite: number = LIMITE_PAR_DEFAUT;
+}
+
+/** `GET /admin/membres` : recherche par nom ou téléphone, filtre de statut. */
+export class RechercheMembresDto extends PaginationDto {
+  @ApiPropertyOptional({ description: 'Partie du nom ou du téléphone.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  recherche?: string;
+
+  @ApiPropertyOptional({ enum: StatutMembre })
+  @IsOptional()
+  @IsEnum(StatutMembre)
+  statut?: StatutMembre;
+}
+
+/** `GET /admin/transactions` : filtres de statut, type et période (AAAA-MM-JJ). */
+export class RechercheTransactionsDto extends PaginationDto {
+  @ApiPropertyOptional({ enum: StatutTransaction })
+  @IsOptional()
+  @IsEnum(StatutTransaction)
+  statut?: StatutTransaction;
+
+  @ApiPropertyOptional({ enum: TypeTransaction })
+  @IsOptional()
+  @IsEnum(TypeTransaction)
+  type?: TypeTransaction;
+
+  @ApiPropertyOptional({ description: 'Date de début incluse (AAAA-MM-JJ).' })
+  @IsOptional()
+  @IsDateString()
+  du?: string;
+
+  @ApiPropertyOptional({ description: 'Date de fin incluse (AAAA-MM-JJ).' })
+  @IsOptional()
+  @IsDateString()
+  au?: string;
+}
+
+/** `PATCH /admin/membres/:id/statut`. */
+export class ChangerStatutMembreDto {
+  @ApiProperty({ enum: StatutMembre })
+  @IsEnum(StatutMembre)
+  statut!: StatutMembre;
+
+  @ApiPropertyOptional({ description: 'Motif (gardé dans le journal).' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  motif?: string;
+}
+
+/** Réponse paginée commune. */
+export interface PageResultat<T> {
+  elements: T[];
+  total: number;
+  page: number;
+  limite: number;
+}

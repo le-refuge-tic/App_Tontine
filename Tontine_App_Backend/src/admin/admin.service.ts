@@ -1,0 +1,442 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { randomInt } from 'crypto';
+import * as bcrypt from 'bcrypt';
+import { Membre } from '../membre/entities/membre.entity';
+import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { Transaction } from '../transaction/entities/transaction.entity';
+import { Epargne } from '../epargne/entities/epargne.entity';
+import { Cycle } from '../cycle/entities/cycle.entity';
+import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
+import { JetonRafraichissementService } from '../jeton-rafraichissement/jeton-rafraichissement.service';
+import {
+  Role,
+  StatutCycle,
+  StatutMembre,
+  StatutTransaction,
+} from '../common/enums';
+import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
+import {
+  ChangerStatutMembreDto,
+  PageResultat,
+  RechercheMembresDto,
+  RechercheTransactionsDto,
+} from './dto/admin.dto';
+
+/** Nombre de transactions récentes dans la fiche d'un membre. */
+const NB_TRANSACTIONS_FICHE = 20;
+/** Longueur du mot de passe temporaire. */
+const LONGUEUR_MOT_DE_PASSE_TEMPORAIRE = 10;
+/** Caractères sans ambiguïté de lecture (pas de 0/O, 1/l/I). */
+const LETTRES = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
+const CHIFFRES = '23456789';
+
+export interface TableauDeBordAdmin {
+  membres: Record<string, number>;
+  soldes: { cotisation: number; epargne: number; bloque: number };
+  caisseApplication: Record<string, number>;
+  transactionsEnAttente: { nombre: number; montant: number };
+}
+
+export interface FicheMembreAdmin {
+  membre: Membre;
+  portefeuille: Portefeuille | null;
+  cycleEnCours: Cycle | null;
+  projets: Epargne[];
+  dernieresTransactions: Transaction[];
+  blocage: {
+    tentativesConnexionEchouees: number;
+    connexionBloqueeJusqua: Date | null;
+    tentativesCodeRetraitEchouees: number;
+    codeRetraitBloqueJusqua: Date | null;
+    codeRetraitDefini: boolean;
+  };
+}
+
+/** Génère un mot de passe temporaire qui respecte la règle (lettre + chiffre). */
+export function genererMotDePasseTemporaire(): string {
+  const tous = LETTRES + CHIFFRES;
+  const caracteres = [
+    LETTRES[randomInt(LETTRES.length)],
+    CHIFFRES[randomInt(CHIFFRES.length)],
+  ];
+  while (caracteres.length < LONGUEUR_MOT_DE_PASSE_TEMPORAIRE) {
+    caracteres.push(tous[randomInt(tous.length)]);
+  }
+  // Mélange (Fisher-Yates) pour ne pas toujours commencer par une lettre.
+  for (let i = caracteres.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [caracteres[i], caracteres[j]] = [caracteres[j], caracteres[i]];
+  }
+  return caracteres.join('');
+}
+
+/**
+ * Module admin minimal : consultation (tableau de bord, membres, transactions)
+ * et actions de support (déblocage, réinitialisations, statut). Chaque action
+ * est journalisée dans `actions_admin`, dans la même transaction que la
+ * modification. Aucun secret n'est jamais journalisé.
+ */
+@Injectable()
+export class AdminService {
+  constructor(
+    @InjectRepository(Membre)
+    private readonly membreRepo: Repository<Membre>,
+    @InjectRepository(Transaction)
+    private readonly txRepo: Repository<Transaction>,
+    private readonly jetons: JetonRafraichissementService,
+    private readonly config: ConfigService,
+  ) {}
+
+  // ── Consultation ─────────────────────────────────────────────────────────
+
+  async tableauDeBord(): Promise<TableauDeBordAdmin> {
+    const manager = this.membreRepo.manager;
+
+    const parStatut = await manager
+      .getRepository(Membre)
+      .createQueryBuilder('m')
+      .select('m.statut', 'statut')
+      .addSelect('COUNT(*)', 'nombre')
+      .where('m.role = :role', { role: Role.MEMBRE })
+      .groupBy('m.statut')
+      .getRawMany<{ statut: string; nombre: string }>();
+
+    const soldes = await manager
+      .getRepository(Portefeuille)
+      .createQueryBuilder('p')
+      .select('COALESCE(SUM(p.soldeCotisation), 0)', 'cotisation')
+      .addSelect('COALESCE(SUM(p.soldeEpargne), 0)', 'epargne')
+      .addSelect('COALESCE(SUM(p.soldeBloque), 0)', 'bloque')
+      .getRawOne<{ cotisation: string; epargne: string; bloque: string }>();
+
+    const caisse = await manager
+      .getRepository(CaisseApplication)
+      .createQueryBuilder('c')
+      .select('c.source', 'source')
+      .addSelect('COALESCE(SUM(c.montant), 0)', 'total')
+      .groupBy('c.source')
+      .getRawMany<{ source: string; total: string }>();
+
+    const enAttente = await this.txRepo
+      .createQueryBuilder('tx')
+      .select('COUNT(*)', 'nombre')
+      .addSelect('COALESCE(SUM(tx.montant), 0)', 'montant')
+      .where('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
+      .getRawOne<{ nombre: string; montant: string }>();
+
+    return {
+      membres: Object.fromEntries(
+        parStatut.map((l) => [l.statut, Number(l.nombre)]),
+      ),
+      soldes: {
+        cotisation: Number(soldes?.cotisation ?? 0),
+        epargne: Number(soldes?.epargne ?? 0),
+        bloque: Number(soldes?.bloque ?? 0),
+      },
+      caisseApplication: Object.fromEntries(
+        caisse.map((l) => [l.source, Number(l.total)]),
+      ),
+      transactionsEnAttente: {
+        nombre: Number(enAttente?.nombre ?? 0),
+        montant: Number(enAttente?.montant ?? 0),
+      },
+    };
+  }
+
+  async listerMembres(f: RechercheMembresDto): Promise<PageResultat<Membre>> {
+    const qb = this.membreRepo
+      .createQueryBuilder('m')
+      .orderBy('m.dateInscription', 'DESC');
+    if (f.recherche) {
+      qb.andWhere('(m.nom ILIKE :r OR m.phone LIKE :r)', {
+        r: `%${f.recherche.trim()}%`,
+      });
+    }
+    if (f.statut) qb.andWhere('m.statut = :statut', { statut: f.statut });
+    const [elements, total] = await qb
+      .skip((f.page - 1) * f.limite)
+      .take(f.limite)
+      .getManyAndCount();
+    return { elements, total, page: f.page, limite: f.limite };
+  }
+
+  async ficheMembre(id: number): Promise<FicheMembreAdmin> {
+    const membre = await this.membreRepo
+      .createQueryBuilder('m')
+      .addSelect('m.codeRetrait')
+      .where('m.id = :id', { id })
+      .getOne();
+    if (!membre) throw new NotFoundException(`Membre introuvable : ${id}.`);
+    const { codeRetrait, ...membreSansSecret } = membre;
+
+    const manager = this.membreRepo.manager;
+    const [portefeuille, cycleEnCours, projets, dernieresTransactions] =
+      await Promise.all([
+        manager
+          .getRepository(Portefeuille)
+          .createQueryBuilder('p')
+          .where('p.membre_id = :id', { id })
+          .getOne(),
+        manager
+          .getRepository(Cycle)
+          .createQueryBuilder('c')
+          .innerJoin('c.souscription', 's')
+          .where('s.membre_id = :id', { id })
+          .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
+          .orderBy('c.date_fin', 'DESC')
+          .getOne(),
+        manager
+          .getRepository(Epargne)
+          .createQueryBuilder('e')
+          .where('e.membre_id = :id', { id })
+          .orderBy('e.id', 'DESC')
+          .getMany(),
+        this.txRepo
+          .createQueryBuilder('tx')
+          .where('tx.membre_id = :id', { id })
+          .orderBy('tx.dateOperation', 'DESC')
+          .take(NB_TRANSACTIONS_FICHE)
+          .getMany(),
+      ]);
+
+    return {
+      membre: membreSansSecret as Membre,
+      portefeuille,
+      cycleEnCours,
+      projets,
+      dernieresTransactions,
+      blocage: {
+        tentativesConnexionEchouees: membre.tentativesConnexionEchouees,
+        connexionBloqueeJusqua: membre.connexionBloqueeJusqua,
+        tentativesCodeRetraitEchouees: membre.tentativesCodeRetraitEchouees,
+        codeRetraitBloqueJusqua: membre.codeRetraitBloqueJusqua,
+        codeRetraitDefini: codeRetrait !== null && codeRetrait !== undefined,
+      },
+    };
+  }
+
+  async listerTransactions(
+    f: RechercheTransactionsDto,
+  ): Promise<PageResultat<Transaction>> {
+    const qb = this.txRepo
+      .createQueryBuilder('tx')
+      .leftJoin('tx.membre', 'm')
+      .addSelect(['m.id', 'm.nom', 'm.phone'])
+      .orderBy('tx.dateOperation', 'DESC');
+    if (f.statut) qb.andWhere('tx.statut = :statut', { statut: f.statut });
+    if (f.type) qb.andWhere('tx.type = :type', { type: f.type });
+    if (f.du) qb.andWhere('tx.dateOperation >= :du', { du: f.du });
+    // `au` inclus : jusqu'au lendemain exclu.
+    if (f.au)
+      qb.andWhere(`tx.dateOperation < (:au::date + INTERVAL '1 day')`, {
+        au: f.au,
+      });
+    const [elements, total] = await qb
+      .skip((f.page - 1) * f.limite)
+      .take(f.limite)
+      .getManyAndCount();
+    return { elements, total, page: f.page, limite: f.limite };
+  }
+
+  // ── Actions (journalisées) ───────────────────────────────────────────────
+
+  /** Remet à zéro les essais ratés (connexion et code de retrait). */
+  async debloquer(
+    adminId: number,
+    membreId: number,
+  ): Promise<{ message: string }> {
+    await this.membreRepo.manager.transaction(async (manager) => {
+      await this.chargerCible(manager, membreId, { autoriserAdmin: true });
+      await manager.getRepository(Membre).update(membreId, {
+        tentativesConnexionEchouees: 0,
+        connexionBloqueeJusqua: null,
+        tentativesCodeRetraitEchouees: 0,
+        codeRetraitBloqueJusqua: null,
+      });
+      await this.journaliser(
+        manager,
+        adminId,
+        membreId,
+        TypeActionAdmin.DEBLOQUER,
+      );
+    });
+    return { message: 'Compte débloqué.' };
+  }
+
+  /**
+   * Remplace le mot de passe par un mot de passe temporaire, renvoyé UNE SEULE
+   * FOIS à l'admin (jamais journalisé). Toutes les sessions du membre sont fermées.
+   */
+  async reinitialiserMotDePasse(
+    adminId: number,
+    membreId: number,
+  ): Promise<{ motDePasseTemporaire: string }> {
+    const motDePasseTemporaire = genererMotDePasseTemporaire();
+    const rounds = this.config.get<number>('bcrypt.rounds') ?? 12;
+    const hash = await bcrypt.hash(motDePasseTemporaire, rounds);
+    await this.membreRepo.manager.transaction(async (manager) => {
+      await this.chargerCible(manager, membreId);
+      await manager.getRepository(Membre).update(membreId, {
+        password: hash,
+        tentativesConnexionEchouees: 0,
+        connexionBloqueeJusqua: null,
+      });
+      await this.journaliser(
+        manager,
+        adminId,
+        membreId,
+        TypeActionAdmin.REINITIALISER_MOT_DE_PASSE,
+      );
+    });
+    await this.jetons.revoquerTousPourMembre(membreId);
+    return { motDePasseTemporaire };
+  }
+
+  /** Efface le code de retrait : le membre devra en définir un nouveau. */
+  async reinitialiserCodeRetrait(
+    adminId: number,
+    membreId: number,
+  ): Promise<{ message: string }> {
+    await this.membreRepo.manager.transaction(async (manager) => {
+      await this.chargerCible(manager, membreId);
+      await manager.getRepository(Membre).update(membreId, {
+        codeRetrait: null,
+        tentativesCodeRetraitEchouees: 0,
+        codeRetraitBloqueJusqua: null,
+      });
+      await this.journaliser(
+        manager,
+        adminId,
+        membreId,
+        TypeActionAdmin.REINITIALISER_CODE_RETRAIT,
+      );
+    });
+    return {
+      message: 'Code de retrait effacé. Le membre doit en définir un nouveau.',
+    };
+  }
+
+  /**
+   * Suspendre, réactiver ou clôturer un membre. La clôture remplace la
+   * suppression (le grand livre reste intact) et exige des soldes à zéro et
+   * aucune transaction en attente. Suspension et clôture ferment les sessions.
+   */
+  async changerStatut(
+    adminId: number,
+    membreId: number,
+    dto: ChangerStatutMembreDto,
+  ): Promise<{ statut: StatutMembre }> {
+    if (adminId === membreId) {
+      throw new ForbiddenException(
+        'Un administrateur ne peut pas changer son propre statut.',
+      );
+    }
+    await this.membreRepo.manager.transaction(async (manager) => {
+      const membre = await this.chargerCible(manager, membreId);
+      if (membre.statut === StatutMembre.CLOTURE) {
+        throw new UnprocessableEntityException(
+          'Ce compte est clôturé : son statut ne peut plus changer.',
+        );
+      }
+      if (dto.statut === StatutMembre.CLOTURE) {
+        await this.verifierCloturePossible(manager, membreId);
+      }
+      await manager
+        .getRepository(Membre)
+        .update(membreId, { statut: dto.statut });
+      await this.journaliser(
+        manager,
+        adminId,
+        membreId,
+        TypeActionAdmin.CHANGER_STATUT,
+        {
+          ancien: membre.statut,
+          nouveau: dto.statut,
+          motif: dto.motif ?? null,
+        },
+      );
+    });
+    if (dto.statut !== StatutMembre.ACTIF) {
+      await this.jetons.revoquerTousPourMembre(membreId);
+    }
+    return { statut: dto.statut };
+  }
+
+  // ── Outils internes ──────────────────────────────────────────────────────
+
+  /** Charge le membre visé. Refuse d'agir sur un compte admin (sauf déblocage). */
+  private async chargerCible(
+    manager: EntityManager,
+    membreId: number,
+    options: { autoriserAdmin?: boolean } = {},
+  ): Promise<Membre> {
+    const membre = await manager
+      .getRepository(Membre)
+      .findOneBy({ id: membreId });
+    if (!membre)
+      throw new NotFoundException(`Membre introuvable : ${membreId}.`);
+    if (membre.role === Role.ADMIN && !options.autoriserAdmin) {
+      throw new ForbiddenException(
+        'Action impossible sur un compte administrateur.',
+      );
+    }
+    return membre;
+  }
+
+  private async verifierCloturePossible(
+    manager: EntityManager,
+    membreId: number,
+  ): Promise<void> {
+    const portefeuille = await manager
+      .getRepository(Portefeuille)
+      .createQueryBuilder('p')
+      .where('p.membre_id = :membreId', { membreId })
+      .getOne();
+    const soldeRestant =
+      (portefeuille?.soldeCotisation ?? 0) +
+      (portefeuille?.soldeEpargne ?? 0) +
+      (portefeuille?.soldeBloque ?? 0);
+    if (soldeRestant > 0) {
+      throw new UnprocessableEntityException(
+        'Clôture impossible : le membre a encore de l’argent (cotisation, projets ou fonds bloqués).',
+      );
+    }
+    const enAttente = await manager
+      .getRepository(Transaction)
+      .createQueryBuilder('tx')
+      .where('tx.membre_id = :membreId', { membreId })
+      .andWhere('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
+      .getCount();
+    if (enAttente > 0) {
+      throw new UnprocessableEntityException(
+        'Clôture impossible : une transaction est encore en attente.',
+      );
+    }
+  }
+
+  private async journaliser(
+    manager: EntityManager,
+    adminId: number,
+    membreId: number,
+    action: TypeActionAdmin,
+    details: Record<string, unknown> | null = null,
+  ): Promise<void> {
+    const repo = manager.getRepository(ActionAdmin);
+    await repo.save(
+      repo.create({
+        admin: { id: adminId },
+        membreCible: { id: membreId },
+        action,
+        details,
+      }),
+    );
+  }
+}

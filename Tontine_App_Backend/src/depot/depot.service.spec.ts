@@ -47,11 +47,6 @@ import {
 const TX_REPO = `${Transaction.name}Repository`;
 const MEMBRE_REPO = `${Membre.name}Repository`;
 const WEBHOOK_REPO = `${WebhookFedapay.name}Repository`;
-const CYCLE_REPO = `${Cycle.name}Repository`;
-const JOUR_REPO = `${JourCotisation.name}Repository`;
-const ECRITURE_REPO = `${EcritureComptable.name}Repository`;
-const CAISSE_REPO = `${CaisseApplication.name}Repository`;
-const PORTEFEUILLE_REPO = `${Portefeuille.name}Repository`;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -183,7 +178,9 @@ describe('DepotService', () => {
       txRepoMock.find.mockResolvedValue([]);
       membreRepoMock.findOneBy.mockResolvedValue(membre);
       txRepoMock.create.mockReturnValue(fabriqueTransaction());
-      txRepoMock.save.mockImplementation(async (t: Transaction) => t);
+      txRepoMock.save.mockImplementation((t: Transaction) =>
+        Promise.resolve(t),
+      );
 
       const resultat = await service.creer(membre.id, {});
 
@@ -264,7 +261,9 @@ describe('DepotService', () => {
       txRepoMock.create.mockReturnValue(
         fabriqueTransaction({ montant: 1000, joursCibles: [11, 12] }),
       );
-      txRepoMock.save.mockImplementation(async (t: Transaction) => t);
+      txRepoMock.save.mockImplementation((t: Transaction) =>
+        Promise.resolve(t),
+      );
 
       const resultat = await service.creer(membre.id, { jourIds: [11, 12] });
 
@@ -288,7 +287,9 @@ describe('DepotService', () => {
       membreRepoMock.findOneBy.mockResolvedValue(membre);
       const tx = fabriqueTransaction();
       txRepoMock.create.mockReturnValue(tx);
-      txRepoMock.save.mockImplementation(async (t: Transaction) => t);
+      txRepoMock.save.mockImplementation((t: Transaction) =>
+        Promise.resolve(t),
+      );
 
       jest
         .spyOn(fedapayFaux, 'creerTransaction')
@@ -298,7 +299,9 @@ describe('DepotService', () => {
         ServiceUnavailableException,
       );
 
-      const dernierSave = txRepoMock.save.mock.calls.at(-1)?.[0] as Transaction;
+      const dernierSave = (txRepoMock.save.mock.calls as Transaction[][]).at(
+        -1,
+      )?.[0];
       expect(dernierSave?.statut).toBe(StatutTransaction.ECHOUE);
     });
   });
@@ -390,16 +393,18 @@ describe('TransactionService - confirmer()', () => {
 
     const jourRepoMock = {
       find: jest.fn().mockResolvedValue([jour]),
-      save: jest.fn().mockImplementation(async (j: JourCotisation) => j),
+      save: jest
+        .fn()
+        .mockImplementation((j: JourCotisation) => Promise.resolve(j)),
     };
     const ecritureRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (e: EcritureComptable) => {
+      save: jest.fn().mockImplementation((e: EcritureComptable) => {
         ecrituresSauvegardees.push(e);
-        return {
+        return Promise.resolve({
           ...(e as object),
           id: ecrituresSauvegardees.length,
-        } as EcritureComptable;
+        } as EcritureComptable);
       }),
       count: jest.fn().mockResolvedValue(0), // premier depot
       createQueryBuilder: jest.fn().mockReturnValue(fabriqueQbRecalcul()),
@@ -409,24 +414,25 @@ describe('TransactionService - confirmer()', () => {
     };
     const caisseRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (c: CaisseApplication) => {
+      save: jest.fn().mockImplementation((c: CaisseApplication) => {
         caisseSauvegardee.push(c);
-        return c;
+        return Promise.resolve(c);
       }),
     };
     const txRepoInterne = {
       findOne: jest.fn().mockResolvedValue(transaction),
-      save: jest.fn().mockImplementation(async (t: Transaction) => t),
+      save: jest
+        .fn()
+        .mockImplementation((t: Transaction) => Promise.resolve(t)),
       update: jest.fn(),
     };
     const portefeuilleRepoMock = {
       update: jest
         .fn()
-        .mockImplementation(
-          async (_where: unknown, vals: Partial<Portefeuille>) => {
-            portefeuilleMaj.push(vals);
-          },
-        ),
+        .mockImplementation((_where: unknown, vals: Partial<Portefeuille>) => {
+          portefeuilleMaj.push(vals);
+          return Promise.resolve();
+        }),
     };
 
     const manager = {
@@ -449,7 +455,7 @@ describe('TransactionService - confirmer()', () => {
     );
 
     // Statut = REUSSI
-    const txSauve = txRepoInterne.save.mock.calls[0][0] as Transaction;
+    const txSauve = (txRepoInterne.save.mock.calls as Transaction[][])[0][0];
     expect(txSauve.statut).toBe(StatutTransaction.REUSSI);
     expect(txSauve.fraisFedapay).toBe(50);
 
@@ -502,12 +508,12 @@ describe('TransactionService - confirmer()', () => {
 
     const ecritureRepoMock = {
       create: jest.fn().mockImplementation((v: unknown) => v),
-      save: jest.fn().mockImplementation(async (e: EcritureComptable) => {
+      save: jest.fn().mockImplementation((e: EcritureComptable) => {
         ecrituresSauvegardees.push(e);
-        return {
+        return Promise.resolve({
           ...(e as object),
           id: ecrituresSauvegardees.length,
-        } as EcritureComptable;
+        } as EcritureComptable);
       }),
       count: jest.fn().mockResolvedValue(1), // deja une ecriture fonds_caisse
       createQueryBuilder: jest.fn().mockReturnValue(fabriqueQbRecalcul()),
@@ -518,11 +524,15 @@ describe('TransactionService - confirmer()', () => {
         const map: Record<string, unknown> = {
           [Transaction.name]: {
             findOne: jest.fn().mockResolvedValue(transaction),
-            save: jest.fn().mockImplementation(async (t: Transaction) => t),
+            save: jest
+              .fn()
+              .mockImplementation((t: Transaction) => Promise.resolve(t)),
           },
           [JourCotisation.name]: {
             find: jest.fn().mockResolvedValue([jour]),
-            save: jest.fn().mockImplementation(async (j: JourCotisation) => j),
+            save: jest
+              .fn()
+              .mockImplementation((j: JourCotisation) => Promise.resolve(j)),
           },
           [EcritureComptable.name]: ecritureRepoMock,
           [Cycle.name]: { findOne: jest.fn().mockResolvedValue(cycle) },
@@ -569,9 +579,9 @@ describe('TransactionService - confirmer()', () => {
     let statutFinal = jourPerdu.statut;
     const jourRepoMock = {
       find: jest.fn().mockResolvedValue([jourPerdu]),
-      save: jest.fn().mockImplementation(async (j: JourCotisation) => {
+      save: jest.fn().mockImplementation((j: JourCotisation) => {
         statutFinal = j.statut;
-        return j;
+        return Promise.resolve(j);
       }),
     };
 
@@ -580,17 +590,19 @@ describe('TransactionService - confirmer()', () => {
         const map: Record<string, unknown> = {
           [Transaction.name]: {
             findOne: jest.fn().mockResolvedValue(transaction),
-            save: jest.fn().mockImplementation(async (t: Transaction) => t),
+            save: jest
+              .fn()
+              .mockImplementation((t: Transaction) => Promise.resolve(t)),
           },
           [JourCotisation.name]: jourRepoMock,
           [EcritureComptable.name]: {
             create: jest.fn().mockImplementation((v: unknown) => v),
-            save: jest
-              .fn()
-              .mockImplementation(async (e: EcritureComptable) => ({
+            save: jest.fn().mockImplementation((e: EcritureComptable) =>
+              Promise.resolve({
                 ...(e as object),
                 id: 99,
-              })),
+              }),
+            ),
             count: jest.fn().mockResolvedValue(1),
             createQueryBuilder: jest.fn().mockReturnValue(fabriqueQbRecalcul()),
           },
@@ -634,20 +646,24 @@ describe('TransactionService - confirmer()', () => {
         const map: Record<string, unknown> = {
           [Transaction.name]: {
             findOne: jest.fn().mockResolvedValue(transaction),
-            save: jest.fn().mockImplementation(async (t: Transaction) => t),
+            save: jest
+              .fn()
+              .mockImplementation((t: Transaction) => Promise.resolve(t)),
           },
           [JourCotisation.name]: {
             find: jest.fn().mockResolvedValue([jour]),
-            save: jest.fn().mockImplementation(async (j: JourCotisation) => j),
+            save: jest
+              .fn()
+              .mockImplementation((j: JourCotisation) => Promise.resolve(j)),
           },
           [EcritureComptable.name]: {
             create: jest.fn().mockImplementation((v: unknown) => v),
-            save: jest
-              .fn()
-              .mockImplementation(async (e: EcritureComptable) => ({
+            save: jest.fn().mockImplementation((e: EcritureComptable) =>
+              Promise.resolve({
                 ...(e as object),
                 id: 1,
-              })),
+              }),
+            ),
             count: jest.fn().mockResolvedValue(0),
             createQueryBuilder: jest.fn().mockReturnValue(fabriqueQbRecalcul()),
           },
@@ -662,8 +678,9 @@ describe('TransactionService - confirmer()', () => {
             update: jest
               .fn()
               .mockImplementation(
-                async (_where: unknown, vals: Partial<Portefeuille>) => {
+                (_where: unknown, vals: Partial<Portefeuille>) => {
                   portefeuilleMaj.push(vals);
+                  return Promise.resolve();
                 },
               ),
           },
@@ -840,7 +857,7 @@ describe('WebhookFedapayService', () => {
       ...webhookRepoBase,
       findOne: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockReturnValue(webhookSauvegarde),
-      save: jest.fn().mockImplementation(async (w: unknown) => w),
+      save: jest.fn().mockImplementation((w: unknown) => Promise.resolve(w)),
       update: jest.fn(),
     };
 
@@ -861,7 +878,7 @@ describe('WebhookFedapayService', () => {
                 return {};
               },
             };
-            return cb(mgr);
+            return await cb(mgr);
           }),
       },
     };
@@ -898,7 +915,7 @@ describe('WebhookFedapayService', () => {
         evenement: 'transaction.approved',
         traite: false,
       }),
-      save: jest.fn().mockImplementation(async (w: unknown) => w),
+      save: jest.fn().mockImplementation((w: unknown) => Promise.resolve(w)),
       update: jest.fn(),
     };
 
@@ -921,7 +938,7 @@ describe('WebhookFedapayService', () => {
                 return {};
               },
             };
-            return cb(mgr);
+            return await cb(mgr);
           }),
       },
     };

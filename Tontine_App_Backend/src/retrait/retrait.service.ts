@@ -34,6 +34,7 @@ import { Cycle } from '../cycle/entities/cycle.entity';
 import {
   calculerRetraitAvecRetenue,
   estRetraitCotisationAnticipe,
+  repartirRetraitCotisation,
 } from '../common/utils/retrait.util';
 
 export interface ResultatRetrait {
@@ -45,10 +46,14 @@ export interface ApercuRetraitCotisation {
   montant: number;
   /** Taux en pourcentage (ex. 5 ou 2.75), lu dans ParametreSysteme. */
   tauxApplicable: number;
-  /** Vrai si le retrait a lieu avant le dernier jour du cycle (pénalité). */
+  /** Vrai si une partie du montant est pénalisée (avant le dernier jour du cycle). */
   estAnticipe: boolean;
   /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle en cours. */
   dateEcheance: string | null;
+  /** Part du montant venant des cycles terminés (jamais pénalisée). */
+  montantSansPenalite: number;
+  /** Part du montant versée pendant le cycle en cours et pénalisée. */
+  montantPenalise: number;
   retenue: number;
   frais: number;
   netEstime: number;
@@ -172,18 +177,72 @@ export class RetraitService {
   }
 
   /**
-   * Taux applicable à un retrait de cotisation (décision M. Roland) :
-   * avant le dernier jour du cycle en cours → `penalite_retrait_cotisation` ;
-   * ce jour-là ou après (ou sans cycle en cours) → `retenue_retrait_cotisation`.
+   * Argent versé par le membre depuis le premier jour du cycle en cours (dates
+   * du Bénin) : cotisations moins fonds de caisse prélevés sur la même période.
+   *
+   * Compté par DATE DE PAIEMENT, et non par cycle du jour payé : un rattrapage
+   * de jours anciens payé pendant le cycle en cours est donc pénalisable (sinon,
+   * payer de vieux jours puis retirer aussitôt contournerait la pénalité).
+   * Limite connue : un dépôt payé le dernier jour d'un cycle mais confirmé
+   * après minuit compte dans le cycle suivant.
+   */
+  private async calculerPartCycleEnCours(
+    membreId: number,
+    dateDebutCycle: string,
+    manager: EntityManager,
+  ): Promise<number> {
+    const resultat = await manager
+      .getRepository(EcritureComptable)
+      .createQueryBuilder('e')
+      .select(
+        `COALESCE(SUM(CASE WHEN e.type = 'cotisation' AND e.sens = 'credit' THEN e.montant WHEN e.type = 'cotisation' AND e.sens = 'debit' THEN -e.montant ELSE 0 END), 0)`,
+        'cotisations',
+      )
+      .addSelect(
+        `COALESCE(SUM(CASE WHEN e.type = 'fonds_caisse' THEN e.montant ELSE 0 END), 0)`,
+        'fonds',
+      )
+      .where('e.membre_id = :membreId', { membreId })
+      .andWhere(
+        `(e.date AT TIME ZONE 'Africa/Porto-Novo')::date >= :dateDebutCycle`,
+        { dateDebutCycle },
+      )
+      .getRawOne<{ cotisations: string; fonds: string }>();
+    return Math.max(
+      0,
+      Number(resultat?.cotisations ?? 0) - Number(resultat?.fonds ?? 0),
+    );
+  }
+
+  /**
+   * Taux et base d'un retrait de cotisation.
+   *
+   * - Avant le dernier jour du cycle en cours, seul l'argent versé pendant ce
+   *   cycle est pénalisé (option A) : `penalite_retrait_cotisation` sur
+   *   `montantPenalise`. L'argent libre (cycles terminés) part en premier.
+   * - Sinon (dernier jour du cycle ou après, sans cycle en cours, ou montant
+   *   entièrement couvert par l'argent libre) : `retenue_retrait_cotisation`
+   *   sur tout le montant.
+   *
+   * TODO(decision) : retrait mixte (libre + pénalisé). La part libre n'a
+   *   aucune retenue. Sans effet tant que `retenue_retrait_cotisation` = 0 ;
+   *   à revoir si M. Roland rétablit une retenue à terme.
+   *
    * Pas de repli : un taux absent de ParametreSysteme fait échouer le retrait.
    */
   private async determinerRetenue(
     membreId: number,
+    montant: number,
+    retirable: number,
     manager: EntityManager,
   ): Promise<{
     taux: number;
     estAnticipe: boolean;
     dateEcheance: string | null;
+    montantSansPenalite: number;
+    montantPenalise: number;
+    /** Part du montant soumise au taux. */
+    baseRetenue: number;
   }> {
     const cycle = await manager
       .getRepository(Cycle)
@@ -194,16 +253,41 @@ export class RetraitService {
       .orderBy('c.date_fin', 'DESC')
       .getOne();
     const dateEcheance = cycle?.dateFin ?? null;
-    const estAnticipe = estRetraitCotisationAnticipe(
-      dateBeninISO(),
+
+    if (cycle && estRetraitCotisationAnticipe(dateBeninISO(), dateEcheance)) {
+      const partCycleEnCours = await this.calculerPartCycleEnCours(
+        membreId,
+        cycle.dateDebut,
+        manager,
+      );
+      const repartition = repartirRetraitCotisation(
+        montant,
+        retirable,
+        partCycleEnCours,
+      );
+      if (repartition.montantPenalise > 0) {
+        const taux = await this.parametres.getNumber(
+          'penalite_retrait_cotisation',
+        );
+        return {
+          taux,
+          estAnticipe: true,
+          dateEcheance,
+          ...repartition,
+          baseRetenue: repartition.montantPenalise,
+        };
+      }
+    }
+
+    const taux = await this.parametres.getNumber('retenue_retrait_cotisation');
+    return {
+      taux,
+      estAnticipe: false,
       dateEcheance,
-    );
-    const taux = await this.parametres.getNumber(
-      estAnticipe
-        ? 'penalite_retrait_cotisation'
-        : 'retenue_retrait_cotisation',
-    );
-    return { taux, estAnticipe, dateEcheance };
+      montantSansPenalite: montant,
+      montantPenalise: 0,
+      baseRetenue: montant,
+    };
   }
 
   /**
@@ -245,7 +329,12 @@ export class RetraitService {
       );
     }
 
-    const retenue = await this.determinerRetenue(membreId, manager);
+    const retenue = await this.determinerRetenue(
+      membreId,
+      montant,
+      retirableReel,
+      manager,
+    );
     const pourcentageFraisRetrait = await this.parametres
       .getNumber('pourcentage_frais_retrait')
       .catch(() => 0);
@@ -253,12 +342,15 @@ export class RetraitService {
       montant,
       retenue.taux,
       pourcentageFraisRetrait,
+      retenue.baseRetenue,
     );
     return {
       montant,
       tauxApplicable: retenue.taux,
       estAnticipe: retenue.estAnticipe,
       dateEcheance: retenue.dateEcheance,
+      montantSansPenalite: retenue.montantSansPenalite,
+      montantPenalise: retenue.montantPenalise,
       retenue: calcul.retenue,
       frais: calcul.frais,
       netEstime: Math.max(0, calcul.net),
@@ -381,12 +473,19 @@ export class RetraitService {
       const pourcentageFraisRetrait = await this.parametres
         .getNumber('pourcentage_frais_retrait')
         .catch(() => 0);
-      // i bis. Pénalité (avant le dernier jour du cycle) ou retenue (à terme).
-      const retenue = await this.determinerRetenue(membreId, manager);
+      // i bis. Pénalité sur la part du cycle en cours (avant le dernier jour
+      //       du cycle) ou retenue (à terme).
+      const retenue = await this.determinerRetenue(
+        membreId,
+        etat.montantDemande,
+        retirableReel,
+        manager,
+      );
       const calcul = calculerRetraitAvecRetenue(
         etat.montantDemande,
         retenue.taux,
         pourcentageFraisRetrait,
+        retenue.baseRetenue,
       );
       if (calcul.net <= 0) {
         throw new UnprocessableEntityException(

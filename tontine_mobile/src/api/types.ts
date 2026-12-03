@@ -169,10 +169,14 @@ export interface ApercuRetraitCotisation {
   montant: number;
   /** Taux en pourcentage (ex. 5 ou 2.75), à afficher via formaterTaux. */
   tauxApplicable: number;
-  /** Vrai avant le dernier jour du cycle (pénalité), faux à terme (retenue). */
+  /** Vrai si une partie du montant est pénalisée (avant le dernier jour du cycle). */
   estAnticipe: boolean;
   /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle. */
   dateEcheance: string | null;
+  /** Part venant des cycles terminés (jamais pénalisée). */
+  montantSansPenalite: number;
+  /** Part versée pendant le cycle en cours et pénalisée. */
+  montantPenalise: number;
   retenue: number;
   frais: number;
   netEstime: number;

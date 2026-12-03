@@ -7,7 +7,10 @@ import { UpdateRemboursementDto } from './dto/update-remboursement.dto';
 
 @Injectable()
 export class RemboursementService {
-  constructor(@InjectRepository(Remboursement) private readonly repo: Repository<Remboursement>) {}
+  constructor(
+    @InjectRepository(Remboursement)
+    private readonly repo: Repository<Remboursement>,
+  ) {}
 
   findAll(membreId?: number): Promise<Remboursement[]> {
     return membreId !== undefined
@@ -28,18 +31,21 @@ export class RemboursementService {
   }
 
   async create(dto: CreateRemboursementDto): Promise<Remboursement> {
-    const r = this.repo.create({ montant: dto.montant, date: dto.date, pret: { id: dto.pretId } });
+    const r = this.repo.create({
+      montant: dto.montant,
+      date: dto.date,
+      pret: { id: dto.pretId },
+    });
     return this.repo.save(r);
   }
 
-  async update(id: number, dto: UpdateRemboursementDto, membreId?: number): Promise<Remboursement> {
+  async update(
+    id: number,
+    dto: UpdateRemboursementDto,
+    membreId?: number,
+  ): Promise<Remboursement> {
     await this.findOne(id, membreId);
     await this.repo.update(id, dto);
     return this.findOne(id);
-  }
-
-  async remove(id: number): Promise<void> {
-    await this.findOne(id);
-    await this.repo.delete(id);
   }
 }

@@ -19,8 +19,9 @@ import { Notification } from '../notification/entities/notification.entity';
 import { WebhookFedapay } from '../webhook-fedapay/entities/webhook-fedapay.entity';
 import { JetonRafraichissement } from '../jeton-rafraichissement/entities/jeton-rafraichissement.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
+import { ActionAdmin } from '../admin/entities/action-admin.entity';
 
-/** Liste centralisée des 18 entités du projet (16 métier + 2 techniques). */
+/** Liste centralisée des 19 entités du projet (16 métier + 3 techniques). */
 export const entities = [
   Membre,
   Souscription,
@@ -40,6 +41,7 @@ export const entities = [
   WebhookFedapay,
   JetonRafraichissement,
   JetonRetraitConsomme,
+  ActionAdmin,
 ];
 
 /**
