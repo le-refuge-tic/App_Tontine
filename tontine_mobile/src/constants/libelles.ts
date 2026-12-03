@@ -309,6 +309,12 @@ export const LIB_ERREUR_RESEAU = "Connexion impossible. Vérifiez votre réseau.
 export const LIB_CRITERES_MDP = "8 caractères minimum, une lettre et un chiffre.";
 export const LIB_ERREUR_TITRE = "Une erreur est survenue";
 
+// ── Masquage des soldes (accueil) ────────────────────────────────────────
+export const LIB_SOLDE_MASQUE_POINTS = "••••••";
+export const LIB_SOLDE_MASQUE = "Solde masqué";
+export const LIB_AFFICHER_SOLDES = "Afficher les soldes";
+export const LIB_MASQUER_SOLDES = "Masquer les soldes";
+
 // ── Aperçu du retrait de cotisation ──────────────────────────────────────
 export const LIB_APERCU_COTISATION_ANTICIPE = (taux: string, finCycle: string) =>
   `Pénalité de ${taux} % sur l'argent versé pendant ce cycle (fin du cycle : ${finCycle})`;

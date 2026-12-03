@@ -2,22 +2,41 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { theme } from "@/theme";
-import { LIB_JOUR_SUR, LIB_ONGLET_COTISER, LIB_ONGLET_RETIRER, LIB_SOLDE_COTISE } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import {
+  LIB_AFFICHER_SOLDES,
+  LIB_JOUR_SUR,
+  LIB_MASQUER_SOLDES,
+  LIB_ONGLET_COTISER,
+  LIB_ONGLET_RETIRER,
+  LIB_SOLDE_COTISE,
+} from "@/constants/libelles";
 import { hapticLeger } from "@/utils/haptics";
 import { BarreProgression } from "./BarreProgression";
 import { Icone, type NomIcone } from "./Icone";
+import { MontantMasquable } from "./MontantMasquable";
 
 interface Props {
   soldeCotise: number;
   jourCourant: number;
   totalJours: number;
+  /** Vrai = solde remplacé par des points. */
+  soldesMasques: boolean;
+  onBasculerSoldes: () => void;
   onCotiser: () => void;
   onRetirer: () => void;
   desactiveRetirer?: boolean;
 }
 
-export function CarteHero({ soldeCotise, jourCourant, totalJours, onCotiser, onRetirer, desactiveRetirer }: Props) {
+export function CarteHero({
+  soldeCotise,
+  jourCourant,
+  totalJours,
+  soldesMasques,
+  onBasculerSoldes,
+  onCotiser,
+  onRetirer,
+  desactiveRetirer,
+}: Props) {
   const progression = totalJours > 0 ? jourCourant / totalJours : 0;
 
   return (
@@ -28,7 +47,31 @@ export function CarteHero({ soldeCotise, jourCourant, totalJours, onCotiser, onR
       style={styles.carte}
     >
       <Text style={[theme.typographie.corps2Medium, styles.label]} maxFontSizeMultiplier={1.1}>{LIB_SOLDE_COTISE}</Text>
-      <Text style={[theme.typographie.heroMontant, styles.montant]} adjustsFontSizeToFit numberOfLines={1} maxFontSizeMultiplier={1.0}>{formaterFCFA(soldeCotise)}</Text>
+      <View style={styles.ligneMontant}>
+        <MontantMasquable
+          montant={soldeCotise}
+          masque={soldesMasques}
+          style={[theme.typographie.heroMontant, styles.montant]}
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.0}
+        />
+        <Pressable
+          onPress={() => {
+            hapticLeger();
+            onBasculerSoldes();
+          }}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={soldesMasques ? LIB_AFFICHER_SOLDES : LIB_MASQUER_SOLDES}
+        >
+          <Icone
+            nom={soldesMasques ? "eye-off-outline" : "eye-outline"}
+            taille={24}
+            couleur={theme.couleurs.texteSurFonce}
+          />
+        </Pressable>
+      </View>
 
       <View style={styles.statut}>
         <Text style={[theme.typographie.corps2Medium, styles.statutTexte]} maxFontSizeMultiplier={1.15}>
@@ -106,9 +149,15 @@ const styles = StyleSheet.create({
   label: {
     color: theme.couleurs.texteSurFonce,
   },
+  ligneMontant: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 6,
+  },
   montant: {
     color: theme.couleurs.blanc,
-    marginTop: 6,
+    flex: 1,
   },
   statut: {
     marginTop: 20,

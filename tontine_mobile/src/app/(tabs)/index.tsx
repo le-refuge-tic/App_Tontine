@@ -43,6 +43,7 @@ import {
 } from "@/constants/libelles";
 import { useAuth } from "@/hooks/useAuth";
 import { useTableauDeBord, useCycleEnCours, useEcritures, useNotifications } from "@/hooks/useRequetes";
+import { useSoldesMasques } from "@/hooks/useSoldesMasques";
 import { formaterFCFA } from "@/utils/formaterFCFA";
 import { dateJourBeninISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
@@ -60,6 +61,7 @@ function salutationDuMoment(): string {
 export default function Accueil() {
   const { membre } = useAuth();
   const tdb = useTableauDeBord();
+  const soldes = useSoldesMasques();
   const cycle = useCycleEnCours();
   const ecritures = useEcritures();
   const notifs = useNotifications();
@@ -100,6 +102,8 @@ export default function Accueil() {
               soldeCotise={tdb.data.soldeCotisation}
               jourCourant={jourCourant}
               totalJours={TOTAL_JOURS_CYCLE}
+              soldesMasques={soldes.masques}
+              onBasculerSoldes={soldes.basculer}
               onCotiser={() => router.push("/cotiser")}
               onRetirer={() => router.push("/retirer")}
             />
@@ -116,6 +120,7 @@ export default function Accueil() {
               retirable={tdb.data.retirable}
               fondsCaisse={tdb.data.fondsCaisseRetenu}
               bloque={tdb.data.soldeBloque}
+              masque={soldes.masques}
             />
           </View>
         ) : null}

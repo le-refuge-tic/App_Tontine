@@ -1,12 +1,14 @@
 import { StyleSheet, View, Text } from "react-native";
 import { theme } from "@/theme";
 import { LIB_BLOQUE, LIB_FONDS_CAISSE, LIB_RETIRABLE } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { MontantMasquable } from "./MontantMasquable";
 
 interface Props {
   retirable: number | null;
   fondsCaisse: number;
   bloque: number;
+  /** Vrai = montants remplacés par des points (masquage des soldes). */
+  masque?: boolean;
 }
 
 interface Segment {
@@ -15,7 +17,7 @@ interface Segment {
   montant: number | null;
 }
 
-export function BarreRepartition({ retirable, fondsCaisse, bloque }: Props) {
+export function BarreRepartition({ retirable, fondsCaisse, bloque, masque = false }: Props) {
   const segments: Segment[] = [
     { couleur: theme.couleurs.primaire, libelle: LIB_RETIRABLE, montant: retirable },
     { couleur: theme.couleurs.or, libelle: LIB_FONDS_CAISSE, montant: fondsCaisse },
@@ -56,9 +58,15 @@ export function BarreRepartition({ retirable, fondsCaisse, bloque }: Props) {
             <Text style={[theme.typographie.legende, styles.legendeLibelle]}>
               {seg.libelle}
             </Text>
-            <Text style={[theme.typographie.legende, styles.legendeMontant]}>
-              {seg.montant === null ? "—" : formaterFCFA(seg.montant)}
-            </Text>
+            {seg.montant === null ? (
+              <Text style={[theme.typographie.legende, styles.legendeMontant]}>—</Text>
+            ) : (
+              <MontantMasquable
+                montant={seg.montant}
+                masque={masque}
+                style={[theme.typographie.legende, styles.legendeMontant]}
+              />
+            )}
           </View>
         ))}
       </View>
