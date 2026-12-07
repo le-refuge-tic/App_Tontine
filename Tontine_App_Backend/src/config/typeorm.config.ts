@@ -57,6 +57,7 @@ export function buildDataSourceOptions(db: DbConfig): DataSourceOptions {
     username: db.user,
     password: db.password,
     database: db.database,
+    ssl: ['localhost', '127.0.0.1'].includes(db.host) ? false : true,
     synchronize: false,
     namingStrategy: new SnakeNamingStrategy(),
     entities,
