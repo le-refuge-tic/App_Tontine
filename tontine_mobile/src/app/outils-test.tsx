@@ -19,6 +19,8 @@ import { theme } from "@/theme";
 import { API_URL, EST_MODE_DEMO } from "@/constants/env";
 import { dev, transactions, ErreurApi } from "@/api";
 import { useAuth } from "@/hooks/useAuth";
+import { reinitialiserPresentation } from "@/utils/presentation";
+import { LIB_OUTILS_PRESENTATION_TITRE, LIB_OUTILS_REVOIR_PRESENTATION } from "@/constants/libelles";
 
 export default function OutilsTest() {
   // Bloque l'accès hors dev ou en mode démo.
@@ -185,6 +187,19 @@ function ContenuOutilsTest() {
               {statutSimulation}
             </Text>
           ) : null}
+        </Carte>
+
+        {/* Présentation du premier lancement */}
+        <Carte>
+          <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.textePrimaire, marginBottom: 8 }]}>
+            {LIB_OUTILS_PRESENTATION_TITRE}
+          </Text>
+          <Bouton
+            libelle={LIB_OUTILS_REVOIR_PRESENTATION}
+            variante="secondaire"
+            iconeGauche="play-circle-outline"
+            onPress={() => void reinitialiserPresentation()}
+          />
         </Carte>
 
         <Bouton libelle="Fermer" variante="secondaire" onPress={() => router.back()} style={{ marginTop: 8 }} />

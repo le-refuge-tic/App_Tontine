@@ -22,6 +22,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ToastProvider } from "@/components/Toast";
 import { useEtatSouscription } from "@/hooks/useRequetes";
 import { Bouton } from "@/components/Bouton";
+import { useEtatPresentation } from "@/utils/presentation";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -68,6 +69,7 @@ export default function RootLayout() {
 function RacineApp() {
   const { etatSession } = useAuth();
   const etatSouscription = useEtatSouscription();
+  const etatPresentation = useEtatPresentation();
 
   // "prêt" : vrai dès qu'on sait où rediriger l'utilisateur.
   //   - Déconnecté : dès que etatSession est connu (pas besoin de la souscription).
@@ -86,9 +88,14 @@ function RacineApp() {
   }, [etatSession]);
 
   const sessionConnue = etatSession !== "chargement";
+  const presentationConnue = etatPresentation !== "chargement";
+  // Si la présentation est à voir, on l'affiche sans attendre la souscription.
   const souscriptionConnue =
-    etatSession === "deconnecte" || etatSouscription !== "inconnu" || depasse;
-  const pret = sessionConnue && souscriptionConnue;
+    etatSession === "deconnecte" ||
+    etatPresentation === "a_voir" ||
+    etatSouscription !== "inconnu" ||
+    depasse;
+  const pret = sessionConnue && presentationConnue && souscriptionConnue;
 
   useEffect(() => {
     if (pret && !hideCalledRef.current) {
@@ -106,6 +113,7 @@ function RacineApp() {
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="presentation" options={{ animation: "fade" }} />
         <Stack.Screen name="profil" options={{ presentation: "card" }} />
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="outils-test" options={{ presentation: "card" }} />
@@ -125,7 +133,11 @@ function RacineApp() {
        * Écran d'erreur réseau : affiché si la souscription a dépassé 6 s.
        * Positionné en absolu par-dessus le Stack — le Stack reste intact.
        */}
-      {splashCaché && depasse && etatSession === "connecte" && etatSouscription === "inconnu" && (
+      {splashCaché &&
+        depasse &&
+        etatSession === "connecte" &&
+        etatPresentation !== "a_voir" &&
+        etatSouscription === "inconnu" && (
         <EcranChargementBloque />
       )}
     </>
@@ -199,6 +211,7 @@ const stylesAttente = StyleSheet.create({
 function GateNavigation() {
   const { etatSession, membre } = useAuth();
   const etatSouscription = useEtatSouscription();
+  const etatPresentation = useEtatPresentation();
   const segments = useSegments();
 
   const estAuthentifie = etatSession === "connecte";
@@ -206,10 +219,19 @@ function GateNavigation() {
 
   useEffect(() => {
     if (etatSession === "chargement") return;
-    if (etatSouscription === "inconnu") return;
+    if (etatPresentation === "chargement") return;
 
     const segment0 = segments[0] as string | undefined;
     const dansAuth = segment0 === "(auth)";
+    const dansPresentation = segment0 === "presentation";
+
+    // Premier lancement : présentation pour tout le monde (connecté ou non).
+    if (etatPresentation === "a_voir") {
+      if (!dansPresentation) router.replace("/presentation");
+      return;
+    }
+
+    if (estAuthentifie && etatSouscription === "inconnu") return;
 
     if (!estAuthentifie) {
       if (!dansAuth) router.replace("/bienvenue");
@@ -218,16 +240,16 @@ function GateNavigation() {
     // L'admin n'a pas de souscription : on le laisse sur l'accueil
     // sans jamais le renvoyer vers choisir-mise.
     if (estAdmin) {
-      if (dansAuth || segment0 === "(onboarding)") router.replace("/");
+      if (dansAuth || dansPresentation || segment0 === "(onboarding)") router.replace("/");
       return;
     }
     if (etatSouscription === "non") {
       const dansOnboarding = segment0 === "(onboarding)";
       if (!dansOnboarding) router.replace("/choisir-mise");
     } else {
-      if (dansAuth || segment0 === "(onboarding)") router.replace("/");
+      if (dansAuth || dansPresentation || segment0 === "(onboarding)") router.replace("/");
     }
-  }, [estAuthentifie, estAdmin, etatSession, etatSouscription, segments]);
+  }, [estAuthentifie, estAdmin, etatSession, etatSouscription, etatPresentation, segments]);
 
   return null;
 }

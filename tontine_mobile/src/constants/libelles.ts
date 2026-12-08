@@ -205,6 +205,26 @@ export const LIB_LEGENDE_HORS_CYCLE = "Hors cycle";
 export const LIB_MISE_MINIMALE_ERREUR = (minimum: string) => `La mise minimale est de ${minimum}`;
 export const LIB_MONTANT_MISE = "Montant de la mise";
 
+// ── Présentation (premier lancement) ─────────────────────────────────────
+export const LIB_PRESENTATION_1_TITRE = "Bienvenue sur My Cash";
+export const LIB_PRESENTATION_1_TEXTE =
+  "Ta tontine dans ta poche : cotise, épargne et suis ton argent où que tu sois.";
+export const LIB_PRESENTATION_2_TITRE = "Cotise chaque jour";
+export const LIB_PRESENTATION_2_TEXTE =
+  "Choisis ta mise et suis ton carnet du mois jour par jour. Un jour manqué ? Tu peux le rattraper.";
+export const LIB_PRESENTATION_3_TITRE = "Réalise tes projets";
+export const LIB_PRESENTATION_3_TEXTE =
+  "Crée un projet avec un objectif et mets de l'argent de côté à ton rythme.";
+export const LIB_PRESENTATION_4_TITRE = "Simple et sécurisé";
+export const LIB_PRESENTATION_4_TEXTE =
+  "Paie par Mobile Money. Tes retraits sont protégés par ton code secret.";
+export const LIB_PASSER = "Passer";
+export const LIB_SUIVANT = "Suivant";
+export const LIB_COMMENCER = "Commencer";
+export const LIB_ETAPE_PRESENTATION = (etape: number, total: number) => `Étape ${etape} sur ${total}`;
+export const LIB_OUTILS_PRESENTATION_TITRE = "Présentation (premier lancement)";
+export const LIB_OUTILS_REVOIR_PRESENTATION = "Revoir la présentation";
+
 // ── Bienvenue / connexion / inscription ──────────────────────────────────
 export const LIB_ACCROCHE = "Cotisez un peu chaque jour.\nRetrouvez tout à la fin.";
 export const LIB_SOUS_ACCROCHE =
