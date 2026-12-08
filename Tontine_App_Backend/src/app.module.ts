@@ -97,10 +97,9 @@ const modulesDevSeulement =
     RapportModule,
     RetraitModule,
     AdminModule,
-    PaiementRetourController,
     ...modulesDevSeulement,
   ],
-  controllers: [AppController],
+  controllers: [AppController,PaiementRetourController,],
   providers: [
     AppService,
     // ── Guards globaux (ordre important : Throttler → JWT → Roles) ──
