@@ -9,15 +9,24 @@
       "distribution": "internal"
     },
     "demo": {
-  "distribution": "internal",
-  "android": { "buildType": "apk" },
-  "env": {
-    "EXPO_PUBLIC_MODE_DEMO": "true",
-    "EXPO_PUBLIC_API_URL": "http://localhost:3000/api/v1"
-  }
-},
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_MODE_DEMO": "true",
+        "EXPO_PUBLIC_API_URL": "http://localhost:3000/api/v1"
+      }
+    },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_MODE_DEMO": "false",
+        "EXPO_PUBLIC_API_URL": "https://app-tontine-hrci.onrender.com/api/v1"
+      }
     },
     "production": {
       "autoIncrement": true
