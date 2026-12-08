@@ -100,9 +100,27 @@ export class TransactionService {
     // Verrou pessimiste + contrôle d'idempotence dans la même transaction DB.
     // Deux webhooks simultanés acquièrent le verrou l'un après l'autre ;
     // le second trouve statut !== EN_ATTENTE et sort sans rien faire.
-    const transaction = await txRepo.findOne({
+    // 1) Verrou seul, sans aucune relation.
+    const verrou = await txRepo.findOne({
       where: { id: transactionId },
       lock: { mode: 'pessimistic_write' },
+      loadEagerRelations: false,
+    });
+    if (!verrou) {
+      throw new NotFoundException(
+        `Transaction introuvable : ${transactionId}.`,
+      );
+    }
+
+    // Idempotence : ne rien faire si la transaction n'est plus EN_ATTENTE.
+    if (verrou.statut !== StatutTransaction.EN_ATTENTE) {
+      return;
+    }
+
+    // 2) Chargement des relations (le verrou reste tenu jusqu'à la fin
+    //    de la transaction, car c'est le même manager).
+    const transaction = await txRepo.findOne({
+      where: { id: transactionId },
       relations: { membre: true, epargne: true, retraitEpargne: true },
     });
     if (!transaction) {

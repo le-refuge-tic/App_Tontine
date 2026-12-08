@@ -168,7 +168,7 @@ export class DepotService {
     // ---- 5. Appeler FedaPay ----
     const appPublicUrl =
       this.config.get<FedapayConfig>('fedapay')?.appPublicUrl ?? '';
-    const callbackUrl = `${appPublicUrl}/api/v1/webhooks/fedapay`;
+    const callbackUrl = `${appPublicUrl}/api/v1/paiement/retour`;
 
     let idFedapay: string;
     try {

@@ -170,6 +170,7 @@ export class WebhookFedapayService {
       const tx = await manager.getRepository(Transaction).findOne({
         where: { id: transactionId },
         lock: { mode: 'pessimistic_write' },
+        loadEagerRelations: false,
       });
       if (!tx) {
         throw new NotFoundException(
@@ -241,6 +242,7 @@ export class WebhookFedapayService {
       const txLocked = await manager.getRepository(Transaction).findOne({
         where: { id: transaction.id },
         lock: { mode: 'pessimistic_write' },
+        loadEagerRelations: false,
       });
       if (!txLocked) return;
 

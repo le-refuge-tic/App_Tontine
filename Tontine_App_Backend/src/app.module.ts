@@ -35,6 +35,7 @@ import { RapportModule } from './rapport/rapport.module';
 import { RetraitModule } from './retrait/retrait.module';
 import { AdminModule } from './admin/admin.module';
 import { DevModule } from './dev/dev.module';
+import { PaiementRetourController } from './paiement-retour/paiement-retour.controller';
 
 const DEFAULT_DB: DbConfig = {
   host: '',
@@ -96,6 +97,7 @@ const modulesDevSeulement =
     RapportModule,
     RetraitModule,
     AdminModule,
+    PaiementRetourController,
     ...modulesDevSeulement,
   ],
   controllers: [AppController],
