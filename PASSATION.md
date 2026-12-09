@@ -1,118 +1,84 @@
-# Passation — session du 03/12/2026
+# Passation — session du 08-09/12/2026
 
-À lire après `CLAUDE.md`. Résume ce qui a été fait pendant la dernière session
-Claude Code, ce qui n'est **pas encore commité**, et par où reprendre.
+À lire après `CLAUDE.md`. Résume la dernière session Claude Code et par où reprendre.
 
-## 1. État au moment de la passation
+## 1. Contexte de travail (nouveau)
 
-| Vérification | Résultat |
-|---|---|
-| Backend `npm test` | `Test Suites: 15 passed` / `Tests: 260 passed` |
-| Backend `npx tsc -p tsconfig.build.json --noEmit` | OK |
-| Backend `npx eslint src test` | **0 erreur, 0 avertissement** (482 au départ) |
-| Mobile `npx tsc --noEmit` | OK |
-| Mobile `npm run lint` | 0 erreur, 0 avertissement |
-| Base `tontine_dev` | toutes les migrations exécutées (dernière : `1796100000000`) |
+- Le PC de Pédro a eu un problème : il travaille maintenant dans **GitHub
+  Codespaces, depuis une tablette** (Linux, plus Windows).
+- **Base de données : Neon** (PostgreSQL hébergé). **Backend : Render**
+  (`https://app-tontine-hrci.onrender.com/api/v1`). Il n'y a plus de base
+  locale `tontine_dev` dans le Codespace.
+- **FedaPay fonctionne** : le problème HTTP 400 est réglé par Pédro, les
+  dépôts marchent.
+- APK Android construite avec EAS, profil **`preview`** (`eas.json`) :
+  mode réel, API pointant vers Render.
+- Mobile depuis le Codespace : `npx expo start --tunnel` (le mode `--lan` ne
+  marche pas, la tablette n'est pas sur le même réseau).
 
-Rien n'a été commité par Claude. Le dernier commit de Pédro est `c8c19ac`.
+## 2. Ce qui a été fait (commité par Pédro : `2a6c439`)
 
-## 2. Ce qui a été fait (non commité)
+### Bug : squelette de chargement sans fin dans l'APK
+- Cause : au premier lancement, l'utilisateur n'est pas connecté. La requête
+  de souscription (`enabled: estAuthentifie`) ne part jamais et reste
+  « pending », donc `etatSouscription` reste `"inconnu"`. L'ancienne ligne
+  `if (etatSouscription === "inconnu") return;` de `GateNavigation` bloquait la
+  redirection vers `/bienvenue`. L'accueil restait affiché, avec ses requêtes
+  désactivées : squelette infini. Render n'était pas en cause (aucune requête
+  envoyée).
+- Correction (trouvée par Pédro, confirmée) dans `src/app/_layout.tsx` :
+  `if (estAuthentifie && etatSouscription === "inconnu") return;`
 
-### Retrait de cotisation sans retenue à terme
-- Décision : avant le dernier jour du cycle = 5 % ; à terme = **0 %**.
-- Migration `1795900000000-RetraitCotisationATermeSansRetenue` : met
-  `retenue_retrait_cotisation` à 0 (le paramètre est gardé).
-- Mobile : l'aperçu affiche « Aucune pénalité : ton cycle est arrivé à terme ».
+### Écrans de présentation (premier lancement)
+- On les appelle **« présentation »** pour ne pas confondre avec le dossier
+  `(onboarding)` existant (choix de la mise).
+- `src/app/presentation.tsx` : 4 pages défilantes (Bienvenue sur My Cash /
+  Cotise chaque jour / Réalise tes projets / Simple et sécurisé), points animés
+  (Reanimated), « Passer » en haut, « Suivant » puis « Commencer ».
+- `src/utils/presentation.ts` : état `"chargement" | "a_voir" | "vue"` gardé
+  dans `expo-secure-store` (clé `tontine_presentation_vue`), partagé via
+  `useSyncExternalStore`. Fonctions `useEtatPresentation`,
+  `marquerPresentationVue`, `reinitialiserPresentation`.
+- `_layout.tsx` : si la présentation n'a jamais été vue, elle s'affiche **pour
+  tout le monde, connecté ou non** (choix de Pédro : les utilisateurs existants
+  la voient aussi après la mise à jour). Ensuite : bienvenue (non connecté),
+  accueil ou choix de la mise (connecté).
+- `outils-test.tsx` : bouton « Revoir la présentation » (dev uniquement ;
+  Pédro retirera plus tard ces outils de test).
+- Textes dans `libelles.ts` (`LIB_PRESENTATION_*`, `LIB_PASSER`,
+  `LIB_SUIVANT`, `LIB_COMMENCER`…). Aucun taux affiché.
 
-### Module admin minimal (`src/admin/`)
-Toutes les routes sous `/api/v1/admin/...`, rôle `admin` obligatoire.
+### Vérifications (sorties réelles)
+- Mobile `npx tsc --noEmit` : exit 0.
+- Mobile `npm run lint` : exit 0, aucune erreur ni avertissement.
+- Après l'ajout d'une route, `tsc` peut échouer tant que
+  `.expo/types/router.d.ts` n'est pas régénéré : lancer `npx expo start` une
+  fois (fichier non versionné, sans effet sur le build EAS).
+- Backend : tests et lint **non relancés** pendant cette session.
 
-| Route | Rôle |
-|---|---|
-| `GET /admin/tableau-de-bord` | membres par statut, soldes, caisse, transactions en attente |
-| `GET /admin/membres?recherche=&statut=&page=&limite=` | liste paginée |
-| `GET /admin/membres/:id` | fiche (portefeuille, cycle, projets, transactions, blocage) |
-| `POST /admin/membres/:id/debloquer` | remet à zéro les essais ratés |
-| `POST /admin/membres/:id/reinitialiser-mot-de-passe` | mot de passe temporaire renvoyé **une seule fois** |
-| `POST /admin/membres/:id/reinitialiser-code-retrait` | efface le code de retrait |
-| `PATCH /admin/membres/:id/statut` | suspendre / réactiver / clôturer (soldes à 0 exigés) |
-| `GET /admin/transactions?statut=&type=&du=&au=` | liste paginée |
-| `DELETE /admin/{jours-cotisation,cycles,souscriptions,prets,garanties,remboursements}/:id` | suppressions journalisées |
-| `DELETE /admin/parametres-systeme/:cle` | refusé pour les paramètres indispensables |
+## 3. À faire tout de suite
 
-- Toutes les actions sont journalisées dans la table **`actions_admin`**
-  (qui, quoi, sur quel membre ou quelle entité, quand ; copie de ce qui est
-  supprimé). Les secrets ne sont jamais journalisés.
-- Les anciennes routes `DELETE` (membres, cycles, jours, souscriptions, prêts,
-  garanties, remboursements, paramètres) ont été **retirées** : elles cassaient le
-  grand livre ou renvoyaient une erreur 500.
-- Migrations : `1796000000000-AjoutActionsAdmin`, `1796100000000-JournalSuppressions`.
+1. **Tester la présentation** dans Expo Go (`npx expo start --tunnel`) :
+   premier lancement, défilement, Passer / Commencer, réouverture (ne doit plus
+   apparaître), bouton « Revoir la présentation ».
+2. **Refaire l'APK** : `cd tontine_mobile && eas build -p android --profile preview`,
+   désinstaller l'ancienne, vérifier : présentation → bienvenue → connexion →
+   accueil avec les données.
 
-**Utiliser l'admin depuis Swagger :** ouvrir `http://<IP>:3000/api/docs` →
-`POST /auth/connexion` avec le compte admin du `.env` → copier `accessToken` →
-bouton **Authorize** → section **admin**.
+## 4. Points d'attention
 
-### Bug corrigé : le compte admin ne pouvait pas se connecter
-- Le seed enregistrait le numéro sur 10 chiffres, la connexion le cherche avec
-  l'indicatif (229 + 10). Le seed utilise maintenant `normaliserPhone`.
-- Migration `1796000000001-NormaliserTelephonesLocaux` : corrige les numéros déjà
-  enregistrés sans indicatif. Le seed n'affiche plus le numéro dans ses logs.
+- **Render gratuit s'endort** après ~15 min : réveil ~50 s. Le mobile abandonne
+  une requête après 20 s (`DELAI_TIMEOUT_REQUETE_MS`) avec 1 seul nouvel essai,
+  donc la première ouverture après une pause peut afficher « Le serveur met trop
+  de temps à répondre ». Amélioration possible plus tard (proposée, non
+  décidée) : délai plus long ou message « serveur en cours de réveil ».
+- `app.json` : la clé `package` est aussi présente par erreur dans
+  `android.adaptiveIcon` (le vrai `android.package` est
+  `com.pak05.tontine_mobile`). Sans effet visible, à nettoyer un jour.
+- `CONTEXTE_PROJET.md` est ancien (158 tests, écrans d'épargne « à faire ») :
+  se fier à `CLAUDE.md` et à ce fichier.
 
-### Grand livre : une seule voie d'écriture
-- `EcritureComptable.enregistrer(manager, données)` (méthode statique de l'entité)
-  remplace les 8 `ecritureRepo.save(...)` de `transaction.service.ts`.
-  Elle refuse un montant non entier ou ≤ 0 et une écriture liée à la fois à un
-  cycle et à un prêt. `EcritureComptableService.enregistrer` délègue à elle.
+## 5. Ensuite
 
-### Hygiène
-- **Vulnérabilités** : `npm audit fix` (sans `--force`) sur le mobile et le backend.
-  La faille **critique** (`cross-spawn`) est corrigée des deux côtés. Restent :
-  backend 2 « high » (axios du SDK FedaPay), mobile 3 « moderate » (minimatch
-  d'Expo) — voir `CLAUDE.md` section 6. Seuls les `package-lock.json` ont changé.
-- **Lint backend** : 482 → 0. Surtout du formatage automatique (Prettier) sur de
-  nombreux fichiers, plus :
-  - convention `_` pour les paramètres volontairement inutilisés (`eslint.config.mjs`) ;
-  - fonctions de prêt/garantie non codées : `Promise.reject(new NotImplementedException())`
-    au lieu de `async … throw` (même résultat) ;
-  - tests : simulations `async` sans `await` → `Promise.resolve(...)` (même résultat) ;
-  - imports et variables inutilisés retirés.
-- La migration déjà exécutée `1794929404867-Init.ts` a été **restaurée à
-  l'identique** après un reformatage accidentel, et exclue du lint.
-
-## 3. Conseils pour le commit (Pédro)
-
-Le diff est gros (environ 90 fichiers) car le formatage automatique touche beaucoup
-de fichiers. Pour faciliter la relecture, faire plusieurs commits :
-
-1. `style: formatage prettier et nettoyage du lint (sans changement de comportement)`
-   — les fichiers où seul le formatage a changé, `eslint.config.mjs`, les tests.
-2. `chore: npm audit fix (backend et mobile)` — les deux `package-lock.json`.
-3. `feat(admin): module admin minimal et suppressions journalisées` —
-   `src/admin/`, `parametres-indispensables.ts`, migrations `1796000000000`,
-   `1796100000000`, contrôleurs/services dont les `DELETE` ont été retirés,
-   `typeorm.config.ts`, `app.module.ts`.
-4. `fix(seed): normaliser le téléphone de l'admin` — seed + migration `1796000000001`.
-5. `feat(retrait): pas de retenue sur un retrait de cotisation à terme` —
-   migration `1795900000000` + fichiers mobile concernés.
-6. `refactor(grand-livre): EcritureComptable.enregistrer seule voie d'écriture` —
-   entité, son test, `transaction.service.ts`, `ecriture-comptable.service.ts`.
-7. `docs: CLAUDE.md et PASSATION.md`.
-
-Avant chaque commit : `git ls-files .env` ne doit rien afficher.
-
-## 4. Par où reprendre
-
-Voir `CLAUDE.md` section 6. En résumé :
-1. Présenter le **plan « plusieurs pays »** (zone FCFA au départ, code
-   indépendant de la devise, plusieurs moyens de paiement par pays).
-2. Présenter le **plan « option A + fin de cycle »** (pénalité seulement sur le
-   cycle en cours ; proposition de nouveau cycle 5 ou 2 jours avant la fin).
-3. FedaPay HTTP 400 quand les tests seront possibles.
-
-## 5. Points d'attention
-
-- Ne pas lancer `npm run build` pendant que `npm run start:dev` tourne (vide `dist/`).
-- Le port 8081 est celui d'Expo ; si un ancien Expo tourne encore, l'arrêter
-  (Gestionnaire des tâches, processus `node.exe` du projet) avant d'en relancer un.
-- Question toujours en attente pour M. Roland : récupération de compte (SMS ou
-  administrateur). En attendant, l'admin peut réinitialiser depuis Swagger.
+Voir `CLAUDE.md` section 6 : plan « plusieurs pays », plan « fin de cycle »,
+tests manuels de retrait de bout en bout.

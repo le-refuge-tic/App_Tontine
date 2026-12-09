@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { auth, getRefreshToken, effacerJetons, definirRappelSessionPerdue } from "@/api";
 import { EST_MODE_DEMO } from "@/constants/env";
 import { membreDemo } from "@/api/fixtures";
@@ -41,11 +42,14 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [membre, setMembre] = useState<Membre | null>(null);
   const [etatSession, setEtatSession] = useState<EtatSession>("chargement");
+  const queryClient = useQueryClient();
 
   const perdreSession = useCallback(() => {
     setMembre(null);
     setEtatSession("deconnecte");
-  }, []);
+    // Vide le cache : le prochain compte connecté ne voit rien de l'ancien.
+    queryClient.clear();
+  }, [queryClient]);
 
   useEffect(() => {
     definirRappelSessionPerdue(perdreSession);
@@ -130,7 +134,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setMembre(null);
     setEtatSession("deconnecte");
-  }, []);
+    queryClient.clear();
+  }, [queryClient]);
 
   const rafraichirMembre = useCallback(async () => {
     const moi = await auth.obtenirMoi();

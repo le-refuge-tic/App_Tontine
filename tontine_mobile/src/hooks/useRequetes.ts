@@ -102,17 +102,37 @@ export function useNotifications() {
 }
 
 /** État de la souscription active pour la redirection : "inconnu" | "oui" | "non". */
-export function useEtatSouscription(): "inconnu" | "oui" | "non" {
+function useRequeteSouscription() {
   const { estAuthentifie } = useAuth();
-  const q = useQuery({
+  return useQuery({
     queryKey: clesRequetes.souscriptionActive,
     queryFn: () => souscriptions.obtenirSouscriptionActive(),
     enabled: estAuthentifie,
   });
-  // "inconnu" pendant toute la durée du chargement OU d'un refetch :
-  // évite une redirection vers choisir-mise pendant le refetch qui suit la création.
-  if (q.isPending || q.isFetching || q.isError || q.data === undefined) return "inconnu";
+}
+
+export function useEtatSouscription(): "inconnu" | "oui" | "non" {
+  const q = useRequeteSouscription();
+  // Aucune réponse reçue pour l'instant (premier chargement ou premier échec).
+  if (q.data === undefined) return "inconnu";
+  // Pas de souscription connue et rechargement en cours : on attend, pour ne pas
+  // renvoyer vers choisir-mise pendant le rechargement qui suit la création.
+  if (q.data === null && q.isFetching) return "inconnu";
+  // Souscription déjà connue : on la garde pendant les rechargements en
+  // arrière-plan (sinon l'écran racine d'attente s'affichait à chaque fois).
   return q.data === null ? "non" : "oui";
+}
+
+/** État du premier chargement de la souscription, pour l'écran racine d'attente. */
+export function useChargementSouscription() {
+  const q = useRequeteSouscription();
+  return {
+    /** Vrai tant qu'aucune réponse n'a jamais été reçue. */
+    jamaisRecue: q.data === undefined,
+    /** Échec définitif (après les nouvelles tentatives) et pas de relance en cours. */
+    enErreur: q.isError && !q.isFetching,
+    relancer: () => void q.refetch(),
+  };
 }
 
 // ── Invalidation ──────────────────────────────────────────────────────────
@@ -134,13 +154,13 @@ export function useInvaliderDonnees() {
 // ── Mutations ──────────────────────────────────────────────────────────────
 
 export function useCreerSouscription() {
-  const qc = useQueryClient();
+  const invalider = useInvaliderDonnees();
   return useMutation({
     mutationFn: (params: { miseBase: number; regularite: Regularite }) =>
       souscriptions.creerSouscription(params),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: clesRequetes.souscriptionActive });
-    },
+    // La création ouvre le premier cycle : on recharge TOUT (souscription, cycle,
+    // tableau de bord…), sinon l'accueil garde le « pas de cycle » chargé avant.
+    onSuccess: () => invalider(),
   });
 }
 

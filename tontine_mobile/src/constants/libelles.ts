@@ -326,6 +326,7 @@ export const LIB_ERREUR_NOTIFICATIONS = "Impossible de charger les notifications
 export const LIB_AUCUNE_NOTIFICATION = "Aucune notification";
 export const LIB_AUCUNE_NOTIFICATION_MSG = "Vos rappels et confirmations apparaîtront ici.";
 export const LIB_ERREUR_RESEAU = "Connexion impossible. Vérifiez votre réseau.";
+export const LIB_CHARGEMENT_LONG = "Le chargement prend plus de temps que prévu. Merci de patienter…";
 export const LIB_CRITERES_MDP = "8 caractères minimum, une lettre et un chiffre.";
 export const LIB_ERREUR_TITRE = "Une erreur est survenue";
 

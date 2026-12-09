@@ -14,13 +14,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { theme } from "@/theme";
 import {
+  LIB_CHARGEMENT_LONG,
   LIB_ERREUR_RESEAU,
   LIB_REESSAYER,
+  LIB_SE_DECONNECTER,
 } from "@/constants/libelles";
 import { NOM_APP } from "@/constants/app";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ToastProvider } from "@/components/Toast";
-import { useEtatSouscription } from "@/hooks/useRequetes";
+import { useChargementSouscription, useEtatSouscription } from "@/hooks/useRequetes";
 import { Bouton } from "@/components/Bouton";
 import { useEtatPresentation } from "@/utils/presentation";
 
@@ -69,6 +71,7 @@ export default function RootLayout() {
 function RacineApp() {
   const { etatSession } = useAuth();
   const etatSouscription = useEtatSouscription();
+  const { jamaisRecue } = useChargementSouscription();
   const etatPresentation = useEtatPresentation();
 
   // "prêt" : vrai dès qu'on sait où rediriger l'utilisateur.
@@ -84,7 +87,11 @@ function RacineApp() {
   useEffect(() => {
     if (etatSession !== "connecte") return;
     const t = setTimeout(() => setDepasse(true), 6000);
-    return () => clearTimeout(t);
+    // À la déconnexion, on repart de zéro pour la prochaine connexion.
+    return () => {
+      clearTimeout(t);
+      setDepasse(false);
+    };
   }, [etatSession]);
 
   const sessionConnue = etatSession !== "chargement";
@@ -130,37 +137,55 @@ function RacineApp() {
       )}
 
       {/*
-       * Écran d'erreur réseau : affiché si la souscription a dépassé 6 s.
+       * Écran d'attente : affiché seulement si la souscription n'a JAMAIS été
+       * reçue après 6 s (ex. serveur qui se réveille). Les rechargements en
+       * arrière-plan ne l'affichent pas : les écrans gardent leurs données.
        * Positionné en absolu par-dessus le Stack — le Stack reste intact.
        */}
       {splashCaché &&
         depasse &&
         etatSession === "connecte" &&
         etatPresentation !== "a_voir" &&
-        etatSouscription === "inconnu" && (
+        jamaisRecue && (
         <EcranChargementBloque />
       )}
     </>
   );
 }
 
+/**
+ * Deux états : « chargement long » (requête encore en cours, indicateur) ou
+ * « erreur » (échec définitif : Réessayer relance la requête, sans déconnecter).
+ */
 function EcranChargementBloque() {
   const { seDeconnecter } = useAuth();
+  const { enErreur, relancer } = useChargementSouscription();
 
   return (
     <View style={stylesAttente.fond}>
       <Text style={[theme.typographie.titre, stylesAttente.nom]}>{NOM_APP}</Text>
-      <ActivityIndicator color={theme.couleurs.primaire} style={stylesAttente.indicateur} />
+      {!enErreur && (
+        <ActivityIndicator color={theme.couleurs.primaire} style={stylesAttente.indicateur} />
+      )}
       <Text style={[theme.typographie.corps2, stylesAttente.message]}>
-        {LIB_ERREUR_RESEAU}
+        {enErreur ? LIB_ERREUR_RESEAU : LIB_CHARGEMENT_LONG}
       </Text>
-      <Bouton
-        libelle={LIB_REESSAYER}
-        variante="secondaire"
-        iconeGauche="refresh-outline"
-        onPress={() => void seDeconnecter()}
-        style={stylesAttente.bouton}
-      />
+      {enErreur && (
+        <>
+          <Bouton
+            libelle={LIB_REESSAYER}
+            variante="secondaire"
+            iconeGauche="refresh-outline"
+            onPress={relancer}
+            style={stylesAttente.bouton}
+          />
+          <Bouton
+            libelle={LIB_SE_DECONNECTER}
+            variante="fantome"
+            onPress={() => void seDeconnecter()}
+          />
+        </>
+      )}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 03/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 09/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -33,13 +33,17 @@ Ne contient aucun secret : ne jamais y en ajouter.
   `EXPO_PUBLIC_API_URL=http://<IP du PC>:3000/api/v1` (IP actuelle : `ipconfig`).
 - Paiements : **FedaPay, environnement sandbox uniquement**.
 - Dépôt GitHub : `le-refuge-tic/App_Tontine` (backend + mobile dans le même dépôt).
-- Base locale : `tontine_dev` (PostgreSQL 18, service Windows). Identifiants dans
-  le `.env` du backend (jamais dans Git).
+- **Hébergement (depuis le 07/12/2026)** : base sur **Neon**, backend sur **Render**
+  (`https://app-tontine-hrci.onrender.com/api/v1`, offre gratuite : s'endort après
+  ~15 min, réveil ~50 s). APK Android via EAS, profil `preview` (mode réel → Render).
+- **Poste de travail** : Pédro travaille dans **GitHub Codespaces depuis une
+  tablette** (Linux). Plus de base locale `tontine_dev` ici. Identifiants dans les
+  `.env` (jamais dans Git).
 
 ### Lancer en local
 - Backend : `cd Tontine_App_Backend && npm run start:dev` (port 3000).
-- Mobile : `cd tontine_mobile && npx expo start --lan` puis Expo Go sur
-  `exp://<IP du PC>:8081` (même Wi-Fi).
+- Mobile : `cd tontine_mobile && npx expo start --tunnel` depuis le Codespace
+  (`--lan` ne marche pas : la tablette n'est pas sur le même réseau), puis Expo Go.
 - ⚠️ **Ne jamais lancer `npm run build` pendant que `start:dev` tourne** : le build
   vide `dist/` et fait planter le serveur. Pour vérifier la compilation :
   `npx tsc -p tsconfig.build.json --noEmit`.
@@ -154,7 +158,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `tontine_dev`).
 
 ### Mobile
-- Écrans : auth, onboarding (mise), accueil, cotiser (+ rattrapage), retirer
+- Écrans : **présentation** au premier lancement (`src/app/presentation.tsx`,
+  4 pages, vue une fois pour tous, même connecté ; état dans
+  `src/utils/presentation.ts`), auth, onboarding (mise), accueil, cotiser (+ rattrapage), retirer
   (+ aperçu serveur), projets (liste, détail, nouveau, déposer, modifier,
   retirer), rapport, profil, notifications.
 - Refonte UI/UX faite (mêmes couleurs) : composants communs (`EnTeteEcran`,
@@ -169,13 +175,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
    de coder (impact sur dates, téléphone, FedaPay, formatage des montants).
 2. **Plan « fin de cycle »** (voir section 4) : le présenter avant de coder.
    (L'option A est codée.)
-3. **FedaPay HTTP 400** (section 7) : quand Pédro pourra tester.
-4. Tests manuels reportés : webhook simulé sur la cotisation (rapide ou bloqué
-   par le double verrou pessimiste de `confirmer()` ?), retraits de cotisation
-   et de projet de bout en bout.
-5. Préparer la mise en ligne : hébergeur HTTPS (backend + base), profil EAS
-   pointant vers l'URL réelle (aujourd'hui seul le profil `demo` existe).
-6. Plus tard : tableau de bord admin (interface), notifications push, épargne
+3. Tests manuels : retraits de cotisation et de projet de bout en bout sur
+   Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
+4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
+   `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
+5. Plus tard : tableau de bord admin (interface), notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
 ### Dépendances : failles restantes (acceptées pour l'instant)
@@ -184,32 +188,12 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mobile : 3 « moderate » (`minimatch` via Expo) — le correctif rétrograderait
   Expo 58 → 52. Ne concerne que les outils de développement.
 
-## 7. Problème FedaPay en cours : création de dépôt (HTTP 400)
+## 7. FedaPay
 
-- Le 401 initial venait d'une mauvaise clé secrète (corrigé en remplaçant la clé
-  sandbox du `.env`). Maintenant, `FedaPay.Transaction.create` répond **400** et
-  le SDK renvoie `errors: {}` (le détail du refus n'apparaît pas).
-- Fichier : `src/fedapay/fedapay-client.impl.ts` (méthode `creerTransaction`).
-  Envoie : `description`, `amount`, `currency: { iso: 'XOF' }`, `callback_url`,
-  `customer { firstname, lastname, phone_number: { number, country: 'BJ' } }`.
-  Le téléphone stocké est `229XXXXXXXXXX` ; le code retire le préfixe `229` et
-  envoie **10 chiffres locaux** (il y a un `TODO(verifier)` à ce sujet).
-- Suspects, par ordre de probabilité : `callbackUrl` vide ou non HTTPS ; format du
-  téléphone (essayer 8 chiffres au lieu de 10) ; code pays `BJ` contre `bj` ;
-  montant non entier ou trop faible.
-- Diagnostic proposé : (1) logger le payload envoyé avant l'appel (sans numéro ni
-  clé) ; (2) reproduire l'appel avec `curl.exe` vers
-  `https://sandbox-api.fedapay.com/v1/transactions` pour lire le vrai message.
-- La variable `msg` inutilisée du `catch` a déjà été retirée (nettoyage du lint).
-  Une fois réglé : retirer le log du payload s'il a été ajouté.
+- Le HTTP 400 à la création de dépôt est **réglé par Pédro** (décembre 2026) :
+  les dépôts fonctionnent. Code : `src/fedapay/fedapay-client.impl.ts`.
+- Retour de paiement : route `paiement-retour` (commit `ec87a53`).
 - Ne jamais afficher une clé ou un vrai numéro de téléphone dans les logs ou le chat.
-
-### Test local avec tunnel Cloudflare
-- `cloudflared` n'est **pas installé** sur ce PC.
-- Backend : `npm run start:dev` ; tunnel : `cloudflared tunnel --url http://localhost:3000`.
-- L'adresse du tunnel **change à chaque lancement** : la recopier dans le webhook
-  FedaPay sandbox (section Webhooks), avec le chemin complet (préfixe `/api/v1`).
-- Pas de déploiement pour l'instant (choix de Pédro : tout en local).
 
 ## 8. Règles de sécurité et d'hygiène
 

@@ -133,17 +133,18 @@ export default function Accueil() {
         <Animated.View entering={FadeInDown.duration(320).delay(120)}>
           {cycle.isPending ? (
             <SqueletteCarnet />
+          ) : cycle.isError ? (
+            <Carte>
+              <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
+            </Carte>
           ) : cycle.data && cycle.data.jours.length > 0 ? (
             <Carte>
               <CarnetDuMois jours={cycle.data.jours} dateDebut={cycle.data.dateDebut} dateFin={cycle.data.dateFin} />
             </Carte>
-          ) : cycle.data ? (
+          ) : (
+            // Pas de cycle en cours (le serveur a répondu 404 → null) : état vide, pas une erreur.
             <Carte>
               <EtatVide icone="calendar-outline" titre={LIB_PAS_DE_CYCLE} message={LIB_PAS_DE_CYCLE_MSG} />
-            </Carte>
-          ) : (
-            <Carte>
-              <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
             </Carte>
           )}
         </Animated.View>
