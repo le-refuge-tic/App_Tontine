@@ -175,7 +175,7 @@ export const notificationsDemo: Notification[] = [
   {
     id: 3,
     type: "retrait_effectue",
-    message: "Votre retrait de 5 000 F a été envoyé sur MTN Mobile Money.",
+    message: "Votre retrait de 5 000 FCFA a été envoyé sur MTN Mobile Money.",
     lue: true,
     date: "2026-11-05T10:00:00Z",
   },

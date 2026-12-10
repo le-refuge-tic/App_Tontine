@@ -9,7 +9,6 @@ import { Bouton } from "@/components/Bouton";
 import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { EtatErreur } from "@/components/EtatErreur";
 import { Icone } from "@/components/Icone";
-import { CarteMoyenPaiement } from "@/components/ElementsRetrait";
 import { SectionJoursRattrapables } from "@/components/cotiser/SectionJoursRattrapables";
 import { SqueletteCarnet, SqueletteMontantJour } from "@/components/SquelettesContenu";
 import {
@@ -19,16 +18,15 @@ import {
   EcranSuccesPaiement,
 } from "@/components/EtatsPaiement";
 import { theme } from "@/theme";
-import { MOYEN_PAIEMENT, POLLING_TRANSACTION_INTERVAL_MS, POLLING_TRANSACTION_DUREE_MAX_MS } from "@/constants/app";
+import { POLLING_TRANSACTION_INTERVAL_MS, POLLING_TRANSACTION_DUREE_MAX_MS } from "@/constants/app";
 import {
   LIB_COTISER,
   LIB_COTISER_SOUS_TITRE,
   LIB_ERREUR_CARNET,
   LIB_JOURS_SELECTIONNES,
   LIB_MONTANT_DU_JOUR,
-  LIB_MOYEN_PAIEMENT,
-  LIB_PAYER_AVEC_FEDAPAY,
-  LIB_PAYER_MONTANT_FEDAPAY,
+  LIB_PAYER,
+  LIB_PAYER_MONTANT,
   LIB_TOTAL_RATTRAPAGE,
   LIB_TOUCHER_JOUR_PERDU,
 } from "@/constants/libelles";
@@ -235,13 +233,6 @@ export default function Cotiser() {
           </Animated.View>
         ) : null}
 
-        {/* Jours à rattraper (cycles précédents) */}
-        <SectionJoursRattrapables
-          query={joursRattrapablesQuery}
-          joursSelectionnes={joursSelectionnes}
-          onToggleJour={toggleJour}
-        />
-
         {/* Récapitulatif des jours sélectionnés */}
         {joursSelectionnes.length > 0 ? (
           <Animated.View entering={FadeInDown.duration(220)}>
@@ -262,13 +253,19 @@ export default function Cotiser() {
           </Animated.View>
         ) : null}
 
-        <CarteMoyenPaiement titre={LIB_MOYEN_PAIEMENT(MOYEN_PAIEMENT)} />
-
         <Bouton
-          libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT_FEDAPAY(formaterFCFA(montantAPayer)) : LIB_PAYER_AVEC_FEDAPAY}
+          libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterFCFA(montantAPayer)) : LIB_PAYER}
           onPress={payer}
           chargement={lancerDepot.isPending}
           iconeGauche="card-outline"
+        />
+
+        {/* Jours à rattraper (cycles précédents) : sous le bouton pour qu'il
+            reste visible sans défiler ; le total du bouton suit la sélection. */}
+        <SectionJoursRattrapables
+          query={joursRattrapablesQuery}
+          joursSelectionnes={joursSelectionnes}
+          onToggleJour={toggleJour}
         />
       </View>
     </Ecran>

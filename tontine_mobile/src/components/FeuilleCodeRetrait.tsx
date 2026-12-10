@@ -10,7 +10,7 @@ interface FeuilleCodeRetraitProps {
   erreur: string | null;
   cleReinit: number;
   onComplet: (code: string) => void;
-  /** Rappel du retrait au-dessus du clavier (ex : « Retrait de 2 000 F »). */
+  /** Rappel du retrait au-dessus du clavier (ex : « Retrait de 2 000 FCFA »). */
   resume?: string;
 }
 

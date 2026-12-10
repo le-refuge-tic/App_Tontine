@@ -99,7 +99,7 @@ const modulesDevSeulement =
     AdminModule,
     ...modulesDevSeulement,
   ],
-  controllers: [AppController,PaiementRetourController,],
+  controllers: [AppController, PaiementRetourController],
   providers: [
     AppService,
     // ── Guards globaux (ordre important : Throttler → JWT → Roles) ──

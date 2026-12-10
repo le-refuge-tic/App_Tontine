@@ -174,8 +174,8 @@ export const LIB_ERREUR_JOURS_RATTRAPABLES = "Impossible de charger les jours à
 export const LIB_A_JOUR_COTISATIONS = "Vous êtes à jour dans vos cotisations.";
 export const LIB_JOUR_DATE = (numero: number, date: string) => `Jour ${numero} — ${date}`;
 export const LIB_MOYEN_PAIEMENT = (moyen: string) => `Moyen de paiement : ${moyen}`;
-export const LIB_PAYER_AVEC_FEDAPAY = "Payer avec FedaPay";
-export const LIB_PAYER_MONTANT_FEDAPAY = (montant: string) => `Payer ${montant} avec FedaPay`;
+export const LIB_PAYER = "Payer";
+export const LIB_PAYER_MONTANT = (montant: string) => `Payer ${montant}`;
 export const LIB_PAIEMENT_VALIDER_TELEPHONE = "Validez le paiement sur votre téléphone";
 export const LIB_PAIEMENT_VERIFICATION = "Vérification en cours…";
 export const LIB_PAIEMENT_REVENIR = "Revenez dans l'app après avoir confirmé le paiement.";
@@ -332,6 +332,8 @@ export const LIB_ERREUR_TITRE = "Une erreur est survenue";
 
 // ── Masquage des soldes (accueil) ────────────────────────────────────────
 export const LIB_SOLDE_MASQUE_POINTS = "••••••";
+/** Devise affichée à côté d'un solde masqué (espace insécable avant). */
+export const LIB_SOLDE_MASQUE_DEVISE = "\u00A0FCFA";
 export const LIB_SOLDE_MASQUE = "Solde masqué";
 export const LIB_AFFICHER_SOLDES = "Afficher les soldes";
 export const LIB_MASQUER_SOLDES = "Masquer les soldes";
