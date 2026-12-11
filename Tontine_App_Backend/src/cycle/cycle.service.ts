@@ -15,7 +15,8 @@ import {
   StatutJourCotisation,
   StatutSouscription,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 import { calculerProchaineEcheance } from '../common/utils/cycle.util';
 
 /** Clé (bigint) du verrou advisory PostgreSQL protégeant la clôture des cycles. */
@@ -35,6 +36,7 @@ export class CycleService {
     @InjectRepository(JourCotisation)
     private readonly jourRepo: Repository<JourCotisation>,
     private readonly souscriptions: SouscriptionService,
+    private readonly paysService: PaysService,
   ) {}
 
   findAll(membreId?: number): Promise<Cycle[]> {
@@ -91,7 +93,7 @@ export class CycleService {
     const prochaineEcheance = calculerProchaineEcheance(
       cycle.jourCotisations ?? [],
       cycle.regularite,
-      dateBeninISO(),
+      dateLocaleISO(await this.paysService.fuseauDuMembre(membreId)),
     );
 
     return {
@@ -150,7 +152,9 @@ export class CycleService {
     jourIds: number[],
     membreId: number,
   ): Promise<{ jours: JourCotisation[]; total: number }> {
-    const aujourdhui = dateBeninISO();
+    const aujourdhui = dateLocaleISO(
+      await this.paysService.fuseauDuMembre(membreId),
+    );
     const jours = await this.jourRepo.find({
       where: { id: In(jourIds) },
       relations: { cycle: { souscription: { membre: true } } },
@@ -188,11 +192,13 @@ export class CycleService {
   // ─────────────────────────────────────────────────────────────────────────
 
   /**
-   * Tâche planifiée quotidienne à 00:05, fuseau Africa/Porto-Novo. Clôture tous
-   * les cycles échus, génère le cycle suivant pour les souscriptions actives.
+   * Tâche planifiée toutes les heures (à hh:05). Les pays n'ont pas tous le
+   * même fuseau : chaque pays voit son minuit à une heure UTC différente.
+   * À chaque passage, les cycles échus des pays où la date locale a changé
+   * sont clôturés (et le cycle suivant généré). Les autres passages ne
+   * trouvent rien à faire.
    */
-  @Cron('5 0 * * *', {
-    timeZone: 'Africa/Porto-Novo',
+  @Cron('5 * * * *', {
     name: 'cloture-cycles-echus',
     waitForCompletion: true,
   })
@@ -213,15 +219,18 @@ export class CycleService {
 
   /**
    * Clôture tous les cycles « en cours » dont la date de fin est strictement
-   * antérieure à aujourd'hui, puis génère le cycle suivant pour les
-   * souscriptions actives. Rattrape plusieurs jours de retard d'un coup.
+   * antérieure à aujourd'hui (date locale du pays du membre), puis génère le
+   * cycle suivant pour les souscriptions actives. Rattrape plusieurs jours de
+   * retard d'un coup.
    *
    * Idempotent : un verrou advisory PostgreSQL (transactionnel) empêche deux
    * exécutions concurrentes, et la contrainte unique `(souscription, numero)`
    * garantit qu'aucun cycle n'est créé en double.
    */
   async cloturerEchus(): Promise<ResumeCloture> {
-    const aujourdhui = dateBeninISO();
+    // Tous les pays, même fermés aux inscriptions : leurs membres existants
+    // ont des cycles à clôturer.
+    const tousPays = await this.paysService.listerTous();
     let clotures = 0;
 
     await this.cycleRepo.manager.transaction(async (manager) => {
@@ -234,22 +243,29 @@ export class CycleService {
       // retard de plusieurs mois, un cycle suivant généré peut lui-même être
       // échu et sera clôturé au tour suivant.
 
-      while (true) {
-        const echu = await manager.getRepository(Cycle).findOne({
-          where: {
-            statut: StatutCycle.EN_COURS,
-            dateFin: LessThan(aujourdhui),
-          },
-          relations: { souscription: true },
-          order: { dateDebut: 'ASC' },
-        });
-        if (!echu) break;
+      for (const pays of tousPays) {
+        const aujourdhui = dateLocaleISO(pays.fuseau);
+        while (true) {
+          const echu = await manager.getRepository(Cycle).findOne({
+            where: {
+              statut: StatutCycle.EN_COURS,
+              dateFin: LessThan(aujourdhui),
+              souscription: { membre: { codePays: pays.code } },
+            },
+            relations: { souscription: true },
+            order: { dateDebut: 'ASC' },
+          });
+          if (!echu) break;
 
-        await this.cloturerCycleEnCours(echu, manager);
-        if (echu.souscription.statut === StatutSouscription.ACTIVE) {
-          await this.souscriptions.genererCycle(echu.souscription.id, manager);
+          await this.cloturerCycleEnCours(echu, manager);
+          if (echu.souscription.statut === StatutSouscription.ACTIVE) {
+            await this.souscriptions.genererCycle(
+              echu.souscription.id,
+              manager,
+            );
+          }
+          clotures += 1;
         }
-        clotures += 1;
       }
     });
 

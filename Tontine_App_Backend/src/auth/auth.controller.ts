@@ -70,9 +70,12 @@ export class AuthController {
 
   @Get('moi')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Renvoie le membre connecté.' })
-  moi(@UtilisateurCourant() membre: Membre) {
-    return membre;
+  @ApiOperation({
+    summary:
+      'Renvoie le membre connecté, avec son pays (indicatif, devise, moyens de paiement actifs).',
+  })
+  moi(@UtilisateurCourant() membre: Membre): Promise<Membre> {
+    return this.authService.profil(membre.id);
   }
 
   @Post('changer-password')

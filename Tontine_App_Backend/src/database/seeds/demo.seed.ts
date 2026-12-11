@@ -15,8 +15,10 @@ import {
   StatutSouscription,
 } from '../../common/enums';
 import { construireCycle } from '../../common/utils/cycle.util';
+import { Pays } from '../../pays/entities/pays.entity';
+import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
 import {
-  aujourdhuiBenin,
+  aujourdhuiLocal,
   formatISO,
   nombreJoursMois,
   premierJourMoisISO,
@@ -58,6 +60,10 @@ async function run(): Promise<void> {
     const souscriptionRepo = dataSource.getRepository(Souscription);
     const cycleRepo = dataSource.getRepository(Cycle);
     const jourRepo = dataSource.getRepository(JourCotisation);
+    // Le membre de démo est au Bénin (numéro 229…).
+    const pays = await dataSource
+      .getRepository(Pays)
+      .findOneByOrFail({ code: CODE_PAYS_PAR_DEFAUT });
 
     // ---- 1. Membre de démo ----
     const membreExistant = await membreRepo.findOneBy({ phone: DEMO_PHONE });
@@ -72,6 +78,7 @@ async function run(): Promise<void> {
       membre = membreRepo.create({
         nom: 'Koffi Démo',
         phone: DEMO_PHONE,
+        codePays: pays.code,
         password: hash,
         role: Role.MEMBRE,
         statut: StatutMembre.ACTIF,
@@ -100,7 +107,7 @@ async function run(): Promise<void> {
     let souscription = await souscriptionRepo.findOne({
       where: { membre: { id: membre.id }, statut: StatutSouscription.ACTIVE },
     });
-    const aujourdhui = aujourdhuiBenin();
+    const aujourdhui = aujourdhuiLocal(pays.fuseau);
     if (!souscription) {
       souscription = souscriptionRepo.create({
         miseBase: DEMO_MISE,

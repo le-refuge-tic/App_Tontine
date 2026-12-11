@@ -16,7 +16,7 @@ import {
  */
 export class CreateRetraitEpargneDto {
   @ApiPropertyOptional({
-    description: 'Montant à retirer (FCFA). Exclusif avec `total`.',
+    description: 'Montant à retirer (devise du pays). Exclusif avec `total`.',
   })
   @ValidateIf((o: CreateRetraitEpargneDto) => !o.total)
   @IsInt()
@@ -38,4 +38,13 @@ export class CreateRetraitEpargneDto {
   })
   @IsString()
   jetonRetrait!: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Moyen de paiement choisi pour recevoir l'argent (id de GET /pays). Doit permettre le retrait dans le pays du membre. Absent : FedaPay détecte l'opérateur.",
+  })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  moyenPaiementId?: number;
 }

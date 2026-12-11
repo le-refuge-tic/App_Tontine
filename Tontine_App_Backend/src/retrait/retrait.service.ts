@@ -27,7 +27,8 @@ import {
   TypeEcriture,
   TypeTransaction,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 import { CreerRetraitDto } from './dto/creer-retrait.dto';
 import { calculerFrais } from '../depot/depot.service';
 import { Cycle } from '../cycle/entities/cycle.entity';
@@ -79,6 +80,7 @@ export class RetraitService {
     private readonly fedapayClient: IFedapayClient,
     private readonly parametres: ParametreSystemeService,
     private readonly jwtService: JwtService,
+    private readonly paysService: PaysService,
   ) {}
 
   /**
@@ -178,7 +180,7 @@ export class RetraitService {
 
   /**
    * Argent versé par le membre depuis le premier jour du cycle en cours (dates
-   * du Bénin) : cotisations moins fonds de caisse prélevés sur la même période.
+   * au fuseau du pays du membre) : cotisations moins fonds de caisse prélevés sur la même période.
    *
    * Compté par DATE DE PAIEMENT, et non par cycle du jour payé : un rattrapage
    * de jours anciens payé pendant le cycle en cours est donc pénalisable (sinon,
@@ -189,6 +191,7 @@ export class RetraitService {
   private async calculerPartCycleEnCours(
     membreId: number,
     dateDebutCycle: string,
+    fuseau: string,
     manager: EntityManager,
   ): Promise<number> {
     const resultat = await manager
@@ -203,10 +206,10 @@ export class RetraitService {
         'fonds',
       )
       .where('e.membre_id = :membreId', { membreId })
-      .andWhere(
-        `(e.date AT TIME ZONE 'Africa/Porto-Novo')::date >= :dateDebutCycle`,
-        { dateDebutCycle },
-      )
+      .andWhere(`(e.date AT TIME ZONE :fuseau)::date >= :dateDebutCycle`, {
+        dateDebutCycle,
+        fuseau,
+      })
       .getRawOne<{ cotisations: string; fonds: string }>();
     return Math.max(
       0,
@@ -253,11 +256,16 @@ export class RetraitService {
       .orderBy('c.date_fin', 'DESC')
       .getOne();
     const dateEcheance = cycle?.dateFin ?? null;
+    const fuseau = await this.paysService.fuseauDuMembre(membreId);
 
-    if (cycle && estRetraitCotisationAnticipe(dateBeninISO(), dateEcheance)) {
+    if (
+      cycle &&
+      estRetraitCotisationAnticipe(dateLocaleISO(fuseau), dateEcheance)
+    ) {
       const partCycleEnCours = await this.calculerPartCycleEnCours(
         membreId,
         cycle.dateDebut,
+        fuseau,
         manager,
       );
       const repartition = repartirRetraitCotisation(
@@ -396,6 +404,13 @@ export class RetraitService {
       membreId,
     );
 
+    // ---- 2 bis. Pays du membre et moyen de paiement choisi (facultatif) ----
+    const pays = await this.paysService.duMembre(membreId);
+    const moyen =
+      dto.moyenPaiementId !== undefined
+        ? await this.paysService.moyenDeRetrait(pays.code, dto.moyenPaiementId)
+        : null;
+
     // ---- 3. Transaction DB avec verrou pessimiste ----
     const etat: {
       savedTx: Transaction | null;
@@ -496,7 +511,7 @@ export class RetraitService {
       etat.montantRetenu = calcul.retenue;
 
       // j. Créer la transaction.
-      const dateStr = dateBeninISO().replace(/-/g, '');
+      const dateStr = dateLocaleISO(pays.fuseau).replace(/-/g, '');
       const referenceUnique = `TX-${membreId}-${dateStr}-${randomUUID().slice(0, 8)}`;
       const tx = manager.getRepository(Transaction).create({
         type: TypeTransaction.RETRAIT,
@@ -511,6 +526,7 @@ export class RetraitService {
         tauxRetenue: retenue.taux,
         estAnticipe: retenue.estAnticipe,
         membre: { id: membreId },
+        moyenPaiement: moyen ? { id: moyen.id } : null,
       });
 
       // k. Sauvegarder.
@@ -536,7 +552,8 @@ export class RetraitService {
         montant: montantVerse,
         description: 'Retrait Le Refuge',
         referenceUnique: savedTx.referenceUnique,
-        client: { nom: membre.nom, phone: membre.phone },
+        mode: moyen?.code,
+        client: { nom: membre.nom, phone: membre.phone, pays },
       });
       // ---- 5. Mettre à jour idFedapay ----
       savedTx.idFedapay = resultat.idFedapayPayout;

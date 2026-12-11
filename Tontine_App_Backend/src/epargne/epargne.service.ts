@@ -26,7 +26,8 @@ import {
   StatutTransaction,
   TypeTransaction,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { AjouterDepotEpargneDto } from './dto/ajouter-depot-epargne.dto';
 import { UpdateEpargneDto } from './dto/update-epargne.dto';
@@ -157,6 +158,7 @@ export class EpargneService {
     private readonly fedapayClient: IFedapayClient,
     private readonly parametres: ParametreSystemeService,
     private readonly config: ConfigService,
+    private readonly paysService: PaysService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -266,8 +268,9 @@ export class EpargneService {
     // 1. Validations.
     const minimale = await this.lireMinimale();
     if (dto.montantInitial < minimale) {
+      const { symboleDevise } = await this.paysService.duMembre(membreId);
       throw new BadRequestException(
-        `Le montant initial doit être d'au moins ${minimale} FCFA.`,
+        `Le montant initial doit être d'au moins ${minimale} ${symboleDevise}.`,
       );
     }
     // dateEcheance ignorée silencieusement (plus de règle « date dans le futur »).
@@ -407,8 +410,9 @@ export class EpargneService {
 
     const minimale = await this.lireMinimale();
     if (dto.montant < minimale) {
+      const { symboleDevise } = await this.paysService.duMembre(membreId);
       throw new BadRequestException(
-        `Le montant doit être d'au moins ${minimale} FCFA.`,
+        `Le montant doit être d'au moins ${minimale} ${symboleDevise}.`,
       );
     }
 
@@ -455,7 +459,8 @@ export class EpargneService {
       throw new BadRequestException('Membre introuvable.');
     }
 
-    const dateStr = dateBeninISO().replace(/-/g, '');
+    const pays = await this.paysService.duMembre(membreId);
+    const dateStr = dateLocaleISO(pays.fuseau).replace(/-/g, '');
     const referenceUnique = `TX-${membreId}-${dateStr}-${randomUUID().slice(0, 8)}`;
 
     const transaction = this.txRepo.create({
@@ -481,7 +486,7 @@ export class EpargneService {
         description,
         montant: montantTotal,
         callbackUrl,
-        client: { nom: membre.nom, phone: membre.phone },
+        client: { nom: membre.nom, phone: membre.phone, pays },
       });
       idFedapay = resultat.idFedapay;
     } catch (err: unknown) {

@@ -242,6 +242,7 @@ describe('RetraitService', () => {
         }),
       ],
       providers: [
+        fournisseurPaysServiceFaux,
         RetraitService,
         { provide: TX_REPO_TOKEN, useValue: txRepoMock },
         { provide: MEMBRE_REPO_TOKEN, useValue: membreRepoMock },
@@ -492,6 +493,38 @@ describe('RetraitService', () => {
     expect(transaction.type).toBe(TypeTransaction.RETRAIT);
     expect(transaction.statut).toBe(StatutTransaction.EN_ATTENTE);
     expect(transaction.estRetraitTotal).toBe(false);
+  });
+
+  it('moyen de paiement choisi : envoyé à FedaPay (mode) et gardé sur la transaction', async () => {
+    configurerManagerTransaction(1000, 0, 0, 12);
+    fedapayFaux.definirIdFedapayPayout('PO777');
+    txRepoMock.save = jest
+      .fn()
+      .mockImplementation((tx: Partial<Transaction>) =>
+        Promise.resolve({ ...tx, id: 12 } as Transaction),
+      );
+    const payout = jest.spyOn(fedapayFaux, 'creerEtEnvoyerPayout');
+    const { transaction } = await service.creer(1, {
+      montant: 500,
+      jetonRetrait: signerJeton(1),
+      moyenPaiementId: MOYEN_RETRAIT_TEST.id,
+    });
+    expect(payout.mock.calls[0][0].mode).toBe('mtn_open');
+    expect(payout.mock.calls[0][0].client.pays.code).toBe('BJ');
+    expect(transaction.moyenPaiement).toEqual({ id: MOYEN_RETRAIT_TEST.id });
+  });
+
+  it('sans moyen choisi : aucun mode envoyé (FedaPay détecte l’opérateur)', async () => {
+    configurerManagerTransaction(1000, 0, 0, 13);
+    fedapayFaux.definirIdFedapayPayout('PO666');
+    txRepoMock.save = jest
+      .fn()
+      .mockImplementation((tx: Partial<Transaction>) =>
+        Promise.resolve({ ...tx, id: 13 } as Transaction),
+      );
+    const payout = jest.spyOn(fedapayFaux, 'creerEtEnvoyerPayout');
+    await service.creer(1, { montant: 500, jetonRetrait: signerJeton(1) });
+    expect(payout.mock.calls[0][0].mode).toBeUndefined();
   });
 
   it('crée un retrait total réussi', async () => {
@@ -838,6 +871,10 @@ describe('calculerRetraitAvecRetenue (base de retenue)', () => {
 
 // ─── Tests TransactionService.confirmerRetrait ────────────────────────────────
 import { TransactionService } from '../transaction/transaction.service';
+import {
+  fournisseurPaysServiceFaux,
+  MOYEN_RETRAIT_TEST,
+} from '../pays/pays-service.faux';
 
 describe('TransactionService.confirmerRetrait', () => {
   let transactionService: TransactionService;
@@ -858,6 +895,7 @@ describe('TransactionService.confirmerRetrait', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         TransactionService,
         { provide: `${Transaction.name}Repository`, useValue: txRepoMock },
         { provide: FEDAPAY_CLIENT, useValue: fedapayFaux },

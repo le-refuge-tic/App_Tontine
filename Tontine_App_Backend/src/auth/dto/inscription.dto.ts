@@ -1,5 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 /**
  * Corps de la requête POST /auth/inscription.
@@ -18,7 +25,7 @@ export class InscriptionDto {
   @ApiProperty({
     example: '0197000000',
     description:
-      'Numéro béninois : 10 chiffres locaux (0197000000) ou 13 avec préfixe (2290197000000).',
+      'Numéro local (ex. Bénin : 0197000000) ou avec indicatif (2290197000000). La longueur dépend du pays.',
   })
   @IsString()
   @Matches(/^[\d\s+-]{8,20}$/, {
@@ -36,4 +43,13 @@ export class InscriptionDto {
     message: 'Le mot de passe doit contenir au moins une lettre et un chiffre.',
   })
   password!: string;
+  @ApiPropertyOptional({
+    example: 'BJ',
+    description:
+      "Code ISO du pays (voir GET /pays). Facultatif : « BJ » par défaut, pour les anciennes versions de l'application.",
+  })
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  codePays?: string;
 }

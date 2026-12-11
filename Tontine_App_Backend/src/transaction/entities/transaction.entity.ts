@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   OneToOne,
@@ -13,6 +14,7 @@ import { Membre } from '../../membre/entities/membre.entity';
 import { EcritureComptable } from '../../ecriture-comptable/entities/ecriture-comptable.entity';
 import { RetraitEpargne } from '../../retrait-epargne/entities/retrait-epargne.entity';
 import { Epargne } from '../../epargne/entities/epargne.entity';
+import { MoyenPaiement } from '../../pays/entities/moyen-paiement.entity';
 
 /**
  * Transaction Mobile Money (dépôt / retrait). Création publique interdite :
@@ -52,6 +54,11 @@ export class Transaction {
    */
   @Column({ type: 'jsonb', nullable: true })
   joursCibles!: number[] | null;
+
+  /** Moyen de paiement choisi par le membre (retrait). Null si non précisé. */
+  @ManyToOne(() => MoyenPaiement, { nullable: true })
+  @JoinColumn({ name: 'moyen_paiement_id' })
+  moyenPaiement?: MoyenPaiement | null;
 
   /**
    * Indique si ce retrait est un retrait total du solde disponible.

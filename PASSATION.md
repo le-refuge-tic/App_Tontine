@@ -1,4 +1,77 @@
-# Passation — session du 08-09/12/2026
+# Passation
+
+À lire après `CLAUDE.md`. La session la plus récente est en haut.
+
+---
+
+## Session du 10-11/12/2026
+
+### Vérifications de départ (sorties réelles)
+- Backend : `npm test` → 15 suites, **275 tests passés** ; `npx eslint src test` → exit 0.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+
+### Décisions prises (plan « plusieurs pays » validé)
+- Détail complet dans `CLAUDE.md`, section 4 « Plusieurs pays ».
+- Réponses de Pédro : un seul jeu de paramètres (fonction `lireParametre` prête
+  pour un jeu par pays), moyen de paiement choisi à chaque retrait, pas de
+  changement de pays par le membre.
+- Pédro voulait 6 pays actifs. **Changement de plan** : la doc FedaPay (lue le
+  11/12/2026) ne cite que 5 pays, en XOF seulement, et les payouts seulement au
+  Bénin, en Côte d'Ivoire et au Togo. → 5 pays enregistrés, **3 actifs** (BJ, CI,
+  TG), Sénégal et Niger inactifs. Pédro a laissé Claude choisir.
+- Codes `mode` FedaPay à **vérifier en sandbox** : la doc dit `mtn_open` à un
+  endroit et `mtn` à un autre ; numéro avec ou sans indicatif, pas clair non plus.
+- Limites FedaPay des payouts : 3 par numéro et par 24 h, 1 000 000 XOF maximum.
+
+### Nouveau fichier
+- `ETUDE_PAIEMENTS_AFRIQUE.md` : comparatif des fournisseurs (FedaPay, pawaPay,
+  Flutterwave, CinetPay, PayDunya…), pour la discussion avec M. Roland.
+  On reste sur FedaPay en attendant.
+
+### Lot 1 backend « plusieurs pays » : CODÉ (non commité)
+Fichiers nouveaux :
+- `src/pays/` : entités `Pays` et `MoyenPaiement`, `PaysService` (module
+  global), `PaysController` (`GET /pays`, public) et `PaysAdminController`
+  (`GET /admin/pays`, `PATCH /admin/pays/:code`,
+  `PATCH /admin/pays/moyens-paiement/:id`), DTO, faux service pour les tests,
+  `pays.service.spec.ts`.
+- Migration `1796200000000-PlusieursPays` : tables `pays` et
+  `moyens_paiement`, 5 pays (BJ, CI, TG actifs ; SN, NE inactifs) et leurs
+  moyens FedaPay, `membres.code_pays` (existants → BJ),
+  `transactions.moyen_paiement_id`.
+
+Fichiers modifiés (principaux) :
+- `dates.util.ts` : `dateBeninISO`, `aujourdhuiBenin`, `moisPortoNovo`
+  remplacées par `dateLocaleISO(fuseau)`, `aujourdhuiLocal(fuseau)`,
+  `moisLocal(fuseau)`.
+- Services dépôt, épargne, retrait, retrait d'épargne, transaction,
+  souscription, cycle, rapport : fuseau et devise lus via `PaysService`.
+- `cycle.service.ts` : cron `5 * * * *` (toutes les heures), boucle par pays.
+- `auth` : `normaliserPhone(phone, pays)`, `estPhoneValide`, `codePays`
+  facultatif, `GET /auth/moi` avec pays et moyens.
+- FedaPay : `client.pays` (code, indicatif, devise) et `mode` au payout ;
+  `numeroLocal()`.
+- `ParametreSystemeService.getNumber(cle, _codePays?)` : pays ignoré (un seul
+  jeu de paramètres), prêt pour un jeu par pays.
+- Seeds (admin, démo, membre-solde) : pays par défaut BJ.
+
+Vérifications (sorties réelles, 11/12/2026) :
+- `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- `npx eslint src test` → exit 0.
+- `npm test` → 16 suites, **295 tests passés** (275 avant).
+
+### Par où reprendre
+1. **Pédro** : relire le diff, puis, dans cet ordre et rapprochés :
+   `npm run migration:run` (sur Neon), commit + push, redéploiement Render.
+   ⚠️ Entre la migration et le redéploiement, l'ancien code ne peut plus
+   inscrire de membre (`code_pays` obligatoire) : enchaîner les deux.
+2. Tester dans Swagger : `GET /pays`, `GET /auth/moi`, inscription avec
+   `codePays: "TG"` et un numéro à 8 chiffres.
+3. Puis **lot 2 mobile** (plan à présenter avant de coder).
+
+---
+
+## Session du 08-09/12/2026
 
 À lire après `CLAUDE.md`. Résume la dernière session Claude Code et par où reprendre.
 

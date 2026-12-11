@@ -7,6 +7,8 @@ import { Membre } from '../../membre/entities/membre.entity';
 import { Portefeuille } from '../../portefeuille/entities/portefeuille.entity';
 import { Role, StatutMembre } from '../../common/enums';
 import { normaliserPhone } from '../../auth/auth.service';
+import { Pays } from '../../pays/entities/pays.entity';
+import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
 
 /**
  * Paramètres système (métier + sécurité). Idempotent : upsert sur la clé primaire.
@@ -129,8 +131,12 @@ async function run(): Promise<void> {
       const membreRepo = dataSource.getRepository(Membre);
 
       // Même normalisation que la connexion (indicatif ajouté), sinon l'admin
-      // créé ici ne pourrait jamais se connecter.
-      const phoneNormalise = normaliserPhone(adminPhone);
+      // créé ici ne pourrait jamais se connecter. L'admin est rattaché au pays
+      // par défaut (Bénin).
+      const pays = await dataSource
+        .getRepository(Pays)
+        .findOneByOrFail({ code: CODE_PAYS_PAR_DEFAUT });
+      const phoneNormalise = normaliserPhone(adminPhone, pays);
 
       const adminExistant = await membreRepo.findOneBy({
         phone: phoneNormalise,
@@ -148,6 +154,7 @@ async function run(): Promise<void> {
           const admin = mRepo.create({
             nom: 'Administrateur',
             phone: phoneNormalise,
+            codePays: pays.code,
             password: hashedPassword,
             role: Role.ADMIN,
             statut: StatutMembre.ACTIF,

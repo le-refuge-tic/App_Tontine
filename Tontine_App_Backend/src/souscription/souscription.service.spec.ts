@@ -15,6 +15,7 @@ import {
   StatutJourCotisation,
   StatutSouscription,
 } from '../common/enums';
+import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
 
 // Tokens d'injection (cf. mock @nestjs/typeorm) : `${Entity.name}Repository`.
 const SOUSCRIPTION_REPO_TOKEN = `${Souscription.name}Repository`;
@@ -101,6 +102,7 @@ describe('SouscriptionService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         SouscriptionService,
         { provide: SOUSCRIPTION_REPO_TOKEN, useValue: souscriptionRepo },
         { provide: CYCLE_REPO_TOKEN, useValue: cycleRepo },

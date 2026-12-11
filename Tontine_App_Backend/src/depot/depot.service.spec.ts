@@ -42,6 +42,7 @@ import {
   TypeEcriture,
   TypeTransaction,
 } from '../common/enums';
+import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
 
 // ─── Tokens (reproduit le stub nestjs-typeorm.mock.ts) ───────────────────────
 const TX_REPO = `${Transaction.name}Repository`;
@@ -154,6 +155,7 @@ describe('DepotService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         DepotService,
         { provide: TX_REPO, useValue: txRepoMock },
         { provide: MEMBRE_REPO, useValue: membreRepoMock },
@@ -364,6 +366,7 @@ describe('TransactionService - confirmer()', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         TransactionService,
         { provide: TX_REPO, useValue: txRepoMock },
         { provide: FEDAPAY_CLIENT, useValue: fedapayFaux },
@@ -709,6 +712,7 @@ describe('TransactionService - confirmer()', () => {
 
     const module2 = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         TransactionService,
         { provide: TX_REPO, useValue: txRepoMock },
         { provide: FEDAPAY_CLIENT, useValue: fedapayFaux },
@@ -767,6 +771,7 @@ describe('WebhookFedapayService', () => {
   }): Promise<WebhookFedapayService> {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         WebhookFedapayService,
         {
           provide: WEBHOOK_REPO,

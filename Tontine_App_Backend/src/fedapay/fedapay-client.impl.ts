@@ -18,6 +18,16 @@ interface PayoutInstance {
   sendNow: (opts?: Record<string, unknown>) => Promise<void>;
 }
 
+/**
+ * Numéro local attendu par FedaPay : le numéro stocké sans l'indicatif du pays
+ * (ex. 2290197000000 → 0197000000).
+ * TODO(verifier) : la doc FedaPay montre aussi des numéros avec « +indicatif » ;
+ * le format local fonctionne au Bénin, à confirmer pour les autres pays.
+ */
+export function numeroLocal(phone: string, indicatif: string): string {
+  return phone.startsWith(indicatif) ? phone.slice(indicatif.length) : phone;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const FedaPay = require('fedapay') as {
   FedaPay: {
@@ -78,10 +88,8 @@ export class FedapayClientImpl implements IFedapayClient {
   ): Promise<ResultatCreerTransaction> {
     const timeoutSignal = AbortSignal.timeout(TIMEOUT_MS);
 
-    // Notre base stocke 2290197000000 (13 chiffres). On retire le préfixe "229"
-    // pour obtenir les 10 chiffres locaux attendus par FedaPay.
-    // TODO(verifier) : confirmer que FedaPay Bénin accepte bien les 10 chiffres locaux (0197000000).
-    const phoneRaw = params.client.phone.replace(/^229/, '');
+    const { pays } = params.client;
+    const phoneRaw = numeroLocal(params.client.phone, pays.indicatif);
 
     const mots = params.client.nom.trim().split(/\s+/);
     const firstname = mots[0] ?? params.client.nom;
@@ -93,12 +101,12 @@ export class FedapayClientImpl implements IFedapayClient {
         FedaPay.Transaction.create({
           description: params.description,
           amount: params.montant,
-          currency: { iso: 'XOF' },
+          currency: { iso: pays.codeDevise },
           callback_url: params.callbackUrl,
           customer: {
             firstname,
             lastname,
-            phone_number: { number: phoneRaw, country: 'BJ' },
+            phone_number: { number: phoneRaw, country: pays.code },
           },
         }),
         new Promise<never>((_, reject) =>
@@ -205,9 +213,8 @@ export class FedapayClientImpl implements IFedapayClient {
   ): Promise<ResultatCreerPayout> {
     const timeoutSignal = AbortSignal.timeout(TIMEOUT_MS);
 
-    // Même logique que creerTransaction : retirer le préfixe 229 pour obtenir
-    // les 10 chiffres locaux attendus par FedaPay.
-    const phoneRaw = params.client.phone.replace(/^229/, '');
+    const { pays } = params.client;
+    const phoneRaw = numeroLocal(params.client.phone, pays.indicatif);
 
     const mots = params.client.nom.trim().split(/\s+/);
     const firstname = mots[0] ?? params.client.nom;
@@ -218,13 +225,15 @@ export class FedapayClientImpl implements IFedapayClient {
       payout = await Promise.race([
         FedaPay.Payout.create({
           amount: params.montant,
-          currency: { iso: 'XOF' },
+          currency: { iso: pays.codeDevise },
           description: params.description,
           merchant_reference: params.referenceUnique,
+          // Moyen choisi par le membre ; sinon FedaPay détecte l'opérateur.
+          ...(params.mode ? { mode: params.mode } : {}),
           customer: {
             firstname,
             lastname,
-            phone_number: { number: phoneRaw, country: 'BJ' },
+            phone_number: { number: phoneRaw, country: pays.code },
           },
         }),
         new Promise<never>((_, reject) =>

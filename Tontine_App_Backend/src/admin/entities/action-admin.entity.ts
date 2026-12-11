@@ -15,6 +15,7 @@ export enum TypeActionAdmin {
   REINITIALISER_CODE_RETRAIT = 'reinitialiser_code_retrait',
   CHANGER_STATUT = 'changer_statut',
   SUPPRIMER = 'supprimer',
+  MODIFIER_PAYS = 'modifier_pays',
 }
 
 /**

@@ -2,7 +2,7 @@
  * Tests unitaires de RapportService.
  *
  * Stratégie :
- * - moisPortoNovo() est testée directement (fonction pure, sans base).
+ * - moisLocal() et dateLocaleISO() sont testées directement (fonctions pures, sans base).
  * - rapport() est testée avec un mock du Repository<EcritureComptable> :
  *   on contrôle les écritures retournées par getMany() et on vérifie les
  *   filtres appliqués (type, totaux).
@@ -16,7 +16,8 @@ import { Cycle } from '../cycle/entities/cycle.entity';
 import { Epargne } from '../epargne/entities/epargne.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { SensEcriture, TypeEcriture } from '../common/enums';
-import { moisPortoNovo } from '../common/utils/dates.util';
+import { dateLocaleISO, moisLocal } from '../common/utils/dates.util';
+import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
 
 const ECRITURE_REPO_TOKEN = `${EcritureComptable.name}Repository`;
 
@@ -49,34 +50,43 @@ function fabriqueQb(ecritures: EcritureComptable[]) {
   return qb;
 }
 
-// ─── Tests moisPortoNovo (fonction pure) ──────────────────────────────────────
+// ─── Tests moisLocal / dateLocaleISO (fonctions pures) ────────────────────────
 
-describe('moisPortoNovo (fonction pure)', () => {
-  /**
-   * Africa/Porto-Novo = UTC+1 fixe (pas d'heure d'été).
-   */
+describe('moisLocal (fonction pure, fuseau du pays)', () => {
+  /** Africa/Porto-Novo = UTC+1 fixe ; Africa/Abidjan = UTC+0 fixe. */
+  const PN = 'Africa/Porto-Novo';
+  const ABJ = 'Africa/Abidjan';
 
   it('30 nov 22h30 UTC  →  30 nov 23h30 Porto-Novo  →  2026-11', () => {
-    expect(moisPortoNovo(new Date('2026-11-30T22:30:00Z'))).toBe('2026-11');
+    expect(moisLocal(PN, new Date('2026-11-30T22:30:00Z'))).toBe('2026-11');
   });
 
   it('30 nov 23h30 UTC  →  01 déc 00h30 Porto-Novo  →  2026-12', () => {
-    expect(moisPortoNovo(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12');
+    expect(moisLocal(PN, new Date('2026-11-30T23:30:00Z'))).toBe('2026-12');
   });
 
   it('01 déc 00h10 Porto-Novo (= 30 nov 23h10 UTC)  →  2026-12', () => {
-    // 2026-12-01 00:10 Porto-Novo = 2026-11-30 23:10 UTC
-    expect(moisPortoNovo(new Date('2026-11-30T23:10:00Z'))).toBe('2026-12');
+    expect(moisLocal(PN, new Date('2026-11-30T23:10:00Z'))).toBe('2026-12');
   });
 
   it('minuit pile UTC  →  01h00 Porto-Novo  →  même mois', () => {
-    // 2026-12-01 00:00 UTC = 2026-12-01 01:00 Porto-Novo → 2026-12
-    expect(moisPortoNovo(new Date('2026-12-01T00:00:00Z'))).toBe('2026-12');
+    expect(moisLocal(PN, new Date('2026-12-01T00:00:00Z'))).toBe('2026-12');
   });
 
-  it('dernier instant de novembre UTC  →  00h59 Porto-Novo le 1er déc  →  2026-12', () => {
-    // 2026-11-30 23:59 UTC = 2026-12-01 00:59 Porto-Novo
-    expect(moisPortoNovo(new Date('2026-11-30T23:59:00Z'))).toBe('2026-12');
+  it('30 nov 23h30 UTC  →  encore novembre à Abidjan (UTC+0)', () => {
+    expect(moisLocal(ABJ, new Date('2026-11-30T23:30:00Z'))).toBe('2026-11');
+  });
+
+  it('dateLocaleISO : même instant, date différente selon le pays', () => {
+    const instant = new Date('2026-11-30T23:30:00Z');
+    expect(dateLocaleISO(PN, instant)).toBe('2026-12-01');
+    expect(dateLocaleISO(ABJ, instant)).toBe('2026-11-30');
+  });
+
+  it('dateLocaleISO : 31 déc 23h30 UTC → nouvelle année à Porto-Novo', () => {
+    expect(dateLocaleISO(PN, new Date('2026-12-31T23:30:00Z'))).toBe(
+      '2027-01-01',
+    );
   });
 });
 
@@ -91,6 +101,7 @@ describe('RapportService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         RapportService,
         { provide: ECRITURE_REPO_TOKEN, useValue: ecritureRepoMock },
       ],
@@ -265,7 +276,7 @@ describe('RapportService', () => {
 
   // ─── Expression SQL fuseau : vérification des paramètres passés ──────────
 
-  it('passe moisLike et mois corrects à la requête SQL', async () => {
+  it('passe moisLike, mois et le fuseau du membre à la requête SQL', async () => {
     const qb = fabriqueQb([]);
     ecritureRepoMock.createQueryBuilder.mockReturnValue(qb);
 
@@ -277,26 +288,14 @@ describe('RapportService', () => {
     ][];
     // Le premier andWhere contient la condition de regroupement par mois
     const appelFuseau = appelsAndWhere.find(([sql]) =>
-      sql.includes('Africa/Porto-Novo'),
+      sql.includes('AT TIME ZONE :fuseau'),
     );
     expect(appelFuseau).toBeDefined();
     expect(appelFuseau![1]).toMatchObject({
       moisLike: '2026-11-%',
       mois: '2026-11',
+      fuseau: 'Africa/Porto-Novo',
     });
-  });
-
-  // ─── Alias moisPortoNovo ──────────────────────────────────────────────────
-
-  it('service.moisPortoNovo délègue à la fonction pure', () => {
-    // 2026-11-30 22:30 UTC = 2026-11-30 23:30 Porto-Novo → 2026-11
-    expect(service.moisPortoNovo(new Date('2026-11-30T22:30:00Z'))).toBe(
-      '2026-11',
-    );
-    // 2026-11-30 23:30 UTC = 2026-12-01 00:30 Porto-Novo → 2026-12
-    expect(service.moisPortoNovo(new Date('2026-11-30T23:30:00Z'))).toBe(
-      '2026-12',
-    );
   });
 
   // ─── Libellés des écritures épargne ──────────────────────────────────────

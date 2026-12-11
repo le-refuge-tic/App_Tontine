@@ -15,13 +15,14 @@ import { CreerSouscriptionDto } from './dto/creer-souscription.dto';
 import { DemanderChangementDto } from './dto/demander-changement.dto';
 import { UpdateSouscriptionDto } from './dto/update-souscription.dto';
 import {
-  aujourdhuiBenin,
+  aujourdhuiLocal,
   decomposerISO,
   formatISO,
   moisSuivant,
   nombreJoursMois,
 } from '../common/utils/dates.util';
 import { construireCycle } from '../common/utils/cycle.util';
+import { PaysService } from '../pays/pays.service';
 
 @Injectable()
 export class SouscriptionService {
@@ -32,6 +33,7 @@ export class SouscriptionService {
     @InjectRepository(Portefeuille)
     private readonly portefeuilleRepo: Repository<Portefeuille>,
     private readonly parametres: ParametreSystemeService,
+    private readonly paysService: PaysService,
   ) {}
 
   /**
@@ -108,14 +110,17 @@ export class SouscriptionService {
         .catch(() => 200);
       // TODO(decision) : mise = tout entier >= mise_minimale, ou multiples de 500 uniquement ?
       if (dto.miseBase < miseMinimale) {
+        const { symboleDevise } = await this.paysService.duMembre(membreId);
         throw new BadRequestException(
-          `La mise de base doit être supérieure ou égale à ${miseMinimale} FCFA.`,
+          `La mise de base doit être supérieure ou égale à ${miseMinimale} ${symboleDevise}.`,
         );
       }
 
       // ---- Création de la souscription ----
       const sRepo = manager.getRepository(Souscription);
-      const aujourdhui = aujourdhuiBenin();
+      const aujourdhui = aujourdhuiLocal(
+        await this.paysService.fuseauDuMembre(membreId),
+      );
       const dateDemarrage = formatISO(
         aujourdhui.annee,
         aujourdhui.mois,
@@ -176,8 +181,9 @@ export class SouscriptionService {
         .getNumber('mise_minimale')
         .catch(() => 200);
       if (dto.miseBase < miseMinimale) {
+        const { symboleDevise } = await this.paysService.duMembre(membreId);
         throw new BadRequestException(
-          `La mise de base doit être supérieure ou égale à ${miseMinimale} FCFA.`,
+          `La mise de base doit être supérieure ou égale à ${miseMinimale} ${symboleDevise}.`,
         );
       }
       souscription.prochaineMiseBase = dto.miseBase;

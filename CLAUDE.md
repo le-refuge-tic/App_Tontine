@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 09/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 11/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -21,6 +21,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
   copiées du terminal). Ne jamais écrire « les tests passent » sans les avoir
   lancés.
 - **Ne fais aucun commit ni push** : Pédro s'en occupe, après relecture.
+- **Après chaque étape, mettre à jour `CLAUDE.md` et `PASSATION.md`**
+  (demande de Pédro du 11/12/2026).
 
 ## 2. Dépôts et stack
 
@@ -122,19 +124,46 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - Pas de migration. Retrait mixte : la part libre n'a aucune retenue
   (`TODO(decision)` si la retenue à terme redevient > 0).
 
-### Décisions de Pédro (03/12/2026) — PAS ENCORE CODÉES, plan à présenter d'abord
-- **Fin de cycle** : 5 ou 2 jours avant la fin, demander au membre s'il veut
-  commencer un nouveau cycle (remplace la génération automatique).
-- **Plusieurs pays** (plan validé dans ses grandes lignes, détails ci-dessous) :
-  pays de départ = zone FCFA ; le code ne doit **pas dépendre du FCFA** (devise
-  portée par le pays) ; un pays a **plusieurs moyens de paiement** (ex. Bénin :
-  MTN, Moov, Celtiis). Aujourd'hui le Bénin est codé en dur : téléphone (229,
-  10 chiffres), fuseau `Africa/Porto-Novo` (jours, cycles, tâche de minuit,
-  pénalité), FedaPay (`country: 'BJ'`, `XOF`), libellé « MTN Mobile Money ».
-  Plan : table `pays` (code, nom, indicatif, longueur, fuseau, devise, actif) +
-  table des moyens de paiement par pays, membre rattaché à un pays (existants →
-  Bénin), `GET /pays` public, dates au fuseau du pays du membre, sélecteur de
-  pays à l'inscription/connexion, formatage des montants selon la devise.
+### Fin de cycle — décision du 03/12/2026, PAS ENCORE CODÉE (plan à présenter)
+- 5 ou 2 jours avant la fin, demander au membre s'il veut commencer un nouveau
+  cycle (remplace la génération automatique).
+
+### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend CODÉ, non commité ; lot 2 mobile à faire)
+- Le code ne doit **pas dépendre du FCFA** ni du Bénin : tout est porté par les
+  données (table `pays` et table `moyens_paiement`).
+- `pays` : code ISO (clé), nom, indicatif, longueur du numéro local, fuseau,
+  code devise (`XOF`), symbole (`FCFA`), actif.
+- `moyens_paiement` : pays, code FedaPay (`mode`, ex. `mtn_open`), libellé,
+  **fournisseur** (`fedapay` ; prépare un 2e fournisseur), `collecte`, `retrait`,
+  actif, ordre. Un pays ne peut être actif que s'il a un moyen de **retrait**.
+- Pays enregistrés : **Bénin, Côte d'Ivoire, Togo actifs** ; Sénégal et Niger
+  **inactifs** (FedaPay n'y fait pas de payout d'après sa doc du 11/12/2026).
+  FedaPay ne gère que le XOF.
+- Membre rattaché à un pays (`code_pays`, existants → `BJ`). **Un membre ne
+  change pas de pays** (sauf un admin). `GET /pays` public.
+- Dates (jours, cycles, pénalité, rapport) au **fuseau du pays du membre** ;
+  tâche de clôture **horaire**, qui traite les pays où il est entre 0 h et 1 h.
+- **Moyen de paiement choisi à chaque retrait** (dernier utilisé présélectionné),
+  envoyé à FedaPay comme `mode`.
+- **Un seul jeu de paramètres système** pour tous les pays, lu par une fonction
+  unique `lireParametre(cle, codePays)` (ignore le pays pour l'instant ; prête
+  pour un jeu par pays si M. Roland le demande).
+- **Code du lot 1** : module `src/pays/` (`PaysService` global, `GET /pays`
+  public, `GET/PATCH /admin/pays`, `PATCH /admin/pays/moyens-paiement/:id`,
+  journalisés `modifier_pays`) ; dates via `dateLocaleISO(fuseau)`,
+  `aujourdhuiLocal`, `moisLocal` (`dates.util.ts`, plus aucune fonction
+  « Benin ») ; `normaliserPhone(phone, pays)` + `estPhoneValide` ; `codePays`
+  facultatif à l'inscription/connexion (`BJ` par défaut =
+  `CODE_PAYS_PAR_DEFAUT`, rétro-compatibilité) ; `/auth/moi` renvoie le pays et
+  ses moyens actifs ; retraits : `moyenPaiementId` facultatif → `mode` FedaPay,
+  gardé dans `transactions.moyen_paiement_id` ; tâche de clôture **horaire**
+  (`5 * * * *`), chaque pays avec sa date locale. Tests : faux service
+  `src/pays/pays-service.faux.ts` (Bénin).
+- Mobile (lot 2) : sélecteur de pays, montants formatés selon la devise,
+  choix du moyen au retrait (dernier utilisé présélectionné).
+- Autres fournisseurs que FedaPay : étude dans `ETUDE_PAIEMENTS_AFRIQUE.md`
+  (piste principale : pawaPay). **Décision : on reste sur FedaPay** le temps que
+  Pédro en parle avec M. Roland.
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
@@ -153,9 +182,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - **Module admin minimal** (`src/admin/`) : tableau de bord, membres, fiche,
   déblocage, réinitialisations, statut (suspendre/réactiver/clôturer),
   transactions, suppressions journalisées. Utilisable depuis Swagger.
-- Dernier compte : **275 tests**, 15 suites (`npm test`).
-- Dernière migration : `1796100000000-JournalSuppressions` (toutes exécutées sur
-  `tontine_dev`).
+- Plusieurs pays, lot 1 (voir section 4).
+- Dernier compte : **295 tests**, 16 suites (`npm test`, 11/12/2026).
+- Dernière migration : `1796200000000-PlusieursPays` — **PAS ENCORE EXÉCUTÉE
+  sur Neon** (les migrations ne se lancent pas seules sur Render : les lancer
+  depuis le Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
 ### Mobile
 - Écrans : **présentation** au premier lancement (`src/app/presentation.tsx`,
@@ -171,8 +202,10 @@ Plus tard : épargne obligatoire (détails) et prêts.
 
 ## 6. À FAIRE (dans cet ordre conseillé)
 
-1. **Plan « plusieurs pays »** (voir section 4) : le présenter en détail avant
-   de coder (impact sur dates, téléphone, FedaPay, formatage des montants).
+1. **Plusieurs pays** (voir section 4) : lot 1 backend codé → Pédro relit,
+   lance la migration sur Neon, commite, redéploie Render. Puis **lot 2 mobile**.
+   À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et
+   format du numéro pour CI et TG.
 2. **Plan « fin de cycle »** (voir section 4) : le présenter avant de coder.
    (L'option A est codée.)
 3. Tests manuels : retraits de cotisation et de projet de bout en bout sur

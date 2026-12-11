@@ -25,6 +25,7 @@ import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { JetonRafraichissement } from '../jeton-rafraichissement/entities/jeton-rafraichissement.entity';
 import { Role, StatutMembre } from '../common/enums';
+import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
 
 // ─── Tokens TypeORM (injectés sans importer @nestjs/typeorm) ─────────────────
 // NestJS génère ses tokens sous la forme `EntityMetadataToken_<EntityName>`.
@@ -156,6 +157,7 @@ describe('AuthService', () => {
     // On expose le repo mock directement sur le service après création.
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         AuthService,
         { provide: MEMBRE_REPO_TOKEN, useValue: membreRepoMock },
         { provide: PORTEFEUILLE_REPO_TOKEN, useValue: portefeuilleRepoMock },
@@ -170,6 +172,21 @@ describe('AuthService', () => {
     service = module.get<AuthService>(AuthService);
     // Expose le repo pour les tests de détection de vol
     (jetonServiceMock as { repo?: unknown }).repo = jetonRepoMock;
+  });
+
+  // ─── inscrire ────────────────────────────────────────────────────────────
+
+  describe('inscrire', () => {
+    it('refuse un numéro qui n’a pas la longueur du pays (400)', async () => {
+      await expect(
+        service.inscrire({
+          nom: 'Test',
+          phone: '12345',
+          password: 'Password1',
+          codePays: 'BJ',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 
   // ─── seConnecter ─────────────────────────────────────────────────────────

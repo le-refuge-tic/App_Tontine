@@ -21,12 +21,14 @@ import {
 } from '../../common/enums';
 import { construireCycle } from '../../common/utils/cycle.util';
 import {
-  aujourdhuiBenin,
-  dateBeninISO,
+  aujourdhuiLocal,
+  dateLocaleISO,
   dernierJourMoisISO,
   premierJourMoisISO,
 } from '../../common/utils/dates.util';
 import { normaliserPhone } from '../../auth/auth.service';
+import { Pays } from '../../pays/entities/pays.entity';
+import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
 
 /**
  * Seed de développement : un membre qui a déjà un SOLDE de cotisation, pour
@@ -65,6 +67,7 @@ async function creerCycleCotise(
   numero: number,
   bornes: { debut: string; fin: string; payeJusquAu: string },
   statut: StatutCycle,
+  fuseau: string,
   dateEcriture?: Date,
 ): Promise<CycleCotise> {
   const cycle = construireCycle({
@@ -110,7 +113,7 @@ async function creerCycleCotise(
     caisseRepo.create({
       source: SourceCaisse.FONDS_CAISSE,
       montant: cycleSauve.fondsCaisseRetenu,
-      date: dateEcriture ? dateBeninISO(dateEcriture) : dateBeninISO(),
+      date: dateLocaleISO(fuseau, dateEcriture),
       ecritureComptable: ecritureFonds,
     }),
   );
@@ -123,12 +126,14 @@ async function creerMembreEtSouscription(
   phone: string,
   motDePasse: string,
   dateDemarrage: string,
+  codePays: string,
 ): Promise<Souscription> {
   const rounds = Number(process.env.BCRYPT_ROUNDS ?? 12);
   const membre = await manager.getRepository(Membre).save(
     manager.getRepository(Membre).create({
       nom: NOM,
       phone,
+      codePays,
       password: await bcrypt.hash(motDePasse, rounds),
       role: Role.MEMBRE,
       statut: StatutMembre.ACTIF,
@@ -154,8 +159,9 @@ async function remplir(
   manager: EntityManager,
   phone: string,
   motDePasse: string,
+  pays: Pays,
 ): Promise<void> {
-  const aujourdhui = aujourdhuiBenin();
+  const aujourdhui = aujourdhuiLocal(pays.fuseau);
   const moisCourantDebut = premierJourMoisISO(
     aujourdhui.annee,
     aujourdhui.mois,
@@ -173,6 +179,7 @@ async function remplir(
     phone,
     motDePasse,
     precedentDebut,
+    pays.code,
   );
   // Midi au Bénin (11 h UTC) le dernier jour du mois précédent.
   const dateCycleTermine = new Date(`${precedentFin}T11:00:00Z`);
@@ -182,6 +189,7 @@ async function remplir(
     1,
     { debut: precedentDebut, fin: precedentFin, payeJusquAu: precedentFin },
     StatutCycle.TERMINE,
+    pays.fuseau,
     dateCycleTermine,
   );
   const enCours = await creerCycleCotise(
@@ -191,9 +199,10 @@ async function remplir(
     {
       debut: moisCourantDebut,
       fin: dernierJourMoisISO(aujourdhui.annee, aujourdhui.mois),
-      payeJusquAu: dateBeninISO(),
+      payeJusquAu: dateLocaleISO(pays.fuseau),
     },
     StatutCycle.EN_COURS,
+    pays.fuseau,
   );
 
   const soldeCotisation = termine.cotise + enCours.cotise;
@@ -230,8 +239,6 @@ async function run(): Promise<void> {
     );
     process.exit(1);
   }
-  const phone = normaliserPhone(phoneBrut);
-
   const dataSource = new DataSource(
     buildDataSourceOptions({
       host: process.env.DB_HOST ?? '',
@@ -243,6 +250,11 @@ async function run(): Promise<void> {
   );
   await dataSource.initialize();
   try {
+    // Le membre de test est créé dans le pays par défaut (Bénin).
+    const pays = await dataSource
+      .getRepository(Pays)
+      .findOneByOrFail({ code: CODE_PAYS_PAR_DEFAUT });
+    const phone = normaliserPhone(phoneBrut, pays);
     const existant = await dataSource
       .getRepository(Membre)
       .findOneBy({ phone });
@@ -253,7 +265,7 @@ async function run(): Promise<void> {
       return;
     }
     await dataSource.transaction((manager) =>
-      remplir(manager, phone, motDePasse),
+      remplir(manager, phone, motDePasse, pays),
     );
   } finally {
     await dataSource.destroy();

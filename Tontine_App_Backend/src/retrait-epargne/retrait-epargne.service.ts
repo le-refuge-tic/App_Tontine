@@ -26,7 +26,8 @@ import {
   StatutTransaction,
   TypeTransaction,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 import type { JwtRetraitPayload } from '../auth/interfaces/jwt-payload.interface';
 import { CreateRetraitEpargneDto } from './dto/create-retrait-epargne.dto';
 import { objectifEstAtteint } from '../epargne/epargne.service';
@@ -47,7 +48,7 @@ export interface ResultatRetraitEpargne {
  *   → retenue_epargne_echeance (2,75 %), source retenue_epargne.
  * - Objectif non atteint → penalite_epargne_anticipee (5 %), source penalite.
  *
- * La logique de date (Africa/Porto-Novo, comparaison avec dateEcheance) est
+ * La logique de date (fuseau du pays du membre, comparaison avec dateEcheance) est
  * supprimée. `estAnticipe` sur RetraitEpargne mémorise désormais l'inverse de
  * « objectif atteint » pour que la confirmation webhook choisisse le bon type
  * d'écriture (penalite vs retenue_epargne) de façon robuste, indépendamment
@@ -77,6 +78,7 @@ export class RetraitEpargneService {
     private readonly fedapayClient: IFedapayClient,
     private readonly parametres: ParametreSystemeService,
     private readonly jwtService: JwtService,
+    private readonly paysService: PaysService,
   ) {}
 
   /**
@@ -149,6 +151,13 @@ export class RetraitEpargneService {
       dto.jetonRetrait,
       membreId,
     );
+
+    // 2 bis. Pays du membre et moyen de paiement choisi (facultatif).
+    const pays = await this.paysService.duMembre(membreId);
+    const moyen =
+      dto.moyenPaiementId !== undefined
+        ? await this.paysService.moyenDeRetrait(pays.code, dto.moyenPaiementId)
+        : null;
 
     // 3. Transaction DB avec verrou pessimiste.
     const etat: {
@@ -249,7 +258,7 @@ export class RetraitEpargneService {
       etat.montantNet = montantNet;
 
       // e. Créer la Transaction (retrait) liée à l'épargne.
-      const dateStr = dateBeninISO().replace(/-/g, '');
+      const dateStr = dateLocaleISO(pays.fuseau).replace(/-/g, '');
       const referenceUnique = `TX-${membreId}-${dateStr}-${randomUUID().slice(0, 8)}`;
       const tx = manager.getRepository(Transaction).create({
         type: TypeTransaction.RETRAIT,
@@ -262,6 +271,7 @@ export class RetraitEpargneService {
         estRetraitTotal: aTotal,
         epargne: { id: epargne.id },
         membre: { id: membreId },
+        moyenPaiement: moyen ? { id: moyen.id } : null,
       });
       const savedTx = await manager.getRepository(Transaction).save(tx);
 
@@ -300,7 +310,8 @@ export class RetraitEpargneService {
         montant: etat.montantNet,
         description: 'Retrait épargne Le Refuge',
         referenceUnique: savedTx.referenceUnique,
-        client: { nom: membre.nom, phone: membre.phone },
+        mode: moyen?.code,
+        client: { nom: membre.nom, phone: membre.phone, pays },
       });
       // 5. Mettre à jour idFedapay.
       savedTx.idFedapay = resultat.idFedapayPayout;

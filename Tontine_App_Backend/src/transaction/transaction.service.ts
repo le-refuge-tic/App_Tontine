@@ -24,7 +24,8 @@ import {
   TypeNotification,
   TypeTransaction,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 
 export interface PageOptions {
   skip?: number;
@@ -41,7 +42,13 @@ export class TransactionService {
     @Inject(FEDAPAY_CLIENT)
     private readonly fedapayClient: IFedapayClient,
     private readonly notificationService: NotificationService,
+    private readonly paysService: PaysService,
   ) {}
+
+  /** Date du jour (`YYYY-MM-DD`) au fuseau du pays du membre. */
+  private async dateDuJour(membreId: number): Promise<string> {
+    return dateLocaleISO(await this.paysService.fuseauDuMembre(membreId));
+  }
 
   findAll(membreId?: number, options?: PageOptions): Promise<Transaction[]> {
     return membreId !== undefined
@@ -270,7 +277,7 @@ export class TransactionService {
           const caisse = caisseRepo.create({
             source: SourceCaisse.FONDS_CAISSE,
             montant: cycle.fondsCaisseRetenu,
-            date: dateBeninISO(),
+            date: await this.dateDuJour(membreId),
             ecritureComptable: savedFonds,
           });
           await caisseRepo.save(caisse);
@@ -366,7 +373,7 @@ export class TransactionService {
             ? SourceCaisse.PENALITE
             : SourceCaisse.RETENUE_COTISATION,
           montant: montantRetenu,
-          date: dateBeninISO(),
+          date: await this.dateDuJour(membreId),
           ecritureComptable: ecritureRetenue,
         }),
       );
@@ -447,10 +454,11 @@ export class TransactionService {
 
       // e. Notification.
       try {
+        const { symboleDevise } = await this.paysService.duMembre(membreId);
         await this.notificationService.create({
           membreId,
           type: TypeNotification.RETRAIT_EFFECTUE,
-          message: `Votre retrait total de ${transaction.montant} FCFA a été effectué avec succès.`,
+          message: `Votre retrait total de ${transaction.montant} ${symboleDevise} a été effectué avec succès.`,
         });
       } catch (err: unknown) {
         this.logger.warn(
@@ -665,7 +673,7 @@ export class TransactionService {
         caisseRepo.create({
           source: sourceRetenue,
           montant: montantRetenu,
-          date: dateBeninISO(),
+          date: await this.dateDuJour(membreId),
           ecritureComptable: savedRetenue,
         }),
       );

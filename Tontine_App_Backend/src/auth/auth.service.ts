@@ -25,38 +25,51 @@ import { InscriptionDto } from './dto/inscription.dto';
 import { ConnexionDto } from './dto/connexion.dto';
 import { ChangerPasswordDto } from './dto/changer-password.dto';
 import { DefinirCodeRetraitDto } from './dto/definir-code-retrait.dto';
+import { Pays } from '../pays/entities/pays.entity';
+import { CODE_PAYS_PAR_DEFAUT, PaysService } from '../pays/pays.service';
 
 /** Hash bcrypt factice utilisé pour égaliser le temps de réponse quand le phone est inconnu. */
 const HASH_FACTICE = '$2b$12$invalidhashfacticeXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
 
-/** Préfixe téléphonique du Bénin. */
-const PREFIXE_BENIN = '229';
-/** Longueur d'un numéro local béninois (sans préfixe). */
-const LONGUEUR_LOCALE = 10;
+/** Ce qu'il faut savoir d'un pays pour normaliser un numéro. */
+export type PaysTelephone = Pick<Pays, 'indicatif' | 'longueurNumero'>;
 
 /**
- * Normalise un numéro de téléphone vers le format de stockage : 229 + 10 chiffres.
+ * Normalise un numéro de téléphone vers le format de stockage :
+ * indicatif du pays + numéro local (ex. Bénin : 229 + 10 chiffres).
  * Accepte :
- *   - 10 chiffres locaux          (0197000000)
- *   - 13 chiffres avec préfixe    (2290197000000)
- *   - Formats avec +, espaces, tirets (nettoyés automatiquement)
- * Pour tout autre longueur les chiffres bruts sont retournés tels quels
- * (rétro-compatibilité Swagger / anciens comptes).
+ *   - le numéro local seul                (0197000000)
+ *   - le numéro avec l'indicatif          (2290197000000)
+ *   - des formats avec +, espaces, tirets (nettoyés automatiquement)
+ * Pour toute autre longueur, les chiffres bruts sont renvoyés tels quels
+ * (rétro-compatibilité Swagger / anciens comptes). Voir `estPhoneValide`.
  */
-export function normaliserPhone(phone: string): string {
+export function normaliserPhone(phone: string, pays: PaysTelephone): string {
   const chiffres = phone.replace(/[\s+-]/g, '');
-  if (chiffres.length === LONGUEUR_LOCALE) {
-    return `${PREFIXE_BENIN}${chiffres}`;
+  if (chiffres.length === pays.longueurNumero) {
+    return `${pays.indicatif}${chiffres}`;
   }
   if (
-    chiffres.length === PREFIXE_BENIN.length + LONGUEUR_LOCALE &&
-    chiffres.startsWith(PREFIXE_BENIN)
+    chiffres.length === pays.indicatif.length + pays.longueurNumero &&
+    chiffres.startsWith(pays.indicatif)
   ) {
     return chiffres;
   }
   // Longueur inattendue : on renvoie les chiffres bruts pour ne pas
   // rejeter des comptes créés en dehors du format standard.
   return chiffres;
+}
+
+/** Vrai si un numéro normalisé a le format complet du pays (indicatif + local). */
+export function estPhoneValide(
+  phoneNormalise: string,
+  pays: PaysTelephone,
+): boolean {
+  return (
+    /^\d+$/.test(phoneNormalise) &&
+    phoneNormalise.length === pays.indicatif.length + pays.longueurNumero &&
+    phoneNormalise.startsWith(pays.indicatif)
+  );
 }
 
 export interface TokenPair {
@@ -79,6 +92,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
     private readonly parametres: ParametreSystemeService,
+    private readonly paysService: PaysService,
   ) {}
 
   // ─────────────────────────────────────────────
@@ -90,7 +104,15 @@ export class AuthService {
    * Crée son portefeuille dans la même transaction, puis émet les deux jetons.
    */
   async inscrire(dto: InscriptionDto): Promise<ConnexionResult> {
-    const phone = normaliserPhone(dto.phone);
+    const pays = await this.paysService.trouverActif(
+      dto.codePays ?? CODE_PAYS_PAR_DEFAUT,
+    );
+    const phone = normaliserPhone(dto.phone, pays);
+    if (!estPhoneValide(phone, pays)) {
+      throw new BadRequestException(
+        `Numéro invalide pour ce pays : ${pays.longueurNumero} chiffres attendus (sans l'indicatif +${pays.indicatif}).`,
+      );
+    }
     const rounds = this.config.get<number>('bcrypt.rounds') ?? 12;
 
     const hashedPassword = await bcrypt.hash(dto.password, rounds);
@@ -103,6 +125,7 @@ export class AuthService {
         const nouveau = mRepo.create({
           nom: dto.nom,
           phone,
+          codePays: pays.code,
           password: hashedPassword,
           role: Role.MEMBRE, // forcé côté serveur
           statut: StatutMembre.ACTIF, // forcé côté serveur
@@ -126,6 +149,31 @@ export class AuthService {
   }
 
   // ─────────────────────────────────────────────
+  //  Profil
+  // ─────────────────────────────────────────────
+
+  /**
+   * Membre connecté avec son pays et les moyens de paiement actifs de ce pays
+   * (triés par ordre). Renvoie une instance de `Membre` : les champs
+   * `@Exclude` restent masqués par le sérialiseur.
+   */
+  async profil(membreId: number): Promise<Membre> {
+    const membre = await this.membreRepo.findOne({
+      where: { id: membreId },
+      relations: { pays: { moyensPaiement: true } },
+    });
+    if (!membre) {
+      throw new NotFoundException('Membre introuvable.');
+    }
+    if (membre.pays?.moyensPaiement) {
+      membre.pays.moyensPaiement = membre.pays.moyensPaiement
+        .filter((m) => m.actif)
+        .sort((a, b) => a.ordre - b.ordre);
+    }
+    return membre;
+  }
+
+  // ─────────────────────────────────────────────
   //  Connexion
   // ─────────────────────────────────────────────
 
@@ -135,7 +183,12 @@ export class AuthService {
    * (phone inconnu vs mauvais password).
    */
   async seConnecter(dto: ConnexionDto): Promise<ConnexionResult> {
-    const phone = normaliserPhone(dto.phone);
+    // Pays fermé aux inscriptions : ses membres existants doivent pouvoir se
+    // connecter, d'où `trouver` (et non `trouverActif`).
+    const pays = await this.paysService.trouver(
+      dto.codePays ?? CODE_PAYS_PAR_DEFAUT,
+    );
+    const phone = normaliserPhone(dto.phone, pays);
 
     // Charge le membre avec les colonnes select:false nécessaires à la vérification.
     const membre = await this.membreRepo

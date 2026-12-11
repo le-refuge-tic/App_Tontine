@@ -1,4 +1,17 @@
 /**
+ * Ce que FedaPay doit savoir du pays du membre. L'entité `Pays` convient
+ * telle quelle (mêmes noms de champs).
+ */
+export interface PaysFedapay {
+  /** Code ISO du pays (ex. « BJ »), envoyé comme `country`. */
+  code: string;
+  /** Indicatif (ex. « 229 »), retiré du numéro stocké. */
+  indicatif: string;
+  /** Code ISO de la devise (ex. « XOF »). */
+  codeDevise: string;
+}
+
+/**
  * Paramètres de création d'un payout FedaPay (virement sortant vers Mobile Money).
  */
 export interface CreerPayoutParams {
@@ -6,11 +19,18 @@ export interface CreerPayoutParams {
   description: string;
   /** Référence marchand unique (merchant_reference). */
   referenceUnique: string;
+  /**
+   * Code FedaPay du moyen de paiement choisi (`mode`, ex. « mtn_open »).
+   * Absent : FedaPay détecte l'opérateur à partir du numéro.
+   */
+  mode?: string;
   client: {
     /** Nom complet du membre (prénom + nom). */
     nom: string;
-    /** Numéro de téléphone complet du membre. */
+    /** Numéro de téléphone complet du membre (indicatif + numéro local). */
     phone: string;
+    /** Pays du membre : code pays, indicatif et devise envoyés à FedaPay. */
+    pays: PaysFedapay;
   };
 }
 
@@ -25,9 +45,9 @@ export interface PayoutFedapay {
   idFedapayPayout: string;
   /** 'pending' | 'started' | 'processing' | 'sent' | 'failed' */
   statut: string;
-  /** Frais réels FedaPay (FCFA). */
+  /** Frais réels FedaPay (devise du pays). */
   fees: number;
-  /** Montant réellement transféré (FCFA). */
+  /** Montant réellement transféré (devise du pays). */
   amountTransferred: number;
 }
 
@@ -36,15 +56,17 @@ export interface PayoutFedapay {
  */
 export interface CreerTransactionParams {
   description: string;
-  /** Montant en FCFA, entier strictement positif. */
+  /** Montant dans la devise du pays, entier strictement positif. */
   montant: number;
   /** URL de retour après paiement (callback FedaPay). */
   callbackUrl: string;
   client: {
     /** Nom complet du membre (prénom + nom). */
     nom: string;
-    /** Numéro de téléphone complet du membre. */
+    /** Numéro de téléphone complet du membre (indicatif + numéro local). */
     phone: string;
+    /** Pays du membre : code pays, indicatif et devise envoyés à FedaPay. */
+    pays: PaysFedapay;
   };
 }
 
@@ -64,7 +86,7 @@ export interface TransactionFedapay {
   idFedapay: string;
   /** 'pending' | 'approved' | 'declined' | 'canceled' | 'transferred' */
   statut: string;
-  /** Frais réels FedaPay (FCFA). */
+  /** Frais réels FedaPay (devise du pays). */
   fees: number;
 }
 

@@ -22,7 +22,8 @@ import {
   StatutJourCotisation,
   TypeTransaction,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 import { CreerDepotDto } from './dto/creer-depot.dto';
 
 /** Résultat de la création d'un dépôt. */
@@ -46,6 +47,7 @@ export class DepotService {
     @Inject(FEDAPAY_CLIENT)
     private readonly fedapayClient: IFedapayClient,
     private readonly config: ConfigService,
+    private readonly paysService: PaysService,
   ) {}
 
   /**
@@ -61,6 +63,9 @@ export class DepotService {
    * 7. Générer le lien de paiement.
    */
   async creer(membreId: number, dto: CreerDepotDto): Promise<ResultatDepot> {
+    // Pays du membre : fuseau (jour courant) et informations FedaPay.
+    const pays = await this.paysService.duMembre(membreId);
+
     // ---- 1. Jours à payer ----
     let jourIds: number[];
     let montant: number;
@@ -76,7 +81,7 @@ export class DepotService {
     } else {
       // Dépôt du jour courant.
       const cycleEnCours = await this.cycleService.enCours(membreId);
-      const aujourdhui = dateBeninISO();
+      const aujourdhui = dateLocaleISO(pays.fuseau);
       const jourAujourdhui = cycleEnCours.jours.find(
         (j) =>
           j.datePrevue === aujourdhui &&
@@ -145,7 +150,7 @@ export class DepotService {
     const montantTotal = montant + fraisFedapay;
 
     // ---- 4. Créer la Transaction en base ----
-    const dateStr = dateBeninISO().replace(/-/g, '');
+    const dateStr = dateLocaleISO(pays.fuseau).replace(/-/g, '');
     const referenceUnique = `TX-${membreId}-${dateStr}-${randomUUID().slice(0, 8)}`;
 
     const membre = await this.membreRepo.findOneBy({ id: membreId });
@@ -176,7 +181,7 @@ export class DepotService {
         description: 'Cotisation Le Refuge',
         montant: montantTotal,
         callbackUrl,
-        client: { nom: membre.nom, phone: membre.phone },
+        client: { nom: membre.nom, phone: membre.phone, pays },
       });
       idFedapay = resultat.idFedapay;
     } catch (err: unknown) {

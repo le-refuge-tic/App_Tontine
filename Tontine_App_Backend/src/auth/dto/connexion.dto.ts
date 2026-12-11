@@ -1,12 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, Length } from 'class-validator';
 
 /** Corps de la requête POST /auth/connexion. */
 export class ConnexionDto {
   @ApiProperty({
     example: '0197000000',
     description:
-      'Numéro béninois : 10 chiffres locaux (0197000000) ou 13 avec préfixe (2290197000000).',
+      'Numéro local (ex. Bénin : 0197000000) ou avec indicatif (2290197000000). La longueur dépend du pays.',
   })
   @IsString()
   phone!: string;
@@ -14,4 +14,13 @@ export class ConnexionDto {
   @ApiProperty()
   @IsString()
   password!: string;
+  @ApiPropertyOptional({
+    example: 'BJ',
+    description:
+      "Code ISO du pays (voir GET /pays). Facultatif : « BJ » par défaut, pour les anciennes versions de l'application.",
+  })
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  codePays?: string;
 }

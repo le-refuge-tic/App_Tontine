@@ -2,6 +2,8 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   OneToOne,
   PrimaryGeneratedColumn,
@@ -17,6 +19,7 @@ import { Notification } from '../../notification/entities/notification.entity';
 import { Pret } from '../../pret/entities/pret.entity';
 import { Garantie } from '../../garantie/entities/garantie.entity';
 import { JetonRafraichissement } from '../../jeton-rafraichissement/entities/jeton-rafraichissement.entity';
+import { Pays } from '../../pays/entities/pays.entity';
 
 /**
  * Membre de la tontine. Le mot de passe et le code de retrait sont hachés
@@ -50,6 +53,17 @@ export class Membre {
 
   @CreateDateColumn({ type: 'timestamptz' })
   dateInscription!: Date;
+
+  /**
+   * Pays du membre (code ISO, ex. « BJ »). Fixé à l'inscription : le membre
+   * ne change pas de pays (seul un administrateur pourrait le faire).
+   */
+  @Column({ type: 'varchar', length: 2 })
+  codePays!: string;
+
+  @ManyToOne(() => Pays, { nullable: false })
+  @JoinColumn({ name: 'code_pays' })
+  pays?: Pays;
 
   // ---- Colonnes techniques anti-bruteforce (jamais dans les réponses) ----
 

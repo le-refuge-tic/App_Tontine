@@ -10,7 +10,12 @@ import {
   StatutJourCotisation,
   StatutSouscription,
 } from '../common/enums';
-import { dateBeninISO } from '../common/utils/dates.util';
+import { dateLocaleISO } from '../common/utils/dates.util';
+import {
+  fournisseurPaysServiceFaux,
+  PAYS_TEST,
+  paysServiceFaux,
+} from '../pays/pays-service.faux';
 
 const CYCLE_REPO_TOKEN = `${Cycle.name}Repository`;
 const JOUR_REPO_TOKEN = `${JourCotisation.name}Repository`;
@@ -95,6 +100,7 @@ describe('CycleService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         CycleService,
         { provide: CYCLE_REPO_TOKEN, useValue: cycleRepo },
         { provide: JOUR_REPO_TOKEN, useValue: jourRepo },
@@ -107,6 +113,42 @@ describe('CycleService', () => {
   // ─── Clôture ──────────────────────────────────────────────────────────────
 
   describe('cloturerEchus', () => {
+    it('chaque pays est traité avec sa propre date locale (fuseau)', async () => {
+      // 30 nov 23h30 UTC : déjà le 1er déc à Porto-Novo (UTC+1), encore le
+      // 30 nov à Abidjan (UTC+0).
+      jest.useFakeTimers({ now: new Date('2026-11-30T23:30:00Z') });
+      const cote = { ...PAYS_TEST, code: 'CI', fuseau: 'Africa/Abidjan' };
+      const espion = jest
+        .spyOn(paysServiceFaux, 'listerTous')
+        .mockResolvedValueOnce([PAYS_TEST, cote]);
+      cycleRepo.findOne.mockResolvedValue(null);
+
+      try {
+        await service.cloturerEchus();
+      } finally {
+        jest.useRealTimers();
+        espion.mockRestore();
+      }
+
+      type Appel = [
+        {
+          where: {
+            dateFin: { value: string };
+            souscription: { membre: { codePays: string } };
+          };
+        },
+      ];
+      const appels = cycleRepo.findOne.mock.calls as Appel[];
+      const parPays = appels.map(([o]) => [
+        o.where.souscription.membre.codePays,
+        o.where.dateFin.value,
+      ]);
+      expect(parPays).toEqual([
+        ['BJ', '2026-12-01'],
+        ['CI', '2026-11-30'],
+      ]);
+    });
+
     it('passe les jours « à payer » à « perdu » et clôture le cycle', async () => {
       cycleRepo.findOne
         .mockResolvedValueOnce(cycleEchu())
@@ -257,7 +299,7 @@ describe('CycleService', () => {
     });
 
     it('accepte un jour « à payer » déjà échu', async () => {
-      const aujourdhui = dateBeninISO();
+      const aujourdhui = dateLocaleISO('Africa/Porto-Novo');
       const passe = aujourdhui.slice(0, 8) + '01'; // début du mois courant (≤ aujourd'hui)
       const jourEchu = Object.assign(new JourCotisation(), {
         id: 5,

@@ -47,6 +47,7 @@ import {
   TypeEcriture,
   TypeTransaction,
 } from '../common/enums';
+import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
 
 // ─── Tokens TypeORM ───────────────────────────────────────────────────────────
 const RETRAIT_REPO = `${RetraitEpargne.name}Repository`;
@@ -201,6 +202,7 @@ describe('RetraitEpargneService', () => {
     const module: TestingModule = await Test.createTestingModule({
       imports: [JwtModule.register({ secret: JWT_SECRET })],
       providers: [
+        fournisseurPaysServiceFaux,
         RetraitEpargneService,
         { provide: RETRAIT_REPO, useValue: {} },
         { provide: EPARGNE_REPO, useValue: {} },
@@ -475,6 +477,7 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         TransactionService,
         { provide: `${Transaction.name}Repository`, useValue: txRepoMock },
         { provide: FEDAPAY_CLIENT, useValue: fedapayFaux },

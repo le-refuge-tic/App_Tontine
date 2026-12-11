@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { TypeEcriture, SensEcriture } from '../common/enums';
-import { moisPortoNovo } from '../common/utils/dates.util';
+import { PaysService } from '../pays/pays.service';
 
 export interface TotauxRapport {
   cotise: number;
@@ -46,6 +46,7 @@ export class RapportService {
   constructor(
     @InjectRepository(EcritureComptable)
     private readonly ecritureRepo: Repository<EcritureComptable>,
+    private readonly paysService: PaysService,
   ) {}
 
   /**
@@ -54,8 +55,8 @@ export class RapportService {
    * Regroupement par mois :
    * - Écriture avec cycle  → classée dans le mois de `cycle.date_debut`.
    * - Écriture sans cycle  → classée dans le mois de `e.date` converti en
-   *   Africa/Porto-Novo (UTC+1 fixe). La colonne `date` est `timestamptz` :
-   *   l'expression SQL `e.date AT TIME ZONE 'Africa/Porto-Novo'` suffit pour
+   *   fuseau du pays du membre. La colonne `date` est `timestamptz` :
+   *   l'expression SQL `e.date AT TIME ZONE :fuseau` suffit pour
    *   obtenir l'heure locale (pas besoin du double-cast UTC nécessaire avec
    *   `timestamp` sans fuseau).
    *
@@ -74,6 +75,7 @@ export class RapportService {
       );
     }
 
+    const fuseau = await this.paysService.fuseauDuMembre(membreId);
     const qb = this.ecritureRepo
       .createQueryBuilder('e')
       .leftJoinAndSelect('e.cycle', 'cycle')
@@ -83,15 +85,15 @@ export class RapportService {
       .andWhere(
         // Écriture avec cycle → mois du début de cycle.
         //   date_debut est de type DATE : il faut caster en TEXT avant LIKE.
-        // Écriture sans cycle → mois de e.date converti en Africa/Porto-Novo.
+        // Écriture sans cycle → mois de e.date converti au fuseau du membre.
         //   La colonne `date` est TIMESTAMPTZ : AT TIME ZONE renvoie un TIMESTAMP
         //   local (sans fuseau). TO_CHAR extrait ensuite AAAA-MM.
         `(
           (cycle.id IS NOT NULL AND CAST(cycle.date_debut AS text) LIKE :moisLike)
           OR
-          (cycle.id IS NULL AND TO_CHAR(e.date AT TIME ZONE 'Africa/Porto-Novo', 'YYYY-MM') = :mois)
+          (cycle.id IS NULL AND TO_CHAR(e.date AT TIME ZONE :fuseau, 'YYYY-MM') = :mois)
         )`,
-        { moisLike: `${mois}-%`, mois },
+        { moisLike: `${mois}-%`, mois, fuseau },
       )
       .orderBy('e.date', 'DESC');
 
@@ -158,16 +160,5 @@ export class RapportService {
     };
 
     return { mois, ecritures: ecrituresAvecProjet, totaux };
-  }
-
-  /**
-   * Alias exposé pour faciliter les tests unitaires : calcule le mois
-   * Africa/Porto-Novo d'un instant donné, au format `AAAA-MM`.
-   *
-   * C'est la contrepartie TypeScript de l'expression SQL
-   * `TO_CHAR(e.date AT TIME ZONE 'Africa/Porto-Novo', 'YYYY-MM')`.
-   */
-  moisPortoNovo(date: Date): string {
-    return moisPortoNovo(date);
   }
 }

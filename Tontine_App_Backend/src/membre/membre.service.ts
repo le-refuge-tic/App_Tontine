@@ -52,6 +52,7 @@ export class MembreService {
   async creerAvecPortefeuille(
     nom: string,
     phone: string,
+    codePays: string,
     hashedPassword: string,
     role: Role = Role.MEMBRE,
     statut: StatutMembre = StatutMembre.ACTIF,
@@ -63,6 +64,7 @@ export class MembreService {
       const membre = mRepo.create({
         nom,
         phone,
+        codePays,
         password: hashedPassword,
         role,
         statut,

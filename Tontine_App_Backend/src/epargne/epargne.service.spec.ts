@@ -47,6 +47,7 @@ import { plainToClass } from 'class-transformer';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { ApercuRetraitDto } from '../common/dto/apercu-retrait.dto';
 import { calculerRetraitAvecRetenue } from '../common/utils/retrait.util';
+import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
 
 // ─── Tokens TypeORM ───────────────────────────────────────────────────────────
 const EPARGNE_REPO = `${Epargne.name}Repository`;
@@ -138,6 +139,7 @@ describe('EpargneService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         EpargneService,
         { provide: EPARGNE_REPO, useValue: epargneRepoMock },
         { provide: TX_REPO, useValue: txRepoMock },
@@ -779,6 +781,7 @@ describe('TransactionService.confirmerDepotEpargne', () => {
     fedapayFaux.definirFees(0);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         TransactionService,
         {
           provide: `${Transaction.name}Repository`,
@@ -1218,6 +1221,7 @@ describe('WebhookFedapayService : idFedapay inconnu → ignoré, retourne 200', 
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        fournisseurPaysServiceFaux,
         WebhookFedapayService,
         TransactionService,
         {

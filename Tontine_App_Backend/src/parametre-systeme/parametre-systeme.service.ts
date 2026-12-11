@@ -47,8 +47,14 @@ export class ParametreSystemeService {
   /**
    * Renvoie la valeur d'un paramètre convertie en nombre. Lève une erreur
    * claire si la clé est absente ou si la valeur n'est pas numérique.
+   *
+   * `_codePays` : réservé pour un futur jeu de paramètres par pays. Décision
+   * du 11/12/2026 : un seul jeu pour tous les pays, le pays est donc ignoré.
+   * Pour passer à un jeu par pays, seule cette méthode (et `getString`) et une
+   * migration (colonne `code_pays` dans `parametres_systeme`) changeront :
+   * chercher d'abord la valeur du pays, sinon la valeur générale.
    */
-  async getNumber(cle: string): Promise<number> {
+  async getNumber(cle: string, _codePays?: string): Promise<number> {
     const param = await this.repo.findOneBy({ cle });
     if (!param) {
       throw new Error(`Paramètre système introuvable : « ${cle} ».`);
@@ -64,9 +70,9 @@ export class ParametreSystemeService {
 
   /**
    * Renvoie la valeur (chaîne) d'un paramètre. Lève une erreur claire si la
-   * clé est absente.
+   * clé est absente. `_codePays` : voir `getNumber`.
    */
-  async getString(cle: string): Promise<string> {
+  async getString(cle: string, _codePays?: string): Promise<string> {
     const param = await this.repo.findOneBy({ cle });
     if (!param) {
       throw new Error(`Paramètre système introuvable : « ${cle} ».`);

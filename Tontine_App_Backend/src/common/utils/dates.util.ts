@@ -1,42 +1,10 @@
 /**
- * Utilitaires de date pour le fuseau du Bénin (UTC+1, sans heure d'été).
- *
- * Toutes les dates de cotisation sont manipulées en `YYYY-MM-DD` (chaînes,
- * colonnes SQL `date`). Aucun objet `Date` porteur de fuseau n'est exposé : on
- * calcule l'instant courant en UTC, on ajoute 1 heure (décalage Bénin), puis on
- * lit les composants en UTC. Le résultat est insensible au fuseau du serveur.
+ * Utilitaires de date. Les dates de cotisation sont manipulées en
+ * `YYYY-MM-DD` (chaînes, colonnes SQL `date`), dans le **fuseau du pays du
+ * membre** (ex. « Africa/Porto-Novo », « Africa/Abidjan »). Le fuseau vient de
+ * la table `pays` : aucun fuseau n'est écrit en dur ici. Le résultat ne dépend
+ * pas du fuseau du serveur.
  */
-
-/**
- * Retourne le mois calendaire d'un instant donné dans le fuseau Africa/Porto-Novo
- * (UTC+1 fixe, pas d'heure d'été), au format `AAAA-MM`.
- *
- * Cette fonction est la contrepartie TypeScript de l'expression SQL
- * `TO_CHAR(e.date AT TIME ZONE 'Africa/Porto-Novo', 'YYYY-MM')`.
- * Elle permet de tester la logique de regroupement sans base de données.
- *
- * @example
- * // 2026-11-30 22:30 UTC  →  2026-11-30 23:30 Porto-Novo  →  "2026-11"
- * moisPortoNovo(new Date('2026-11-30T22:30:00Z')) // "2026-11"
- *
- * // 2026-11-30 23:30 UTC  →  2026-12-01 00:30 Porto-Novo  →  "2026-12"
- * moisPortoNovo(new Date('2026-11-30T23:30:00Z')) // "2026-12"
- */
-export function moisPortoNovo(instant: Date): string {
-  // Africa/Porto-Novo = UTC+1 fixe (pas d'heure d'été).
-  // On utilise Intl.DateTimeFormat pour être robuste vis-à-vis des variations
-  // de timezone du serveur Node.js.
-  const formatter = new Intl.DateTimeFormat('fr-CA', {
-    timeZone: 'Africa/Porto-Novo',
-    year: 'numeric',
-    month: '2-digit',
-  });
-  // fr-CA produit "AAAA-MM" directement.
-  return formatter.format(instant);
-}
-
-/** Décalage horaire du Bénin par rapport à UTC, en minutes (UTC+1). */
-export const DECALAGE_BENIN_MINUTES = 60;
 
 /** Composants date (mois 0-indexé, convention JS). */
 export interface ComposantsDate {
@@ -45,15 +13,44 @@ export interface ComposantsDate {
   jour: number;
 }
 
-/** Date du jour au Bénin, au format `YYYY-MM-DD`. */
-export function dateBeninISO(instant: Date = new Date()): string {
-  const benin = new Date(instant.getTime() + DECALAGE_BENIN_MINUTES * 60_000);
-  return benin.toISOString().slice(0, 10);
+/**
+ * Date d'un instant dans un fuseau donné, au format `YYYY-MM-DD`.
+ *
+ * @example
+ * // 2026-11-30 23:30 UTC : déjà le 1er décembre à Porto-Novo (UTC+1),
+ * // encore le 30 novembre à Abidjan (UTC+0).
+ * dateLocaleISO('Africa/Porto-Novo', new Date('2026-11-30T23:30:00Z')) // "2026-12-01"
+ * dateLocaleISO('Africa/Abidjan', new Date('2026-11-30T23:30:00Z'))    // "2026-11-30"
+ */
+export function dateLocaleISO(
+  fuseau: string,
+  instant: Date = new Date(),
+): string {
+  const parties = new Intl.DateTimeFormat('en-US', {
+    timeZone: fuseau,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(instant);
+  const lire = (type: Intl.DateTimeFormatPartTypes): string =>
+    parties.find((p) => p.type === type)?.value ?? '';
+  return `${lire('year')}-${lire('month')}-${lire('day')}`;
 }
 
-/** Composants (année, mois 0-indexé, jour) de la date du jour au Bénin. */
-export function aujourdhuiBenin(instant: Date = new Date()): ComposantsDate {
-  return decomposerISO(dateBeninISO(instant));
+/** Composants (année, mois 0-indexé, jour) de la date du jour dans un fuseau. */
+export function aujourdhuiLocal(
+  fuseau: string,
+  instant: Date = new Date(),
+): ComposantsDate {
+  return decomposerISO(dateLocaleISO(fuseau, instant));
+}
+
+/**
+ * Mois calendaire d'un instant dans un fuseau, au format `AAAA-MM`.
+ * Contrepartie TypeScript de `TO_CHAR(e.date AT TIME ZONE :fuseau, 'YYYY-MM')`.
+ */
+export function moisLocal(fuseau: string, instant: Date = new Date()): string {
+  return dateLocaleISO(fuseau, instant).slice(0, 7);
 }
 
 /**
