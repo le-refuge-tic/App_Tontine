@@ -44,6 +44,43 @@ export type TypeNotification = "rappel_paiement" | "retrait_effectue";
 export type Role = "membre" | "admin";
 export type StatutMembre = "actif" | "suspendu" | "cloture";
 
+/** Moyen de paiement d'un pays (GET /pays, GET /auth/moi). */
+export interface MoyenPaiement {
+  id: number;
+  codePays: string;
+  /** Fournisseur de paiement (ex. « fedapay »). */
+  fournisseur: string;
+  /** Code envoyé au fournisseur (ex. « mtn_open »). */
+  code: string;
+  /** Nom affiché (ex. « MTN Mobile Money »). */
+  libelle: string;
+  /** Sert aux dépôts. */
+  collecte: boolean;
+  /** Sert aux retraits. */
+  retrait: boolean;
+  actif: boolean;
+  ordre: number;
+}
+
+/** Pays (GET /pays). Toute la configuration vient du serveur. */
+export interface Pays {
+  /** Code ISO (ex. « BJ »). */
+  code: string;
+  nom: string;
+  /** Indicatif téléphonique sans « + » (ex. « 229 »). */
+  indicatif: string;
+  /** Nombre de chiffres du numéro local (sans l'indicatif). */
+  longueurNumero: number;
+  /** Fuseau horaire IANA (ex. « Africa/Porto-Novo »). */
+  fuseau: string;
+  /** Code de la devise (ex. « XOF »). */
+  codeDevise: string;
+  /** Symbole affiché (ex. « FCFA »). */
+  symboleDevise: string;
+  actif: boolean;
+  moyensPaiement?: MoyenPaiement[];
+}
+
 export interface Membre {
   id: number;
   nom: string;
@@ -51,6 +88,10 @@ export interface Membre {
   role: Role;
   statut: StatutMembre;
   dateInscription: string; // ISO UTC
+  /** Pays du membre (code ISO), fixé à l'inscription. */
+  codePays?: string;
+  /** Pays et moyens de paiement actifs (renvoyé par GET /auth/moi). */
+  pays?: Pays;
 }
 
 export interface Souscription {

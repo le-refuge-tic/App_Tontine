@@ -23,3 +23,4 @@ export * as retraits from "./retraits";
 export * as rapport from "./rapport";
 export * as epargnes from "./epargnes";
 export * as dev from "./dev";
+export * as pays from "./pays";

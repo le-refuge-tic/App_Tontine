@@ -14,7 +14,6 @@ import { CarteApercuRetrait } from "@/components/CarteApercuRetrait";
 import { CarteSquelette } from "@/components/Squelette";
 import {
   AvertissementRetrait,
-  CarteMoyenPaiement,
   CarteSoldeRetrait,
   ChoixModeRetrait,
   type ModeRetrait,
@@ -22,7 +21,7 @@ import {
 import { useToast } from "@/components/Toast";
 import { SqueletteSoldeRetrait } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
-import { DELAI_APERCU_RETRAIT_MS, MOYEN_PAIEMENT } from "@/constants/app";
+import { DELAI_APERCU_RETRAIT_MS } from "@/constants/app";
 import {
   LIB_APERCU_COTISATION_ANTICIPE,
   LIB_APERCU_COTISATION_ARGENT_LIBRE,
@@ -44,8 +43,10 @@ import {
 import { useApercuRetraitCotisation, useTableauDeBord, useDemanderRetrait } from "@/hooks/useRequetes";
 import { useValeurDifferee } from "@/hooks/useValeurDifferee";
 import { useFluxRetrait } from "@/hooks/useFluxRetrait";
-import { formaterFCFA } from "@/utils/formaterFCFA";
-import { dateJourBeninISO, formaterDateCourte } from "@/utils/dates";
+import { useMoyenRetrait } from "@/hooks/useMoyensPaiement";
+import { SelecteurMoyenPaiement } from "@/components/SelecteurMoyenPaiement";
+import { formaterMontant } from "@/utils/formaterMontant";
+import { dateJourLocalISO, formaterDateCourte } from "@/utils/dates";
 import { cleDemandeRetrait, versDemandeRetrait } from "@/utils/demandeRetrait";
 import type { ApercuRetraitCotisation } from "@/api/types";
 
@@ -57,7 +58,7 @@ function messageTauxCotisation(apercu: ApercuRetraitCotisation | undefined, taux
   if (apercu?.estAnticipe) {
     return LIB_APERCU_COTISATION_ANTICIPE(taux, apercu.dateEcheance ? formaterDateCourte(apercu.dateEcheance) : "");
   }
-  const cycleNonTermine = apercu?.dateEcheance != null && dateJourBeninISO() < apercu.dateEcheance;
+  const cycleNonTermine = apercu?.dateEcheance != null && dateJourLocalISO() < apercu.dateEcheance;
   return cycleNonTermine ? LIB_APERCU_COTISATION_ARGENT_LIBRE : LIB_APERCU_COTISATION_A_TERME;
 }
 
@@ -81,9 +82,15 @@ export default function Retirer() {
   const apercuQ = useApercuRetraitCotisation(versDemandeRetrait(cleDifferee));
   const apercuAJour = cleDifferee === cleSaisie && !apercuQ.isFetching ? apercuQ.data : undefined;
 
-  const flux = useFluxRetrait((jetonRetrait) =>
-    demanderRetrait.mutateAsync(mode === "tout" ? { total: true, jetonRetrait } : { montant, jetonRetrait }),
-  );
+  const moyen = useMoyenRetrait();
+  const flux = useFluxRetrait(async (jetonRetrait) => {
+    const moyenPaiementId = moyen.moyenChoisi?.id;
+    const res = await demanderRetrait.mutateAsync(
+      mode === "tout" ? { total: true, jetonRetrait, moyenPaiementId } : { montant, jetonRetrait, moyenPaiementId },
+    );
+    moyen.memoriser();
+    return res;
+  });
 
   const lancerRetrait = () => {
     if (!montantValide) {
@@ -104,7 +111,14 @@ export default function Retirer() {
 
   if (flux.etat !== "formulaire") {
     return (
-      <EtatsRetrait etat={flux.etat} transaction={flux.transaction} messageEchec={flux.messageEchec} onFermer={recommencer} onReessayer={recommencer} />
+      <EtatsRetrait
+        etat={flux.etat}
+        transaction={flux.transaction}
+        messageEchec={flux.messageEchec}
+        nomMoyen={moyen.nomMoyen}
+        onFermer={recommencer}
+        onReessayer={recommencer}
+      />
     );
   }
 
@@ -140,7 +154,7 @@ export default function Retirer() {
             <CarteSoldeRetrait
               libelle={LIB_MONTANT_RETIRABLE}
               montant={retirable}
-              detail={fondsVerrouille > 0 ? LIB_FONDS_VERROUILLE_DETAIL(formaterFCFA(fondsVerrouille)) : undefined}
+              detail={fondsVerrouille > 0 ? LIB_FONDS_VERROUILLE_DETAIL(formaterMontant(fondsVerrouille)) : undefined}
             />
           </Animated.View>
 
@@ -175,10 +189,10 @@ export default function Retirer() {
             />
           </Animated.View>
 
-          <CarteMoyenPaiement />
+          <SelecteurMoyenPaiement choix={moyen} />
 
           <Bouton
-            libelle={LIB_RETIRER_VERS(MOYEN_PAIEMENT)}
+            libelle={LIB_RETIRER_VERS(moyen.nomMoyen)}
             onPress={lancerRetrait}
             desactive={!montantValide || !apercuAJour?.estRealisable}
             chargement={demanderRetrait.isPending || flux.verificationEnCours}
@@ -195,9 +209,9 @@ export default function Retirer() {
         onComplet={flux.surCode}
         resume={
           apercuAJour
-            ? LIB_RESUME_RETRAIT_NET(formaterFCFA(apercuAJour.montant), formaterFCFA(apercuAJour.netEstime))
+            ? LIB_RESUME_RETRAIT_NET(formaterMontant(apercuAJour.montant), formaterMontant(apercuAJour.netEstime))
             : montantAffiche > 0
-              ? LIB_RESUME_RETRAIT(formaterFCFA(montantAffiche))
+              ? LIB_RESUME_RETRAIT(formaterMontant(montantAffiche))
               : undefined
         }
       />

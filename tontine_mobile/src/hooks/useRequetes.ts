@@ -17,6 +17,7 @@ import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
   moi: ["auth", "moi"] as const,
+  pays: ["pays"] as const,
   souscriptionActive: ["souscription", "active"] as const,
   tableauBord: ["tableauBord"] as const,
   cycleEnCours: ["cycle", "enCours"] as const,
@@ -203,8 +204,7 @@ export function useLancerDepot() {
 export function useDemanderRetrait() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: (params: { montant?: number; total?: boolean; jetonRetrait: string }) =>
-      retraits.demanderRetrait(params),
+    mutationFn: (params: retraits.ParamsRetrait) => retraits.demanderRetrait(params),
     onSuccess: () => invalider(),
   });
 }
@@ -285,11 +285,13 @@ export function useRetirerEpargne() {
       id,
       demande,
       jetonRetrait,
+      moyenPaiementId,
     }: {
       id: number;
       demande: DemandeRetraitEpargne;
       jetonRetrait: string;
-    }) => epargnes.retirerEpargne(id, demande, jetonRetrait),
+      moyenPaiementId?: number;
+    }) => epargnes.retirerEpargne(id, demande, jetonRetrait, moyenPaiementId),
     onSuccess: () => invalider(),
   });
 }

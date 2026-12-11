@@ -10,7 +10,7 @@ import {
   LIB_ONGLET_RETIRER,
   LIB_SOLDE_COTISE,
 } from "@/constants/libelles";
-import { hapticLeger } from "@/utils/haptics";
+import { avecHapticLeger, hapticLeger } from "@/utils/haptics";
 import { BarreProgression } from "./BarreProgression";
 import { Icone, type NomIcone } from "./Icone";
 import { MontantMasquable } from "./MontantMasquable";
@@ -112,11 +112,10 @@ function BoutonHero({
   return (
     <Pressable
       disabled={desactive}
-      onPress={onPress}
+      onPress={() => avecHapticLeger(onPress)}
       onPressIn={() => {
         if (desactive) return;
         echelle.set(withSpring(0.96, { damping: 18, stiffness: 320 }));
-        hapticLeger();
       }}
       onPressOut={() => {
         echelle.set(withSpring(1, { damping: 18, stiffness: 320 }));

@@ -1,9 +1,9 @@
-export { formaterFCFA } from "./formaterFCFA";
+export { formaterMontant } from "./formaterMontant";
 export {
-  maintenantBenin,
+  maintenant,
   maintenantComposants,
   composantsDepuisIso,
-  dateJourBeninISO,
+  dateJourLocalISO,
   jourAujourdhuiNumero,
   formaterDateCourte,
   formaterMoisAnnee,
@@ -15,7 +15,8 @@ export {
 } from "./dates";
 export {
   normaliserTelephonePourEnvoi,
-  validerTelephoneBenin,
+  validerTelephone,
+  exempleTelephone,
   chiffresLocauxSaisis,
   formaterTelephoneAffichage,
 } from "./telephone";

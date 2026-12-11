@@ -1,3 +1,4 @@
+import { MentionFrais } from "@/components/ElementsRetrait";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -32,8 +33,8 @@ import {
 } from "@/constants/libelles";
 import { useCycleEnCours, useJoursRattrapables, useLancerDepot, useInvaliderDonnees } from "@/hooks/useRequetes";
 import { transactions, ErreurApi } from "@/api";
-import { formaterFCFA } from "@/utils/formaterFCFA";
-import { dateJourBeninISO } from "@/utils/dates";
+import { formaterMontant } from "@/utils/formaterMontant";
+import { dateJourLocalISO } from "@/utils/dates";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
 import type { Transaction } from "@/api/types";
 
@@ -62,7 +63,7 @@ export default function Cotiser() {
     [],
   );
 
-  const aujourdhui = dateJourBeninISO();
+  const aujourdhui = dateJourLocalISO();
   const jours = cycle.data?.jours ?? [];
   const jourDuJour = jours.find((j) => j.datePrevue === aujourdhui);
   const montantJour = jourDuJour?.montantDu ?? cycle.data?.miseBase ?? 0;
@@ -204,7 +205,7 @@ export default function Cotiser() {
               </View>
               <View style={styles.montantTextes}>
                 <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_MONTANT_DU_JOUR}</Text>
-                <Text style={[theme.typographie.montantGrand, styles.textePrimaire]}>{formaterFCFA(montantJour)}</Text>
+                <Text style={[theme.typographie.montantGrand, styles.textePrimaire]}>{formaterMontant(montantJour)}</Text>
               </View>
             </Carte>
           )}
@@ -246,7 +247,7 @@ export default function Cotiser() {
                   {LIB_TOTAL_RATTRAPAGE}
                 </Text>
                 <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
-                  {formaterFCFA(totalSelectionne)}
+                  {formaterMontant(totalSelectionne)}
                 </Text>
               </View>
             </Carte>
@@ -254,11 +255,12 @@ export default function Cotiser() {
         ) : null}
 
         <Bouton
-          libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterFCFA(montantAPayer)) : LIB_PAYER}
+          libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterMontant(montantAPayer)) : LIB_PAYER}
           onPress={payer}
           chargement={lancerDepot.isPending}
           iconeGauche="card-outline"
         />
+        <MentionFrais />
 
         {/* Jours à rattraper (cycles précédents) : sous le bouton pour qu'il
             reste visible sans défiler ; le total du bouton suit la sélection. */}

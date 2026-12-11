@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { theme } from "@/theme";
-import { hapticLeger } from "@/utils/haptics";
+import { avecHapticLeger } from "@/utils/haptics";
 
 interface Props {
   children: ReactNode;
@@ -33,11 +33,8 @@ export function Carte({ children, onPress, accessibilityLabel, elevee = false, s
 
   return (
     <Pressable
-      onPress={onPress}
-      onPressIn={() => {
-        echelle.set(withSpring(0.98, RESSORT));
-        hapticLeger();
-      }}
+      onPress={() => avecHapticLeger(onPress)}
+      onPressIn={() => echelle.set(withSpring(0.98, RESSORT))}
       onPressOut={() => echelle.set(withSpring(1, RESSORT))}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

@@ -1,3 +1,4 @@
+import { symboleDeviseCourant } from "@/utils/paysCourant";
 import { StyleSheet, type ViewStyle } from "react-native";
 import { theme } from "@/theme";
 import { Champ } from "./Champ";
@@ -20,7 +21,7 @@ interface ChampMontantProps {
 }
 
 /**
- * Saisie d'un montant entier en FCFA : clavier numérique, milliers séparés
+ * Saisie d'un montant entier dans la devise du membre : clavier numérique, milliers séparés
  * pendant la frappe (« 15 000 F »). La valeur transmise reste les chiffres seuls.
  */
 export function ChampMontant({ label, valeur, onChange, placeholder, erreur, style }: ChampMontantProps) {
@@ -32,7 +33,7 @@ export function ChampMontant({ label, valeur, onChange, placeholder, erreur, sty
       clavier="number-pad"
       placeholder={placeholder}
       erreur={erreur}
-      suffixe="F"
+      suffixe={symboleDeviseCourant()}
       styleTexte={styles.texte}
       style={style}
     />

@@ -7,11 +7,26 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { auth, getRefreshToken, effacerJetons, definirRappelSessionPerdue } from "@/api";
 import { EST_MODE_DEMO } from "@/constants/env";
+import { DELAI_RELANCE_MOI_INITIAL_MS, DELAI_RELANCE_MOI_MAX_MS } from "@/constants/app";
 import { membreDemo } from "@/api/fixtures";
-import type { Membre } from "@/api/types";
+import type { Membre, Pays } from "@/api/types";
+import { definirPaysCourant, restaurerPaysCourant } from "@/utils/paysCourant";
+import { enregistrerDernierPays } from "@/utils/preferencesLocales";
+
+/** Identifiants de connexion, avec le pays choisi (voir GET /pays). */
+export interface ParamsConnexion {
+  phone: string;
+  password: string;
+  pays: Pays;
+}
+
+export interface ParamsInscription extends ParamsConnexion {
+  nom: string;
+}
 
 /**
  * État de la session :
@@ -31,8 +46,8 @@ interface AuthContextType {
   estAuthentifie: boolean;
   /** @deprecated Utiliser etatSession === "chargement" */
   estEnChargement: boolean;
-  seConnecter: (params: { phone: string; password: string }) => Promise<void>;
-  sInscrire: (params: { nom: string; phone: string; password: string }) => Promise<void>;
+  seConnecter: (params: ParamsConnexion) => Promise<void>;
+  sInscrire: (params: ParamsInscription) => Promise<void>;
   seDeconnecter: () => Promise<void>;
   rafraichirMembre: () => Promise<void>;
 }
@@ -43,6 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [membre, setMembre] = useState<Membre | null>(null);
   const [etatSession, setEtatSession] = useState<EtatSession>("chargement");
   const queryClient = useQueryClient();
+
+  /** Garde le membre et applique la devise et le fuseau de son pays. */
+  const appliquerMembre = useCallback((m: Membre) => {
+    if (m.pays) definirPaysCourant(m.pays);
+    setMembre(m);
+  }, []);
 
   const perdreSession = useCallback(() => {
     setMembre(null);
@@ -63,11 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Mode démo : connecté immédiatement, pas de réseau.
       if (EST_MODE_DEMO) {
         if (actif) {
-          setMembre(membreDemo);
+          appliquerMembre(membreDemo);
           setEtatSession("connecte");
         }
         return;
       }
+
+      // Devise et fuseau du dernier pays connu, en attendant le serveur.
+      await restaurerPaysCourant();
 
       // 1. Lecture locale des jetons (expo-secure-store, synchrone via getItem
       //    ou rapide via getItemAsync).
@@ -84,43 +108,95 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       //    avec les squelettes pendant que la validation réseau se fait.
       if (actif) setEtatSession("connecte");
 
-      // 3. Validation réseau en arrière-plan (GET /auth/moi, avec rafraîchissement
-      //    automatique si le accessToken est expiré).
-      try {
-        const moi = await auth.obtenirMoi();
-        if (actif) setMembre(moi);
-      } catch {
-        // GET /auth/moi a échoué même après tentative de rafraîchissement.
-        // Deux cas possibles :
-        // a) Pas de réseau : on garde etatSession = "connecte" et membre = null.
-        //    L'utilisateur verra les squelettes et pourra réessayer.
-        // b) Jetons définitivement invalides (détectés par le client fetch qui
-        //    appelle déjà perdreSession via definirRappelSessionPerdue).
-        //    Dans ce cas perdreSession a déjà mis etatSession = "deconnecte".
-        //
-        // On ne force pas la déconnexion ici pour ne pas déconnecter sur une
-        // simple coupure réseau temporaire.
-      }
+      // 3. Le membre (GET /auth/moi) est chargé par l'effet ci-dessous, qui
+      //    réessaie tant qu'il n'a pas réussi.
     })();
 
     return () => {
       actif = false;
     };
-  }, []);
+  }, [appliquerMembre]);
 
-  const seConnecter = useCallback(async (params: { phone: string; password: string }) => {
-    const res = await auth.connecter(params);
-    setMembre(res.membre);
-    setEtatSession("connecte");
-  }, []);
+  // Connecté mais membre inconnu (serveur endormi, pas de réseau au démarrage) :
+  // on redemande GET /auth/moi avec un délai croissant, et tout de suite quand
+  // l'application revient au premier plan. S'arrête dès que le membre est
+  // chargé ou que la session est perdue (jetons invalides → perdreSession).
+  // On ne déconnecte pas sur une simple coupure réseau.
+  const membreManquant = etatSession === "connecte" && membre === null && !EST_MODE_DEMO;
+  useEffect(() => {
+    if (!membreManquant) return;
+    let actif = true;
+    let enCours = false;
+    let delai = DELAI_RELANCE_MOI_INITIAL_MS;
+    let minuteur: ReturnType<typeof setTimeout> | null = null;
+
+    const essayer = async () => {
+      if (!actif || enCours) return;
+      enCours = true;
+      if (minuteur) clearTimeout(minuteur);
+      minuteur = null;
+      try {
+        const moi = await auth.obtenirMoi();
+        if (actif) appliquerMembre(moi);
+      } catch {
+        if (actif) {
+          minuteur = setTimeout(() => void essayer(), delai);
+          delai = Math.min(delai * 2, DELAI_RELANCE_MOI_MAX_MS);
+        }
+      } finally {
+        enCours = false;
+      }
+    };
+
+    void essayer();
+    const abonnement = AppState.addEventListener("change", (etat) => {
+      if (etat === "active") {
+        delai = DELAI_RELANCE_MOI_INITIAL_MS;
+        void essayer();
+      }
+    });
+
+    return () => {
+      actif = false;
+      if (minuteur) clearTimeout(minuteur);
+      abonnement.remove();
+    };
+  }, [membreManquant, appliquerMembre]);
+
+  /**
+   * Après connexion ou inscription : la réponse du serveur ne contient pas le
+   * pays, on y met celui choisi à l'écran, puis on recharge le membre complet
+   * (GET /auth/moi) en arrière-plan.
+   */
+  const ouvrirSession = useCallback(
+    (m: Membre, pays: Pays) => {
+      enregistrerDernierPays(pays.code);
+      appliquerMembre({ ...m, codePays: m.codePays ?? pays.code, pays: m.pays ?? pays });
+      setEtatSession("connecte");
+      if (!EST_MODE_DEMO) {
+        auth
+          .obtenirMoi()
+          .then(appliquerMembre)
+          .catch(() => {});
+      }
+    },
+    [appliquerMembre],
+  );
+
+  const seConnecter = useCallback(
+    async ({ phone, password, pays }: ParamsConnexion) => {
+      const res = await auth.connecter({ phone, password, codePays: pays.code });
+      ouvrirSession(res.membre, pays);
+    },
+    [ouvrirSession],
+  );
 
   const sInscrire = useCallback(
-    async (params: { nom: string; phone: string; password: string }) => {
-      const res = await auth.inscrire(params);
-      setMembre(res.membre);
-      setEtatSession("connecte");
+    async ({ nom, phone, password, pays }: ParamsInscription) => {
+      const res = await auth.inscrire({ nom, phone, password, codePays: pays.code });
+      ouvrirSession(res.membre, pays);
     },
-    [],
+    [ouvrirSession],
   );
 
   const seDeconnecter = useCallback(async () => {
@@ -139,8 +215,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const rafraichirMembre = useCallback(async () => {
     const moi = await auth.obtenirMoi();
-    setMembre(moi);
-  }, []);
+    appliquerMembre(moi);
+  }, [appliquerMembre]);
 
   const value = useMemo<AuthContextType>(
     () => ({

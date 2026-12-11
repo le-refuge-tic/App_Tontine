@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { APPARITION_SUCCES } from "@/components/EtatsPaiement";
 import { Ecran } from "@/components/Ecran";
 import { Bouton } from "@/components/Bouton";
 import { EtatErreur } from "@/components/EtatErreur";
 import { Icone } from "@/components/Icone";
 import { theme } from "@/theme";
-import { MOYEN_PAIEMENT } from "@/constants/app";
 import {
   LIB_FERMER,
+  LIB_MOBILE_MONEY,
   LIB_RETOUR,
   LIB_RETRAIT_ECHEC,
   LIB_RETRAIT_ECHEC_DEFAUT,
@@ -18,7 +20,7 @@ import {
   LIB_RETRAIT_TIMEOUT,
   LIB_RETRAIT_TIMEOUT_MSG,
 } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import type { Transaction } from "@/api/types";
 import type { EtatRetrait } from "@/hooks/useFluxRetrait";
 
@@ -32,19 +34,29 @@ interface EtatsRetraitProps {
   libelleFermer?: string;
   /** Raison de l'échec renvoyée par le serveur (prioritaire sur le message générique). */
   messageEchec?: string | null;
+  /** Moyen de paiement qui reçoit l'argent (ex : « Moov Money »). */
+  nomMoyen?: string;
 }
 
 /**
  * Écrans de fin de flux d'un retrait (attente, succès, délai dépassé, échec).
  * Renvoie null à l'état « formulaire » : l'écran appelant affiche alors son formulaire.
  */
-export function EtatsRetrait({ etat, transaction, onFermer, onReessayer, libelleFermer, messageEchec }: EtatsRetraitProps) {
+export function EtatsRetrait({
+  etat,
+  transaction,
+  onFermer,
+  onReessayer,
+  libelleFermer,
+  messageEchec,
+  nomMoyen = LIB_MOBILE_MONEY,
+}: EtatsRetraitProps) {
   if (etat === "attente") {
     return (
       <EcranCentre>
         <Icone nom="time-outline" taille={56} couleur={theme.couleurs.primaire} />
         <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_EN_COURS}</Text>
-        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_EN_COURS_MSG(MOYEN_PAIEMENT)}</Text>
+        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_EN_COURS_MSG(nomMoyen)}</Text>
       </EcranCentre>
     );
   }
@@ -52,14 +64,14 @@ export function EtatsRetrait({ etat, transaction, onFermer, onReessayer, libelle
   if (etat === "succes" && transaction) {
     return (
       <EcranCentre>
-        <View style={styles.rondeSucces}>
+        <Animated.View entering={APPARITION_SUCCES} style={styles.rondeSucces}>
           <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
-        </View>
+        </Animated.View>
         <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_INITIE}</Text>
         <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
-          {formaterFCFA(transaction.montant)}
+          {formaterMontant(transaction.montant)}
         </Text>
-        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_INITIE_MSG(MOYEN_PAIEMENT)}</Text>
+        <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_INITIE_MSG(nomMoyen)}</Text>
         <Bouton libelle={libelleFermer ?? LIB_FERMER} onPress={onFermer} style={styles.bouton} />
       </EcranCentre>
     );
@@ -80,7 +92,7 @@ export function EtatsRetrait({ etat, transaction, onFermer, onReessayer, libelle
     const message = messageEchec
       ? messageEchec
       : transaction
-      ? LIB_RETRAIT_ECHEC(formaterFCFA(transaction.montant))
+      ? LIB_RETRAIT_ECHEC(formaterMontant(transaction.montant))
       : LIB_RETRAIT_ECHEC_DEFAUT;
     return (
       <EcranCentre>

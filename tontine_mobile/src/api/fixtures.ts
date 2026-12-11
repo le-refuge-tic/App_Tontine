@@ -1,5 +1,5 @@
 import { DELAI_DEMO_MS } from "@/constants/app";
-import { dateJourBeninISO } from "@/utils/dates";
+import { dateJourLocalISO } from "@/utils/dates";
 import type {
   ApercuRetraitCotisation,
   ApercuRetraitEpargne,
@@ -9,7 +9,9 @@ import type {
   JourCotisation,
   JourRattrapable,
   Membre,
+  MoyenPaiement,
   Notification,
+  Pays,
   Portefeuille,
   Souscription,
   StatutJourCotisation,
@@ -27,6 +29,61 @@ function pad2(n: number): string {
 }
 
 // ── Membre : Koffi Adjovi ──────────────────────────────────────────────────
+// ── Pays (copie des données de la migration PlusieursPays) ────────────────
+function moyenDemo(
+  id: number,
+  codePays: string,
+  code: string,
+  libelle: string,
+  retrait: boolean,
+  ordre: number,
+): MoyenPaiement {
+  return { id, codePays, fournisseur: "fedapay", code, libelle, collecte: true, retrait, actif: true, ordre };
+}
+
+export const paysDemo: Pays[] = [
+  {
+    code: "BJ",
+    nom: "Bénin",
+    indicatif: "229",
+    longueurNumero: 10,
+    fuseau: "Africa/Porto-Novo",
+    codeDevise: "XOF",
+    symboleDevise: "FCFA",
+    actif: true,
+    moyensPaiement: [
+      moyenDemo(1, "BJ", "mtn_open", "MTN Mobile Money", true, 1),
+      moyenDemo(2, "BJ", "moov", "Moov Money", true, 2),
+      moyenDemo(3, "BJ", "sbin", "Celtiis Cash", true, 3),
+    ],
+  },
+  {
+    code: "CI",
+    nom: "Côte d'Ivoire",
+    indicatif: "225",
+    longueurNumero: 10,
+    fuseau: "Africa/Abidjan",
+    codeDevise: "XOF",
+    symboleDevise: "FCFA",
+    actif: true,
+    moyensPaiement: [moyenDemo(4, "CI", "mtn_ci", "MTN Mobile Money", true, 1)],
+  },
+  {
+    code: "TG",
+    nom: "Togo",
+    indicatif: "228",
+    longueurNumero: 8,
+    fuseau: "Africa/Lome",
+    codeDevise: "XOF",
+    symboleDevise: "FCFA",
+    actif: true,
+    moyensPaiement: [
+      moyenDemo(5, "TG", "togocel", "Mixx By Yas", true, 1),
+      moyenDemo(6, "TG", "moov_tg", "Moov Money", false, 2),
+    ],
+  },
+];
+
 export const membreDemo: Membre = {
   id: 1,
   nom: "Koffi Adjovi",
@@ -34,6 +91,8 @@ export const membreDemo: Membre = {
   role: "membre",
   statut: "actif",
   dateInscription: "2025-09-03T08:15:00Z",
+  codePays: "BJ",
+  pays: paysDemo[0],
 };
 
 // ── Souscription active : 500 F / jour ─────────────────────────────────────
@@ -362,7 +421,7 @@ export function appliquerRetraitDemo(id: number, montant: number): void {
  * versé pendant le cycle en cours : la pénalité porte donc sur tout le montant.
  */
 export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotisation {
-  const estAnticipe = dateJourBeninISO() < cycleDemo.dateFin;
+  const estAnticipe = dateJourLocalISO() < cycleDemo.dateFin;
   const tauxApplicable = estAnticipe ? tauxDemo.penaliteAnticipee : tauxDemo.retenueCotisationATerme;
   const retenue = Math.ceil((montant * tauxApplicable) / 100);
   const net = montant - retenue;

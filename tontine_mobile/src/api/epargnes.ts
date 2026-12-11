@@ -182,6 +182,8 @@ export async function retirerEpargne(
   id: number,
   demande: DemandeRetraitEpargne,
   jetonRetrait: string,
+  /** Moyen de paiement qui reçoit l'argent. Absent : FedaPay détecte l'opérateur. */
+  moyenPaiementId?: number,
 ): Promise<ResultatRetrait> {
   if (EST_MODE_DEMO) {
     const apercu = await apercuRetraitEpargne(id, demande);
@@ -191,6 +193,6 @@ export async function retirerEpargne(
   }
   return requete<ResultatRetrait>(`/epargnes/${id}/retraits`, {
     method: "POST",
-    body: { ...demande, jetonRetrait },
+    body: moyenPaiementId === undefined ? { ...demande, jetonRetrait } : { ...demande, jetonRetrait, moyenPaiementId },
   });
 }

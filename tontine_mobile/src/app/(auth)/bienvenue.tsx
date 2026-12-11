@@ -15,10 +15,9 @@ import {
   LIB_ME_CONNECTER,
   LIB_SOUS_ACCROCHE,
 } from "@/constants/libelles";
-import { hapticSelection } from "@/utils/haptics";
 
 const ATOUTS: { icone: NomIcone; texte: string }[] = [
-  { icone: "flash-outline", texte: LIB_ATOUT_SIMPLE },
+  { icone: "time-outline", texte: LIB_ATOUT_SIMPLE },
   { icone: "eye-outline", texte: LIB_ATOUT_VISIBLE },
   { icone: "shield-checkmark-outline", texte: LIB_ATOUT_SECURISE },
 ];
@@ -53,19 +52,13 @@ export default function Bienvenue() {
           <Animated.View entering={FadeInDown.duration(400).delay(480)} style={styles.boutons}>
             <Bouton
               libelle={LIB_CREER_MON_COMPTE}
-              onPress={() => {
-                hapticSelection();
-                router.push("/inscription");
-              }}
+              onPress={() => router.push("/inscription")}
             />
             <Bouton
               libelle={LIB_ME_CONNECTER}
               variante="secondaire"
               iconeDroite="arrow-forward-outline"
-              onPress={() => {
-                hapticSelection();
-                router.push("/connexion");
-              }}
+              onPress={() => router.push("/connexion")}
             />
           </Animated.View>
         </View>

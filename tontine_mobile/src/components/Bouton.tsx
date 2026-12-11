@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { theme } from "@/theme";
-import { hapticLeger } from "@/utils/haptics";
+import { avecHapticLeger } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
 
 export type VarianteBouton = "primaire" | "secondaire" | "danger" | "fantome";
@@ -62,13 +62,12 @@ export function Bouton({
   return (
     <Pressable
       disabled={inactif}
-      onPress={onPress}
+      onPress={() => avecHapticLeger(onPress)}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactif }}
       onPressIn={() => {
         if (inactif) return;
         echelle.set(withSpring(0.97, { damping: 18, stiffness: 350 }));
-        hapticLeger();
       }}
       onPressOut={() => {
         echelle.set(withSpring(1, { damping: 18, stiffness: 350 }));

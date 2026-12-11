@@ -21,10 +21,10 @@ export const LIB_RATTRAPER_SELECTION = "Sélectionnez les jours à rattraper";
 export const LIB_PROJETS = "Projets";
 export const LIB_NOUVEAU_PROJET = "Nouveau projet";
 export const LIB_NOM_PROJET = "Nom du projet";
-export const LIB_OBJECTIF = "Objectif (FCFA)";
+export const LIB_OBJECTIF = (devise: string) => `Objectif (${devise})`;
 export const LIB_OBJECTIF_AIDE = "Choisis le montant que tu veux atteindre";
-export const LIB_MONTANT_INITIAL = "Premier dépôt (FCFA)";
-export const LIB_MONTANT_DEPOT = "Montant à ajouter (FCFA)";
+export const LIB_MONTANT_INITIAL = (devise: string) => `Premier dépôt (${devise})`;
+export const LIB_MONTANT_DEPOT = (devise: string) => `Montant à ajouter (${devise})`;
 export const LIB_DEPOSER = "Déposer";
 export const LIB_MODIFIER_PROJET = "Modifier le projet";
 export const LIB_RETIRER_PROJET = "Retirer";
@@ -57,8 +57,8 @@ export const LIB_PENALITE_RAPPORT = "Pénalité : objectif non atteint";
 export const LIB_OBJECTIF_NON_MODIFIABLE = "L'objectif ne peut plus être modifié après un premier dépôt";
 
 export const LIB_PROJET_CREE = "Projet créé";
-export const LIB_PROJET_CREE_ZERO =
-  "Le paiement n'a pas abouti. Votre projet a été créé avec un solde de 0 FCFA. Vous pouvez y déposer de l'argent dès maintenant.";
+export const LIB_PROJET_CREE_ZERO = (zero: string) =>
+  `Le paiement n'a pas abouti. Votre projet a été créé avec un solde de ${zero}. Vous pouvez y déposer de l'argent dès maintenant.`;
 export const LIB_DEPOT_REUSSI = "Dépôt réussi";
 export const LIB_MODIF_REUSSIE = "Modifications enregistrées";
 
@@ -139,6 +139,10 @@ export const LIB_TOUT_RETIRER_COTISATION_AVERTISSEMENT =
 export const LIB_MONTANT_INVALIDE_COTISATION =
   "Montant invalide ou supérieur au montant retirable.";
 export const LIB_RETRAIT_VERS_MOYEN = (moyen: string) => `Retrait vers ${moyen}`;
+/** Nom générique quand le moyen de paiement n'est pas connu. */
+export const LIB_MOBILE_MONEY = "Mobile Money";
+export const LIB_RECEVOIR_SUR = "Recevoir l'argent sur";
+export const LIB_CHOISIR_MOYEN_RETRAIT = "Où voulez-vous recevoir l'argent ?";
 export const LIB_RESUME_RETRAIT = (montant: string) => `Retrait de ${montant}`;
 export const LIB_RESUME_RETRAIT_NET = (montant: string, net: string) =>
   `Retrait de ${montant} · tu recevras ≈ ${net}`;
@@ -173,7 +177,8 @@ export const LIB_TOUCHER_JOUR_PERDU = "Touchez un jour perdu pour le rattraper";
 export const LIB_ERREUR_JOURS_RATTRAPABLES = "Impossible de charger les jours à rattraper.";
 export const LIB_A_JOUR_COTISATIONS = "Vous êtes à jour dans vos cotisations.";
 export const LIB_JOUR_DATE = (numero: number, date: string) => `Jour ${numero} — ${date}`;
-export const LIB_MOYEN_PAIEMENT = (moyen: string) => `Moyen de paiement : ${moyen}`;
+/** Rappel sous les boutons de paiement et de retrait (sans nom de fournisseur). */
+export const LIB_FRAIS_TRANSACTION = "Des frais supplémentaires seront appliqués à la transaction.";
 export const LIB_PAYER = "Payer";
 export const LIB_PAYER_MONTANT = (montant: string) => `Payer ${montant}`;
 export const LIB_PAIEMENT_VALIDER_TELEPHONE = "Validez le paiement sur votre téléphone";
@@ -229,7 +234,7 @@ export const LIB_OUTILS_REVOIR_PRESENTATION = "Revoir la présentation";
 export const LIB_ACCROCHE = "Cotisez un peu chaque jour.\nRetrouvez tout à la fin.";
 export const LIB_SOUS_ACCROCHE =
   "Une cotisation simple, un solde toujours visible, des retraits sécurisés.";
-export const LIB_ATOUT_SIMPLE = "Cotisation en quelques secondes avec Mobile Money";
+export const LIB_ATOUT_SIMPLE = "Cotise à ton rythme, où que tu sois";
 export const LIB_ATOUT_VISIBLE = "Ton solde et ton carnet toujours à jour";
 export const LIB_ATOUT_SECURISE = "Retraits protégés par ton code personnel";
 export const LIB_CREER_MON_COMPTE = "Créer mon compte";
@@ -239,11 +244,9 @@ export const LIB_BON_RETOUR = "Bon retour";
 export const LIB_CONNEXION_SOUS_TITRE = "Connectez-vous pour gérer votre cotisation.";
 export const LIB_TELEPHONE = "Téléphone";
 export const LIB_MOT_DE_PASSE = "Mot de passe";
-export const LIB_EXEMPLE_TELEPHONE = "01 97 00 00 00";
 export const LIB_VOTRE_MOT_DE_PASSE = "Votre mot de passe";
 export const LIB_PAS_DE_COMPTE = "Pas encore de compte ? ";
 export const LIB_CREER_UN_COMPTE = "Créer un compte";
-export const LIB_ERREUR_TELEPHONE = "Saisissez un numéro de téléphone valide.";
 export const LIB_ERREUR_CHAMPS_VIDES = "Veuillez remplir tous les champs.";
 export const LIB_ERREUR_CONNEXION = "Connexion impossible. Réessayez.";
 export const LIB_BIENVENUE_PARMI_NOUS = "Bienvenue parmi nous";
@@ -255,7 +258,12 @@ export const LIB_CRITERE_8 = "8 caractères minimum";
 export const LIB_CRITERE_LETTRE = "une lettre";
 export const LIB_CRITERE_CHIFFRE = "un chiffre";
 export const LIB_ERREUR_NOM = "Saisissez votre nom complet.";
-export const LIB_ERREUR_TELEPHONE_10 = "Saisissez un numéro à 10 chiffres.";
+export const LIB_ERREUR_TELEPHONE_LONGUEUR = (longueur: number) =>
+  `Saisissez un numéro à ${longueur} chiffres (sans l'indicatif).`;
+export const LIB_PAYS = "Pays";
+export const LIB_CHOISIR_PAYS = "Choisissez votre pays";
+export const LIB_ERREUR_LISTE_PAYS =
+  "Impossible de charger la liste des pays. Vérifiez votre connexion puis réessayez.";
 export const LIB_ERREUR_NUMERO_INVALIDE = "Numéro invalide.";
 export const LIB_ERREUR_MOT_DE_PASSE =
   "Le mot de passe doit comporter 8 caractères, une lettre et un chiffre.";
@@ -280,8 +288,7 @@ export const LIB_REESSAYER = "Réessayer";
 
 // ── Dépôt sur un projet ──────────────────────────────────────────────────
 export const LIB_EXEMPLE_DEPOT = "2000";
-export const LIB_DEPOSER_FEDAPAY = "Déposer avec FedaPay";
-export const LIB_DEPOSER_MONTANT_FEDAPAY = (montant: string) => `Déposer ${montant} avec FedaPay`;
+export const LIB_DEPOSER_ARGENT_MONTANT = (montant: string) => `Déposer ${montant}`;
 export const LIB_DEPOT_TIMEOUT_MSG =
   "Votre opérateur n'a pas encore confirmé. Revenez vérifier dans la liste.";
 export const LIB_ERREUR_MONTANT_ENTIER = "Le montant doit être un entier ≥ 1.";
@@ -333,7 +340,6 @@ export const LIB_ERREUR_TITRE = "Une erreur est survenue";
 // ── Masquage des soldes (accueil) ────────────────────────────────────────
 export const LIB_SOLDE_MASQUE_POINTS = "••••••";
 /** Devise affichée à côté d'un solde masqué (espace insécable avant). */
-export const LIB_SOLDE_MASQUE_DEVISE = "\u00A0FCFA";
 export const LIB_SOLDE_MASQUE = "Solde masqué";
 export const LIB_AFFICHER_SOLDES = "Afficher les soldes";
 export const LIB_MASQUER_SOLDES = "Masquer les soldes";

@@ -15,7 +15,7 @@ import {
   LIB_TU_RECEVRAS,
 } from "@/constants/libelles";
 import { ErreurApi } from "@/api";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { formaterTaux } from "@/utils/formaterTaux";
 import { Carte } from "./Carte";
 import { Icone } from "./Icone";
@@ -82,8 +82,8 @@ export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue
       </Text>
       {estMixte ? (
         <>
-          <LigneApercu label={LIB_PART_SANS_PENALITE} valeur={formaterFCFA(apercu.montantSansPenalite ?? 0)} />
-          <LigneApercu label={LIB_PART_PENALISEE} valeur={formaterFCFA(apercu.montantPenalise ?? 0)} />
+          <LigneApercu label={LIB_PART_SANS_PENALITE} valeur={formaterMontant(apercu.montantSansPenalite ?? 0)} />
+          <LigneApercu label={LIB_PART_PENALISEE} valeur={formaterMontant(apercu.montantPenalise ?? 0)} />
         </>
       ) : null}
       {apercu.retenue > 0 ? (
@@ -91,17 +91,17 @@ export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue
           <LigneApercu label={LIB_TAUX} valeur={`${taux} %`} />
           <LigneApercu
             label={libelleRetenue}
-            valeur={`− ${formaterFCFA(apercu.retenue)}`}
+            valeur={`− ${formaterMontant(apercu.retenue)}`}
             couleur={theme.couleurs.avertissement}
           />
         </>
       ) : null}
-      {apercu.frais > 0 ? <LigneApercu label={LIB_FRAIS_DE_RETRAIT} valeur={`− ${formaterFCFA(apercu.frais)}`} /> : null}
+      {apercu.frais > 0 ? <LigneApercu label={LIB_FRAIS_DE_RETRAIT} valeur={`− ${formaterMontant(apercu.frais)}`} /> : null}
 
-      <View style={styles.net} accessibilityLabel={`${LIB_NET_ESTIME} : ${formaterFCFA(apercu.netEstime)}`}>
+      <View style={styles.net} accessibilityLabel={`${LIB_NET_ESTIME} : ${formaterMontant(apercu.netEstime)}`}>
         <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.primaireFonce }]}>{LIB_TU_RECEVRAS}</Text>
         <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
-          {formaterFCFA(apercu.netEstime)}
+          {formaterMontant(apercu.netEstime)}
         </Text>
       </View>
       <Text style={[theme.typographie.legende, styles.mention]}>{LIB_APERCU_MENTION}</Text>

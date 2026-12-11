@@ -20,21 +20,23 @@ import {
   LIB_ERREUR_MOT_DE_PASSE,
   LIB_ERREUR_NOM,
   LIB_ERREUR_NUMERO_INVALIDE,
-  LIB_ERREUR_TELEPHONE_10,
+  LIB_ERREUR_TELEPHONE_LONGUEUR,
   LIB_EXEMPLE_NOM,
-  LIB_EXEMPLE_TELEPHONE,
   LIB_INSCRIPTION_SOUS_TITRE,
   LIB_MOT_DE_PASSE,
   LIB_NOM_COMPLET,
-  LIB_TELEPHONE,
 } from "@/constants/libelles";
 import { ErreurApi } from "@/api";
-import { normaliserTelephonePourEnvoi, validerTelephoneBenin, chiffresLocauxSaisis } from "@/utils/telephone";
+import { ChampsPaysTelephone } from "@/components/ChampsPaysTelephone";
+import { useChoixPays } from "@/hooks/useChoixPays";
+import { normaliserTelephonePourEnvoi, validerTelephone } from "@/utils/telephone";
 import { hapticErreur } from "@/utils/haptics";
 
 export default function Inscription() {
   const { sInscrire } = useAuth();
   const { afficher } = useToast();
+  const choixPays = useChoixPays();
+  const pays = choixPays.paysChoisi;
   const [nom, setNom] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -53,14 +55,15 @@ export default function Inscription() {
     setErreurPhone(null);
     setErreurPassword(null);
     if (nom.trim().length < 2) { setErreurNom(LIB_ERREUR_NOM); hapticErreur(); return; }
-    if (!validerTelephoneBenin(phone)) { setErreurPhone(LIB_ERREUR_TELEPHONE_10); hapticErreur(); return; }
-    const phoneNormalise = normaliserTelephonePourEnvoi(phone);
+    if (!pays) return; // Liste des pays pas encore chargée.
+    if (!validerTelephone(phone, pays)) { setErreurPhone(LIB_ERREUR_TELEPHONE_LONGUEUR(pays.longueurNumero)); hapticErreur(); return; }
+    const phoneNormalise = normaliserTelephonePourEnvoi(phone, pays);
     if (!phoneNormalise) { setErreurPhone(LIB_ERREUR_NUMERO_INVALIDE); hapticErreur(); return; }
     if (!robuste) { setErreurPassword(LIB_ERREUR_MOT_DE_PASSE); hapticErreur(); return; }
 
     setEnvoi(true);
     try {
-      await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password });
+      await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password, pays });
       router.push("/choisir-mise");
     } catch (e) {
       const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_INSCRIPTION;
@@ -82,7 +85,7 @@ export default function Inscription() {
           </Text>
 
           <Champ label={LIB_NOM_COMPLET} value={nom} onChangeText={setNom} placeholder={LIB_EXEMPLE_NOM} iconeGauche="person-outline" autoCapitalize="words" erreur={erreurNom} />
-          <Champ label={LIB_TELEPHONE} prefixe="+229 " clavier="number-pad" maxLength={10} value={phone} onChangeText={(t) => setPhone(chiffresLocauxSaisis(t))} placeholder={LIB_EXEMPLE_TELEPHONE} iconeGauche="call-outline" erreur={erreurPhone} />
+          <ChampsPaysTelephone choix={choixPays} phone={phone} onChangePhone={setPhone} erreurPhone={erreurPhone} />
           <Champ label={LIB_MOT_DE_PASSE} motDePasse value={password} onChangeText={setPassword} placeholder={LIB_AU_MOINS_8} iconeGauche="lock-closed-outline" erreur={erreurPassword} />
 
           <View style={styles.criteres}>
@@ -91,7 +94,7 @@ export default function Inscription() {
             <Critere ok={okChiffre} texte={LIB_CRITERE_CHIFFRE} />
           </View>
 
-          <Bouton libelle={LIB_CREER_MON_COMPTE} chargement={envoi} onPress={soumettre} style={styles.bouton} />
+          <Bouton libelle={LIB_CREER_MON_COMPTE} chargement={envoi} desactive={!pays} onPress={soumettre} style={styles.bouton} />
         </View>
       </View>
     </Ecran>

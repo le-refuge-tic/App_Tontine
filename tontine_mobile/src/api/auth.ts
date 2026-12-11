@@ -4,8 +4,13 @@ import { requete } from "./client";
 import { setJetons, effacerJetons } from "./jetons";
 import type { Membre, ResultatAuth } from "./types";
 
-/** POST /auth/inscription — crée le membre, émet la paire de jetons. */
-export async function inscrire(params: { nom: string; phone: string; password: string }): Promise<ResultatAuth> {
+/** POST /auth/inscription — crée le membre dans le pays choisi, émet la paire de jetons. */
+export async function inscrire(params: {
+  nom: string;
+  phone: string;
+  password: string;
+  codePays: string;
+}): Promise<ResultatAuth> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     return { membre: membreDemo, accessToken: "demo-access", refreshToken: "demo-refresh" };
@@ -19,8 +24,11 @@ export async function inscrire(params: { nom: string; phone: string; password: s
   return res;
 }
 
-/** POST /auth/connexion — vérifie phone + password, émet la paire de jetons. */
-export async function connecter(params: { phone: string; password: string }): Promise<ResultatAuth> {
+/**
+ * POST /auth/connexion — vérifie phone + password, émet la paire de jetons.
+ * `codePays` permet au serveur de reconstruire le numéro complet.
+ */
+export async function connecter(params: { phone: string; password: string; codePays: string }): Promise<ResultatAuth> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     return { membre: membreDemo, accessToken: "demo-access", refreshToken: "demo-refresh" };
@@ -47,7 +55,7 @@ export async function deconnecter(refreshToken: string): Promise<void> {
   }
 }
 
-/** GET /auth/moi — membre connecté. */
+/** GET /auth/moi — membre connecté, avec son pays et ses moyens de paiement actifs. */
 export async function obtenirMoi(): Promise<Membre> {
   if (EST_MODE_DEMO) {
     await delaiDemo();

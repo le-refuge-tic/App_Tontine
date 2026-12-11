@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
-import { hapticSelection, hapticErreur } from "@/utils/haptics";
+import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
 
 interface Props {
@@ -27,9 +27,8 @@ export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur,
     setCode("");
   }
 
-  useEffect(() => {
-    if (erreur) hapticErreur();
-  }, [erreur]);
+  // Pas de vibration d'erreur ici : l'écran qui fournit `erreur` vibre déjà
+  // (useFluxRetrait, profil). Sinon l'erreur vibrait deux fois.
 
   const taper = (t: string) => {
     if (code.length >= longueur) return;

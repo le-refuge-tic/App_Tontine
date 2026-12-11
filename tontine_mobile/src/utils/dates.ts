@@ -1,4 +1,4 @@
-import { OFFSET_BENIN_MINUTES } from "@/constants/app";
+import { fuseauCourant } from "./paysCourant";
 import { EST_MODE_DEMO, DEMO_MAINTENANT_ISO } from "@/constants/env";
 
 const MOIS_COURTS = [
@@ -25,9 +25,61 @@ function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }
 
-/** Convertit un instant en composants à l'heure du Bénin (UTC+1, sans été). */
-function enBenin(instant: Date): ComposantsDate {
-  const d = new Date(instant.getTime() + OFFSET_BENIN_MINUTES * 60 * 1000);
+const MINUTE_MS = 60 * 1000;
+/** Un décalage horaire réel reste entre −12 h et +14 h. */
+const DECALAGE_MAX_MINUTES = 14 * 60;
+
+/** Formateurs `Intl` déjà créés, un par fuseau (leur création coûte cher). */
+const formateurs = new Map<string, Intl.DateTimeFormat | null>();
+
+function formateurPour(fuseau: string): Intl.DateTimeFormat | null {
+  if (!formateurs.has(fuseau)) {
+    let f: Intl.DateTimeFormat | null = null;
+    try {
+      f = new Intl.DateTimeFormat("en-US", {
+        timeZone: fuseau,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+      });
+    } catch {
+      f = null; // Fuseau inconnu de ce téléphone.
+    }
+    formateurs.set(fuseau, f);
+  }
+  return formateurs.get(fuseau) ?? null;
+}
+
+/**
+ * Décalage (en minutes) entre l'heure UTC et l'heure du fuseau, à un instant
+ * donné. Calculé avec `Intl` ; si le téléphone ne sait pas le faire, on prend
+ * l'heure du téléphone, juste pour un membre qui se trouve dans son pays.
+ */
+function decalageMinutes(fuseau: string | null, instant: Date): number {
+  const secours = -instant.getTimezoneOffset();
+  if (!fuseau) return secours;
+  const f = formateurPour(fuseau);
+  if (!f) return secours;
+  try {
+    const p: Record<string, number> = {};
+    for (const partie of f.formatToParts(instant)) {
+      if (partie.type !== "literal") p[partie.type] = Number(partie.value);
+    }
+    const local = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute);
+    const instantMinute = Math.floor(instant.getTime() / MINUTE_MS) * MINUTE_MS;
+    const decalage = Math.round((local - instantMinute) / MINUTE_MS);
+    return Number.isFinite(decalage) && Math.abs(decalage) <= DECALAGE_MAX_MINUTES ? decalage : secours;
+  } catch {
+    return secours;
+  }
+}
+
+/** Convertit un instant en composants à l'heure du pays du membre. */
+function enHeureLocale(instant: Date): ComposantsDate {
+  const d = new Date(instant.getTime() + decalageMinutes(fuseauCourant(), instant) * MINUTE_MS);
   return {
     annee: d.getUTCFullYear(),
     mois: d.getUTCMonth(),
@@ -39,28 +91,28 @@ function enBenin(instant: Date): ComposantsDate {
   };
 }
 
-/** Instant « maintenant » à l'heure du Bénin (figé en mode démo). */
-export function maintenantBenin(): Date {
+/** Instant « maintenant » (figé en mode démo). */
+export function maintenant(): Date {
   return EST_MODE_DEMO ? new Date(DEMO_MAINTENANT_ISO) : new Date();
 }
 
-/** Composants de « maintenant » à l'heure du Bénin. */
+/** Composants de « maintenant » à l'heure du pays du membre. */
 export function maintenantComposants(): ComposantsDate {
-  return enBenin(maintenantBenin());
+  return enHeureLocale(maintenant());
 }
 
-/** Convertit une date ISO (UTC) en composants à l'heure du Bénin. */
+/** Convertit une date ISO (UTC) en composants à l'heure du pays du membre. */
 export function composantsDepuisIso(iso: string): ComposantsDate {
-  return enBenin(new Date(iso));
+  return enHeureLocale(new Date(iso));
 }
 
-/** Date du jour au Bénin au format AAAA-MM-JJ (comparable aux datePrevue). */
-export function dateJourBeninISO(): string {
+/** Date du jour dans le pays du membre, au format AAAA-MM-JJ (comparable aux datePrevue). */
+export function dateJourLocalISO(): string {
   const c = maintenantComposants();
   return `${c.annee}-${pad2(c.mois + 1)}-${pad2(c.jour)}`;
 }
 
-/** Numéro de jour dans le mois « aujourd'hui » au Bénin. */
+/** Numéro de jour dans le mois « aujourd'hui » dans le pays du membre. */
 export function jourAujourdhuiNumero(): number {
   return maintenantComposants().jour;
 }
@@ -97,7 +149,7 @@ export function formaterHeure(iso: string): string {
 
 /**
  * Relatif lisible : "à l'instant", "il y a 5 min", "il y a 2 h", "hier",
- * "il y a 3 jours", sinon "12 nov". Basé sur les jours calendaires du Bénin.
+ * "il y a 3 jours", sinon "12 nov". Basé sur les jours calendaires du pays du membre.
  */
 export function formaterRelatif(iso: string): string {
   const cCible = composantsDepuisIso(iso);
@@ -107,7 +159,7 @@ export function formaterRelatif(iso: string): string {
   const diffJours = Math.round((ordNow - ordCible) / 86_400_000);
 
   if (diffJours === 0) {
-    const diffSec = Math.round((maintenantBenin().getTime() - new Date(iso).getTime()) / 1000);
+    const diffSec = Math.round((maintenant().getTime() - new Date(iso).getTime()) / 1000);
     if (diffSec < 45) return "à l'instant";
     if (diffSec < 90) return "il y a 1 min";
     if (diffSec < 3600) return `il y a ${Math.floor(diffSec / 60)} min`;
@@ -120,7 +172,7 @@ export function formaterRelatif(iso: string): string {
 
 /**
  * Libellé d'un jour pour regrouper des opérations : "Aujourd'hui", "Hier",
- * sinon "jeu. 12 nov". Basé sur les jours calendaires du Bénin.
+ * sinon "jeu. 12 nov". Basé sur les jours calendaires du pays du membre.
  */
 export function formaterJourGroupe(iso: string, libAujourdhui: string, libHier: string): string {
   const cCible = composantsDepuisIso(iso);

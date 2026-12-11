@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Carte } from "@/components/Carte";
+import { Squelette } from "@/components/Squelette";
 import { Bouton } from "@/components/Bouton";
 import { Champ } from "@/components/Champ";
 import { ClavierCode } from "@/components/ClavierCode";
@@ -142,11 +143,23 @@ export default function Profil() {
                 {(membre?.nom?.[0] ?? "?").toUpperCase()}
               </Text>
             </View>
-            <Text style={[theme.typographie.titre2, { color: theme.couleurs.textePrimaire }]}>{membre?.nom ?? "—"}</Text>
+            {membre ? (
+              <Text style={[theme.typographie.titre2, { color: theme.couleurs.textePrimaire }]}>{membre.nom}</Text>
+            ) : (
+              // Membre pas encore chargé (serveur qui se réveille) : il se
+              // remplit tout seul dès que le serveur répond.
+              <View style={styles.squelettesIdentite}>
+                <Squelette width={160} height={20} />
+                <Squelette width={130} height={14} />
+              </View>
+            )}
             {membre?.phone ? (
               <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>
-                {formaterTelephoneAffichage(membre.phone)}
+                {formaterTelephoneAffichage(membre.phone, membre.pays)}
               </Text>
+            ) : null}
+            {membre?.pays ? (
+              <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]}>{membre.pays.nom}</Text>
             ) : null}
           </Carte>
 
@@ -224,6 +237,10 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   identite: {
+    alignItems: "center",
+    gap: 8,
+  },
+  squelettesIdentite: {
     alignItems: "center",
     gap: 8,
   },

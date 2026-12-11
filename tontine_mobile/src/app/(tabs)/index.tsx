@@ -44,8 +44,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useTableauDeBord, useCycleEnCours, useEcritures, useNotifications } from "@/hooks/useRequetes";
 import { useSoldesMasques } from "@/hooks/useSoldesMasques";
-import { formaterFCFA } from "@/utils/formaterFCFA";
-import { dateJourBeninISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
+import { formaterMontant } from "@/utils/formaterMontant";
+import { dateJourLocalISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import type { JourCotisation } from "@/api/types";
 
@@ -68,7 +68,7 @@ export default function Accueil() {
   const [rafraichit, setRafraichit] = useState(false);
 
   const nonLues = (notifs.data ?? []).filter((n) => !n.lue).length;
-  const aujourdhui = dateJourBeninISO();
+  const aujourdhui = dateJourLocalISO();
   const jours = cycle.data?.jours ?? [];
   const jourCourant = jours.find((j) => j.datePrevue === aujourdhui)?.numeroJour ?? 1;
   const prochaine =
@@ -190,7 +190,7 @@ function CarteEcheance({ prochaine, aujourdhui }: { prochaine: JourCotisation | 
 
   const estAujourdhui = prochaine.datePrevue === aujourdhui;
   const quand = estAujourdhui ? LIB_AUJOURDHUI : formaterDateCourte(prochaine.datePrevue);
-  const montant = formaterFCFA(prochaine.montantDu);
+  const montant = formaterMontant(prochaine.montantDu);
 
   return (
     <Carte

@@ -15,7 +15,7 @@ import { CarteSquelette } from "@/components/Squelette";
 import { SqueletteProjet } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { useEpargne } from "@/hooks/useRequetes";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { formaterTaux } from "@/utils/formaterTaux";
 import {
   LIB_OBJECTIF_COURT,
@@ -113,14 +113,14 @@ export default function DetailProjet() {
             {LIB_MONTANT_EPARGNE}
           </Text>
           <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.textePrimaire }]}>
-            {formaterFCFA(e.montant)}
+            {formaterMontant(e.montant)}
           </Text>
 
           {/* Objectif, barre de progression, reste à atteindre */}
           <View style={styles.objectifBloc}>
             <View style={styles.objectifLigne}>
               <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>
-                {LIB_OBJECTIF_COURT} : {formaterFCFA(e.objectifMontant)}
+                {LIB_OBJECTIF_COURT} : {formaterMontant(e.objectifMontant)}
               </Text>
               <Text
                 style={[
@@ -140,7 +140,7 @@ export default function DetailProjet() {
               <Text
                 style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}
               >
-                {LIB_RESTE_A_ATTEINDRE} : {formaterFCFA(e.apercu.resteAAtteindre)}
+                {LIB_RESTE_A_ATTEINDRE} : {formaterMontant(e.apercu.resteAAtteindre)}
               </Text>
             ) : null}
           </View>
@@ -175,12 +175,12 @@ export default function DetailProjet() {
           <LigneApercu label={LIB_TAUX} valeur={`${tauxTexte} %`} />
           <LigneApercu
             label={objectifAtteint ? LIB_FRAIS_RETRAIT : LIB_PENALITE}
-            valeur={formaterFCFA(e.apercu.penaliteSiRetraitMaintenant)}
+            valeur={formaterMontant(e.apercu.penaliteSiRetraitMaintenant)}
             couleur={theme.couleurs.avertissement}
           />
           <LigneApercu
             label={LIB_NET_ESTIME}
-            valeur={formaterFCFA(e.apercu.netEstime)}
+            valeur={formaterMontant(e.apercu.netEstime)}
             couleur={theme.couleurs.succes}
             gras
           />

@@ -29,7 +29,7 @@ import {
   LIB_TOTAL_RETIRE,
 } from "@/constants/libelles";
 import { useRapport } from "@/hooks/useRequetes";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { composantsDepuisIso, formaterJourGroupe, formaterMoisAnnee, maintenantComposants } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import type { EcritureComptable } from "@/api/types";
@@ -238,7 +238,7 @@ function Tuile({
         numberOfLines={1}
         adjustsFontSizeToFit
       >
-        {formaterFCFA(montant)}
+        {formaterMontant(montant)}
       </Text>
       <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]} numberOfLines={1}>
         {label}

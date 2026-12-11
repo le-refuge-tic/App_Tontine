@@ -1,3 +1,4 @@
+import { symboleDeviseCourant } from "@/utils/paysCourant";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
@@ -8,7 +9,7 @@ import { Bouton } from "@/components/Bouton";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatErreur } from "@/components/EtatErreur";
 import { ChampMontant } from "@/components/ChampMontant";
-import { CarteMoyenPaiement } from "@/components/ElementsRetrait";
+import { MentionFrais } from "@/components/ElementsRetrait";
 import {
   EcranAttentePaiement,
   EcranDelaiPaiement,
@@ -17,26 +18,23 @@ import {
 } from "@/components/EtatsPaiement";
 import { theme } from "@/theme";
 import {
-  MOYEN_PAIEMENT,
   POLLING_TRANSACTION_INTERVAL_MS,
   POLLING_TRANSACTION_DUREE_MAX_MS,
 } from "@/constants/app";
 import {
   LIB_DEPOSER,
-  LIB_DEPOSER_FEDAPAY,
-  LIB_DEPOSER_MONTANT_FEDAPAY,
+  LIB_DEPOSER_ARGENT_MONTANT,
   LIB_DEPOT_REUSSI,
   LIB_DEPOT_TIMEOUT_MSG,
   LIB_ERREUR_ID_PROJET,
   LIB_ERREUR_MONTANT_ENTIER,
   LIB_EXEMPLE_DEPOT,
   LIB_MONTANT_DEPOT,
-  LIB_MOYEN_PAIEMENT,
   LIB_RETOUR_PROJET,
 } from "@/constants/libelles";
-import { useAjouterDepotEpargne } from "@/hooks/useRequetes";
+import { useAjouterDepotEpargne, useInvaliderDonnees } from "@/hooks/useRequetes";
 import { transactions, ErreurApi } from "@/api";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
 import type { Transaction } from "@/api/types";
 
@@ -63,6 +61,10 @@ export default function DeposerProjet() {
   const [messageEchec, setMessageEchec] = useState("");
   const enCoursRef = useRef(false);
 
+  // Recharge projets et soldes quand le paiement est terminé : à la création
+  // du dépôt, le serveur renvoyait encore l'ancien montant (paiement en attente).
+  const invalider = useInvaliderDonnees();
+
   const pollStatut = useCallback(
     async (transactionId: number): Promise<void> => {
       return new Promise((resolve) => {
@@ -73,16 +75,19 @@ export default function DeposerProjet() {
             setTransactionEnCours(t);
             if (t.statut === "reussi") {
               clearInterval(intervalle);
+              invalider();
               setEtat("succes");
               hapticSucces();
               resolve();
             } else if (t.statut === "echoue") {
               clearInterval(intervalle);
+              invalider();
               setEtat("echec");
               hapticErreur();
               resolve();
             } else if (Date.now() - debut > POLLING_TRANSACTION_DUREE_MAX_MS) {
               clearInterval(intervalle);
+              invalider();
               setEtat("timeout");
               resolve();
             }
@@ -92,7 +97,7 @@ export default function DeposerProjet() {
         }, POLLING_TRANSACTION_INTERVAL_MS);
       });
     },
-    [],
+    [invalider],
   );
 
   const soumettre = async () => {
@@ -171,7 +176,7 @@ export default function DeposerProjet() {
 
         <Carte>
           <ChampMontant
-            label={LIB_MONTANT_DEPOT}
+            label={LIB_MONTANT_DEPOT(symboleDeviseCourant())}
             valeur={montant}
             onChange={setMontant}
             placeholder={LIB_EXEMPLE_DEPOT}
@@ -185,15 +190,14 @@ export default function DeposerProjet() {
           </Carte>
         ) : null}
 
-        <CarteMoyenPaiement titre={LIB_MOYEN_PAIEMENT(MOYEN_PAIEMENT)} />
-
         <Bouton
-          libelle={montantNombre > 0 ? LIB_DEPOSER_MONTANT_FEDAPAY(formaterFCFA(montantNombre)) : LIB_DEPOSER_FEDAPAY}
+          libelle={montantNombre > 0 ? LIB_DEPOSER_ARGENT_MONTANT(formaterMontant(montantNombre)) : LIB_DEPOSER}
           onPress={soumettre}
           chargement={ajouterDepot.isPending}
           desactive={montantNombre <= 0}
           iconeGauche="card-outline"
         />
+        <MentionFrais />
       </View>
     </Ecran>
   );

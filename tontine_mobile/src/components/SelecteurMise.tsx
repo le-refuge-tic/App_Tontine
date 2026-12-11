@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { theme } from "@/theme";
 import { LIB_MISE_MINIMALE_ERREUR, LIB_MONTANT_MISE } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
+import { symboleDeviseCourant } from "@/utils/paysCourant";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
 
@@ -35,6 +36,9 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
   const [erreur, setErreur] = useState<string | null>(null);
   // Référence pour savoir si la mise à jour vient d'un bouton/puce (externe).
   const sourceExterne = useRef(false);
+  // Texte avant l'entrée dans le champ : affiché en gris pendant la saisie et
+  // remis si l'utilisateur ressort sans rien taper.
+  const [texteAvantSaisie, setTexteAvantSaisie] = useState<string | null>(null);
 
   // Synchronise le texte quand le parent met à jour `valeur` depuis une puce/bouton.
   useEffect(() => {
@@ -48,7 +52,7 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
   /** Valide et propage la valeur numérique ; appelé à onBlur et par les boutons/puces. */
   const valider = (n: number) => {
     if (!Number.isFinite(n) || n < minimum) {
-      setErreur(LIB_MISE_MINIMALE_ERREUR(formaterFCFA(minimum)));
+      setErreur(LIB_MISE_MINIMALE_ERREUR(formaterMontant(minimum)));
       // On ne modifie pas `valeur` : le parent garde sa dernière valeur valide.
       return;
     }
@@ -65,8 +69,26 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
     if (erreur) setErreur(null);
   };
 
+  /**
+   * Entrée dans le champ : on le vide pour que la frappe remplace la mise.
+   * (Remplace `selectTextOnFocus` : sur Android, avec un champ contrôlé, tout le
+   * texte était resélectionné après chaque chiffre, donc « 2 » puis « 00 »
+   * donnait « 00 ».)
+   */
+  const surFocus = () => {
+    setTexteAvantSaisie(texte);
+    setTexte("");
+  };
+
   /** Validation au relâchement du focus. */
   const surBlur = () => {
+    const precedent = texteAvantSaisie;
+    setTexteAvantSaisie(null);
+    // Ressorti sans rien taper : on remet la mise d'avant, sans erreur.
+    if (texte === "" && precedent !== null) {
+      setTexte(precedent);
+      return;
+    }
     const n = texte === "" ? 0 : parseInt(texte, 10);
     valider(n);
     // Si invalide, ne pas laisser le texte vide ou sous-minimum affiché : on
@@ -119,11 +141,13 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
           <TextInput
             value={texte}
             onChangeText={surChangement}
+            onFocus={surFocus}
             onBlur={surBlur}
             keyboardType="number-pad"
             returnKeyType="done"
             onSubmitEditing={surBlur}
-            selectTextOnFocus
+            placeholder={texteAvantSaisie ?? undefined}
+            placeholderTextColor={theme.couleurs.grisPerdu}
             style={[
               theme.typographie.montantGrand,
               styles.valeur,
@@ -136,7 +160,7 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
             style={[theme.typographie.corps2Medium, styles.suffixe, { color: theme.couleurs.texteSecondaire }]}
             maxFontSizeMultiplier={1.2}
           >
-            F
+            {symboleDeviseCourant()}
           </Text>
         </View>
 
@@ -159,7 +183,7 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
                   style={[theme.typographie.corps2Medium, actif ? styles.puceTexteActive : styles.puceTexte]}
                   maxFontSizeMultiplier={1.15}
                 >
-                  {formaterFCFA(p)}
+                  {formaterMontant(p)}
                 </Text>
               </View>
             </Pressable>

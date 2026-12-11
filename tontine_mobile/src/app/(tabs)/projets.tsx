@@ -14,7 +14,7 @@ import { BarreProgression } from "@/components/BarreProgression";
 import { SqueletteProjet } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { useEpargnes } from "@/hooks/useRequetes";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { couleurStatutProjet, libelleStatutProjet, rangStatutProjet } from "@/utils/statutProjet";
 import {
   LIB_AUCUN_PROJET,
@@ -130,9 +130,9 @@ function CarteProjet({ epargne }: { epargne: EpargneVue }) {
       </View>
 
       <View style={styles.montants}>
-        <Text style={[theme.typographie.montantMoyen, styles.textePrimaire]}>{formaterFCFA(epargne.montant)}</Text>
+        <Text style={[theme.typographie.montantMoyen, styles.textePrimaire]}>{formaterMontant(epargne.montant)}</Text>
         <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>
-          {LIB_SUR_OBJECTIF(formaterFCFA(epargne.objectifMontant))}
+          {LIB_SUR_OBJECTIF(formaterMontant(epargne.objectifMontant))}
         </Text>
       </View>
 
@@ -140,7 +140,7 @@ function CarteProjet({ epargne }: { epargne: EpargneVue }) {
         <BarreProgression valeur={epargne.progressionPourcent / 100} couleurRemplissage={couleurProgression} hauteur={8} />
         <View style={styles.progressionLigne}>
           <Text style={[theme.typographie.legende, styles.texteSecondaire]}>
-            {objectifAtteint ? "" : `${LIB_RESTE_A_ATTEINDRE} : ${formaterFCFA(epargne.apercu.resteAAtteindre)}`}
+            {objectifAtteint ? "" : `${LIB_RESTE_A_ATTEINDRE} : ${formaterMontant(epargne.apercu.resteAAtteindre)}`}
           </Text>
           <Text style={[theme.typographie.corps2Medium, { color: couleurProgression }]}>
             {epargne.progressionPourcent} %

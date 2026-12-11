@@ -1,3 +1,4 @@
+import { symboleDeviseCourant } from "@/utils/paysCourant";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
@@ -10,12 +11,11 @@ import { Icone } from "@/components/Icone";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatErreur } from "@/components/EtatErreur";
 import { ChampMontant } from "@/components/ChampMontant";
-import { CarteMoyenPaiement } from "@/components/ElementsRetrait";
+import { MentionFrais } from "@/components/ElementsRetrait";
 import { EcranAttentePaiement, EcranDelaiPaiement, EcranSuccesPaiement } from "@/components/EtatsPaiement";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
 import {
-  MOYEN_PAIEMENT,
   POLLING_TRANSACTION_INTERVAL_MS,
   POLLING_TRANSACTION_DUREE_MAX_MS,
 } from "@/constants/app";
@@ -37,14 +37,13 @@ import {
   LIB_EXEMPLE_NOM_PROJET,
   LIB_EXEMPLE_OBJECTIF,
   LIB_EXEMPLE_PREMIER_DEPOT,
-  LIB_MOYEN_PAIEMENT,
   LIB_PROJET_TIMEOUT_MSG,
   LIB_VOIR_LE_PROJET,
   LIB_VOIR_MES_PROJETS,
 } from "@/constants/libelles";
-import { useCreerEpargne } from "@/hooks/useRequetes";
+import { useCreerEpargne, useInvaliderDonnees } from "@/hooks/useRequetes";
 import { transactions, ErreurApi } from "@/api";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
 import type { EpargneVue, Transaction } from "@/api/types";
 
@@ -97,6 +96,10 @@ export default function NouveauProjet() {
 
   const enCoursRef = useRef(false);
 
+  // Recharge projets et soldes quand le paiement est terminé : à la création
+  // du dépôt, le serveur renvoyait encore l'ancien montant (paiement en attente).
+  const invalider = useInvaliderDonnees();
+
   const pollStatut = useCallback(
     async (transactionId: number): Promise<void> => {
       return new Promise((resolve) => {
@@ -107,16 +110,19 @@ export default function NouveauProjet() {
             setTransactionEnCours(t);
             if (t.statut === "reussi") {
               clearInterval(intervalle);
+              invalider();
               setEtat("succes");
               hapticSucces();
               resolve();
             } else if (t.statut === "echoue") {
               clearInterval(intervalle);
+              invalider();
               setEtat("echec");
               hapticErreur();
               resolve();
             } else if (Date.now() - debut > POLLING_TRANSACTION_DUREE_MAX_MS) {
               clearInterval(intervalle);
+              invalider();
               setEtat("timeout");
               resolve();
             }
@@ -126,7 +132,7 @@ export default function NouveauProjet() {
         }, POLLING_TRANSACTION_INTERVAL_MS);
       });
     },
-    [],
+    [invalider],
   );
 
   const soumettre = async () => {
@@ -217,7 +223,7 @@ export default function NouveauProjet() {
             <Icone nom="alert-circle-outline" taille={36} couleur={theme.couleurs.avertissement} />
           </View>
           <Text style={[theme.typographie.titre2, styles.titreCentre]}>{LIB_PROJET_CREE}</Text>
-          <Text style={[theme.typographie.corps2, styles.messageCentre]}>{LIB_PROJET_CREE_ZERO}</Text>
+          <Text style={[theme.typographie.corps2, styles.messageCentre]}>{LIB_PROJET_CREE_ZERO(formaterMontant(0))}</Text>
           <Bouton
             libelle={LIB_DEPOSER}
             onPress={() => router.replace(`/projets/${epargneCreee.id}/deposer`)}
@@ -250,7 +256,7 @@ export default function NouveauProjet() {
           />
           <View>
             <ChampMontant
-              label={LIB_OBJECTIF}
+              label={LIB_OBJECTIF(symboleDeviseCourant())}
               valeur={objectif}
               onChange={setObjectif}
               placeholder={LIB_EXEMPLE_OBJECTIF}
@@ -262,7 +268,7 @@ export default function NouveauProjet() {
 
         <Carte style={styles.carte}>
           <ChampMontant
-            label={LIB_MONTANT_INITIAL}
+            label={LIB_MONTANT_INITIAL(symboleDeviseCourant())}
             valeur={montant}
             onChange={setMontant}
             placeholder={LIB_EXEMPLE_PREMIER_DEPOT}
@@ -276,14 +282,13 @@ export default function NouveauProjet() {
           </Carte>
         ) : null}
 
-        <CarteMoyenPaiement titre={LIB_MOYEN_PAIEMENT(MOYEN_PAIEMENT)} />
-
         <Bouton
-          libelle={montantNombre > 0 ? LIB_CREER_ET_PAYER_MONTANT(formaterFCFA(montantNombre)) : LIB_CREER_ET_PAYER}
+          libelle={montantNombre > 0 ? LIB_CREER_ET_PAYER_MONTANT(formaterMontant(montantNombre)) : LIB_CREER_ET_PAYER}
           onPress={soumettre}
           chargement={creerEpargne.isPending}
           iconeGauche="card-outline"
         />
+        <MentionFrais />
       </View>
     </Ecran>
   );

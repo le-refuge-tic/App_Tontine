@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { theme } from "@/theme";
-import { MOYEN_PAIEMENT, MENTION_FRAIS_FEDAPAY } from "@/constants/app";
-import { LIB_RETRAIT_PARTIEL, LIB_RETRAIT_VERS_MOYEN, LIB_TOUT_RETIRER } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { LIB_FRAIS_TRANSACTION, LIB_RETRAIT_PARTIEL, LIB_TOUT_RETIRER } from "@/constants/libelles";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { Carte } from "./Carte";
 import { ControleSegmente } from "./ControleSegmente";
 import { Icone } from "./Icone";
@@ -26,7 +25,7 @@ export function CarteSoldeRetrait({ libelle, montant, detail }: { libelle: strin
     >
       <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSurFonce }]}>{libelle}</Text>
       <Text style={[theme.typographie.heroMontant, { color: theme.couleurs.blanc }]} adjustsFontSizeToFit numberOfLines={1}>
-        {formaterFCFA(montant)}
+        {formaterMontant(montant)}
       </Text>
       {detail ? (
         <View style={styles.detail}>
@@ -53,8 +52,13 @@ export function AvertissementRetrait({ message }: { message: string }) {
   );
 }
 
+/** Petite ligne grise sous un bouton de paiement : des frais s'ajoutent. */
+export function MentionFrais() {
+  return <Text style={[theme.typographie.legende, styles.mentionFrais]}>{LIB_FRAIS_TRANSACTION}</Text>;
+}
+
 /** Rappel du moyen de paiement et de la prise en charge des frais. */
-export function CarteMoyenPaiement({ titre = LIB_RETRAIT_VERS_MOYEN(MOYEN_PAIEMENT) }: { titre?: string }) {
+export function CarteMoyenPaiement({ titre }: { titre: string }) {
   return (
     <Carte style={styles.paiement}>
       <View style={styles.paiementIcone}>
@@ -64,13 +68,18 @@ export function CarteMoyenPaiement({ titre = LIB_RETRAIT_VERS_MOYEN(MOYEN_PAIEME
         <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.textePrimaire }]}>
           {titre}
         </Text>
-        <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]}>{MENTION_FRAIS_FEDAPAY}</Text>
+        <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]}>{LIB_FRAIS_TRANSACTION}</Text>
       </View>
     </Carte>
   );
 }
 
 const styles = StyleSheet.create({
+  mentionFrais: {
+    color: theme.couleurs.texteSecondaire,
+    textAlign: "center",
+    marginTop: -8,
+  },
   carteSolde: {
     borderRadius: theme.rayons.carte,
     padding: 22,

@@ -1,6 +1,6 @@
 import { StyleSheet, View, Text } from "react-native";
 import { theme } from "@/theme";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { formaterRelatif, formaterDateHeure } from "@/utils/dates";
 import type { EcritureComptable, TypeEcriture } from "@/api/types";
 import { Icone, type NomIcone } from "./Icone";
@@ -74,7 +74,7 @@ export function LigneOperation({ ecriture }: Props) {
       </View>
       <Text style={[theme.typographie.montantPetit, styles.montant, { color: couleurMontant }]} maxFontSizeMultiplier={1.15}>
         {signe}
-        {formaterFCFA(ecriture.montant)}
+        {formaterMontant(ecriture.montant)}
       </Text>
     </View>
   );

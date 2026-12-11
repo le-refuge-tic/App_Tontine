@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Bouton } from "@/components/Bouton";
 import { Carte } from "@/components/Carte";
@@ -20,7 +20,7 @@ import {
   LIB_RETOUR,
   LIB_VERIFIER_A_NOUVEAU,
 } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import type { Transaction } from "@/api/types";
 
 function EcranCentre({ children }: { children: ReactNode }) {
@@ -49,7 +49,7 @@ export function EcranAttentePaiement({
       </Text>
       {transaction ? (
         <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
-          {formaterFCFA(transaction.montant)}
+          {formaterMontant(transaction.montant)}
         </Text>
       ) : null}
       <Text style={[theme.typographie.corps2, styles.message]}>
@@ -76,14 +76,14 @@ export function EcranSuccesPaiement({
 }) {
   return (
     <EcranCentre>
-      <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.rondeSucces}>
+      <Animated.View entering={APPARITION_SUCCES} style={styles.rondeSucces}>
         <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
       </Animated.View>
       <Text style={[theme.typographie.titre2, styles.titre]} accessibilityLiveRegion="polite">
         {titre}
       </Text>
       <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
-        {formaterFCFA(transaction.montant)}
+        {formaterMontant(transaction.montant)}
       </Text>
       {message ? <Text style={[theme.typographie.corps2, styles.message]}>{message}</Text> : null}
       <Bouton libelle={libelleBouton} onPress={onTerminer} style={styles.boutonFin} />
@@ -129,6 +129,16 @@ export function EcranEchecPaiement({ message, onReessayer }: { message: string; 
     </EcranCentre>
   );
 }
+
+/**
+ * Apparition du rond vert de succès : fondu et léger agrandissement (de 85 %
+ * à 100 %), sans rebond. (Avant : ZoomIn en ressort, qui partait de zéro et
+ * rebondissait, ressenti comme une pulsation trop forte.)
+ */
+export const APPARITION_SUCCES = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.85 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.out(Easing.cubic) },
+}).duration(350);
 
 const styles = StyleSheet.create({
   centre: {

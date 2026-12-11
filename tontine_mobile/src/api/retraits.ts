@@ -13,12 +13,14 @@ export interface ParamsRetrait {
   total?: boolean;
   /** Jeton de retrait JWT à courte durée de vie (gardé en mémoire, jamais sur disque). */
   jetonRetrait: string;
+  /** Moyen de paiement qui reçoit l'argent (id de GET /pays). Absent : FedaPay détecte l'opérateur. */
+  moyenPaiementId?: number;
 }
 
 /**
  * POST /retraits — demande un retrait vers Mobile Money.
  *
- * Corps : { montant?, total?, jetonRetrait }.
+ * Corps : { montant?, total?, jetonRetrait, moyenPaiementId? }.
  * `montant` et `total` sont exclusifs (l'un ou l'autre).
  * Le jeton est à usage unique ; si le serveur renvoie 401 après consommation,
  * en redemander un via POST /auth/code-retrait/verifier.
@@ -42,6 +44,9 @@ export async function demanderRetrait(params: ParamsRetrait): Promise<ResultatRe
     body.total = true;
   } else if (params.montant !== undefined) {
     body.montant = params.montant;
+  }
+  if (params.moyenPaiementId !== undefined) {
+    body.moyenPaiementId = params.moyenPaiementId;
   }
 
   return requete<ResultatRetrait>("/retraits", {

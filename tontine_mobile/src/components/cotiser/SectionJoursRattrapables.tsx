@@ -16,7 +16,7 @@ import {
   LIB_PERDU_RATTRAPABLE,
   LIB_RATTRAPER_SELECTION,
 } from "@/constants/libelles";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { formaterDateCourte } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import type { JourRattrapable } from "@/api/types";
@@ -87,7 +87,7 @@ function LigneJour({ jour, selectionne, onToggle }: { jour: JourRattrapable; sel
       style={({ pressed }) => [styles.ligne, selectionne && styles.ligneSelectionnee, pressed && styles.presse]}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selectionne }}
-      accessibilityLabel={`${libelle}, ${formaterFCFA(jour.montantDu)}`}
+      accessibilityLabel={`${libelle}, ${formaterMontant(jour.montantDu)}`}
     >
       <View style={[styles.case, selectionne && styles.caseActive]}>
         {selectionne ? <Icone nom="checkmark" taille={14} couleur={theme.couleurs.blanc} /> : null}
@@ -96,7 +96,7 @@ function LigneJour({ jour, selectionne, onToggle }: { jour: JourRattrapable; sel
         <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{libelle}</Text>
         <Text style={[theme.typographie.legende, { color: theme.couleurs.grisPerdu }]}>{LIB_PERDU_RATTRAPABLE}</Text>
       </View>
-      <Text style={[theme.typographie.montantPetit, styles.textePrimaire]}>{formaterFCFA(jour.montantDu)}</Text>
+      <Text style={[theme.typographie.montantPetit, styles.textePrimaire]}>{formaterMontant(jour.montantDu)}</Text>
     </Pressable>
   );
 }

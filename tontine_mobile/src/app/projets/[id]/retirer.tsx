@@ -15,7 +15,6 @@ import { PucesMontant } from "@/components/PucesMontant";
 import { CarteSquelette } from "@/components/Squelette";
 import {
   AvertissementRetrait,
-  CarteMoyenPaiement,
   CarteSoldeRetrait,
   ChoixModeRetrait,
   type ModeRetrait,
@@ -23,7 +22,7 @@ import {
 import { useToast } from "@/components/Toast";
 import { SqueletteSoldeRetrait } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
-import { DELAI_APERCU_RETRAIT_MS, MOYEN_PAIEMENT } from "@/constants/app";
+import { DELAI_APERCU_RETRAIT_MS } from "@/constants/app";
 import {
   LIB_APERCU_RETRAIT_ATTEINT,
   LIB_APERCU_RETRAIT_NON_ATTEINT,
@@ -41,8 +40,10 @@ import {
 } from "@/constants/libelles";
 import { useApercuRetraitEpargne, useEpargne, useRetirerEpargne } from "@/hooks/useRequetes";
 import { useFluxRetrait } from "@/hooks/useFluxRetrait";
+import { useMoyenRetrait } from "@/hooks/useMoyensPaiement";
+import { SelecteurMoyenPaiement } from "@/components/SelecteurMoyenPaiement";
 import { useValeurDifferee } from "@/hooks/useValeurDifferee";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { cleDemandeRetrait, versDemandeRetrait } from "@/utils/demandeRetrait";
 
 export default function RetirerProjet() {
@@ -64,9 +65,17 @@ export default function RetirerProjet() {
   // L'aperçu affiché correspond-il exactement à la saisie actuelle ?
   const apercuAJour = cleDifferee === cleSaisie && !apercuQ.isFetching ? apercuQ.data : undefined;
 
-  const flux = useFluxRetrait((jetonRetrait) =>
-    retirer.mutateAsync({ id: idNum, demande: versDemandeRetrait(cleSaisie)!, jetonRetrait }),
-  );
+  const moyen = useMoyenRetrait();
+  const flux = useFluxRetrait(async (jetonRetrait) => {
+    const res = await retirer.mutateAsync({
+      id: idNum,
+      demande: versDemandeRetrait(cleSaisie)!,
+      jetonRetrait,
+      moyenPaiementId: moyen.moyenChoisi?.id,
+    });
+    moyen.memoriser();
+    return res;
+  });
 
   const lancerRetrait = () => {
     if (cleSaisie === "") {
@@ -86,6 +95,7 @@ export default function RetirerProjet() {
         etat={flux.etat}
         transaction={flux.transaction}
         messageEchec={flux.messageEchec}
+        nomMoyen={moyen.nomMoyen}
         onFermer={() => router.back()}
         onReessayer={flux.reinitialiser}
         libelleFermer={LIB_RETOUR_PROJET}
@@ -115,7 +125,7 @@ export default function RetirerProjet() {
   const objectifAtteint = epargneQ.data.apercu.objectifAtteint;
   const erreurMontant = mode === "partiel" && montant > solde ? LIB_MONTANT_INVALIDE_PROJET : null;
   const resume = apercuAJour
-    ? LIB_RESUME_RETRAIT_NET(formaterFCFA(apercuAJour.montant), formaterFCFA(apercuAJour.netEstime))
+    ? LIB_RESUME_RETRAIT_NET(formaterMontant(apercuAJour.montant), formaterMontant(apercuAJour.netEstime))
     : undefined;
 
   return (
@@ -159,10 +169,10 @@ export default function RetirerProjet() {
             />
           </Animated.View>
 
-          <CarteMoyenPaiement />
+          <SelecteurMoyenPaiement choix={moyen} />
 
           <Bouton
-            libelle={LIB_RETIRER_VERS(MOYEN_PAIEMENT)}
+            libelle={LIB_RETIRER_VERS(moyen.nomMoyen)}
             onPress={lancerRetrait}
             chargement={retirer.isPending || flux.verificationEnCours}
             desactive={!peutRetirer || !apercuAJour?.estRealisable}

@@ -1,3 +1,4 @@
+import { symboleDeviseCourant } from "@/utils/paysCourant";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -131,7 +132,7 @@ function Formulaire({ epargne, idNum }: { epargne: EpargneVue; idNum: number }) 
         />
 
         <Champ
-          label={LIB_OBJECTIF}
+          label={LIB_OBJECTIF(symboleDeviseCourant())}
           value={objectif}
           onChangeText={objectifModifiable ? setObjectif : () => {}}
           clavier="number-pad"

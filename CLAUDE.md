@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 11/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 11/12/2026, soir)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -74,6 +74,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
   Un membre ne se supprime pas : il se **clôture**.
 - Libellés mobile : tous dans `src/constants/libelles.ts`, jamais dans les écrans.
   Couleurs : uniquement via `theme.couleurs` (aucune couleur en dur).
+  Vibrations : uniquement via `utils/haptics.ts` (une seule par geste ; ne pas
+  ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
 - Dire **« verrouillé »** (jamais « retenu ») pour le fonds de caisse.
 - **Aucun taux écrit en dur**, ni côté mobile ni côté serveur. Les taux sont lus
   dans `ParametreSysteme` : `penalite_epargne_anticipee`, `retenue_epargne_echeance`
@@ -128,7 +130,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - 5 ou 2 jours avant la fin, demander au membre s'il veut commencer un nouveau
   cycle (remplace la génération automatique).
 
-### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend CODÉ, non commité ; lot 2 mobile à faire)
+### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend commité `1cf6002`, migré sur Neon, déployé ; lot 2 mobile CODÉ, non commité)
 - Le code ne doit **pas dépendre du FCFA** ni du Bénin : tout est porté par les
   données (table `pays` et table `moyens_paiement`).
 - `pays` : code ISO (clé), nom, indicatif, longueur du numéro local, fuseau,
@@ -159,8 +161,19 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   gardé dans `transactions.moyen_paiement_id` ; tâche de clôture **horaire**
   (`5 * * * *`), chaque pays avec sa date locale. Tests : faux service
   `src/pays/pays-service.faux.ts` (Bénin).
-- Mobile (lot 2) : sélecteur de pays, montants formatés selon la devise,
-  choix du moyen au retrait (dernier utilisé présélectionné).
+- **Code du lot 2 (mobile)** : sélecteur de pays à l'inscription **et à la
+  connexion** (le serveur a besoin de l'indicatif ; dernier pays choisi gardé
+  sur le téléphone) via `ChampsPaysTelephone` / `useChoixPays` (`GET /pays`) ;
+  téléphone selon le pays (`utils/telephone.ts`) ; `formaterFCFA` remplacé par
+  **`formaterMontant`** (symbole lu dans `utils/paysCourant.ts`, mis à jour par
+  `AuthProvider` et gardé sur le téléphone ; `DEVISE_PAR_DEFAUT` avant la
+  première connexion) ; dates au **fuseau du pays** (`utils/dates.ts`, `Intl`,
+  secours = heure du téléphone ; `dateJourLocalISO`, `maintenant`) ; choix du
+  moyen au retrait (`SelecteurMoyenPaiement`, `useMoyenRetrait`, dernier moyen
+  gardé **sur le téléphone**, choix A1 de Pédro) ; dépôts : liste des moyens de
+  collecte du pays ; profil : pays + numéro avec indicatif. Plus aucune
+  constante Bénin (`PREFIXE_TELEPHONE`, `OFFSET_BENIN_MINUTES`, `MOYEN_PAIEMENT`
+  supprimées). Composant générique `ChoixDansListe` (feuille basse).
 - Autres fournisseurs que FedaPay : étude dans `ETUDE_PAIEMENTS_AFRIQUE.md`
   (piste principale : pawaPay). **Décision : on reste sur FedaPay** le temps que
   Pédro en parle avec M. Roland.
@@ -169,6 +182,12 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
    par un administrateur ? (En attendant, l'admin peut réinitialiser via
    `/admin/membres/:id/reinitialiser-...`.)
+2. **Dépôt au-delà de l'objectif d'un projet** (vu par Pédro le 11/12/2026) :
+   aujourd'hui **autorisé** (aucun contrôle dans `ajouterDepot`,
+   `epargne.service.ts`). Options : A) laisser ainsi ; B) plafonner le dépôt
+   au restant (objectif − montant, dépôts en attente compris, vérifié à la
+   création du dépôt) ; C) B + permettre d'**augmenter** l'objectif après le
+   1er dépôt (lié au `TODO(decision)` de `modifier`). Avis de Claude : C.
 Plus tard : épargne obligatoire (détails) et prêts.
 
 ## 5. Où en est le projet
@@ -184,9 +203,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
   transactions, suppressions journalisées. Utilisable depuis Swagger.
 - Plusieurs pays, lot 1 (voir section 4).
 - Dernier compte : **295 tests**, 16 suites (`npm test`, 11/12/2026).
-- Dernière migration : `1796200000000-PlusieursPays` — **PAS ENCORE EXÉCUTÉE
-  sur Neon** (les migrations ne se lancent pas seules sur Render : les lancer
-  depuis le Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
+- Dernière migration : `1796200000000-PlusieursPays` — **exécutée sur Neon**
+  (les migrations ne se lancent pas seules sur Render : les lancer depuis le
+  Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
 ### Mobile
 - Écrans : **présentation** au premier lancement (`src/app/presentation.tsx`,
@@ -199,11 +218,14 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `EtatsPaiement`, `EtatsRetrait`, `ElementsRetrait`, `SquelettesContenu`),
   toasts et états d'erreur revus, squelettes en forme du contenu.
 - Flux de retrait partagé : `src/hooks/useFluxRetrait.ts`.
+- Session restaurée : `useAuth` redemande `GET /auth/moi` (délai croissant,
+  retour au premier plan) tant que le membre n'est pas chargé (Render endormi).
 
 ## 6. À FAIRE (dans cet ordre conseillé)
 
-1. **Plusieurs pays** (voir section 4) : lot 1 backend codé → Pédro relit,
-   lance la migration sur Neon, commite, redéploie Render. Puis **lot 2 mobile**.
+1. **Plusieurs pays** (voir section 4) : lot 1 en ligne. **Lot 2 mobile codé**
+   → Pédro relit, teste dans Expo Go (démo puis réel), vérifie le fuseau sur
+   l'APK, commite.
    À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et
    format du numéro pour CI et TG.
 2. **Plan « fin de cycle »** (voir section 4) : le présenter avant de coder.

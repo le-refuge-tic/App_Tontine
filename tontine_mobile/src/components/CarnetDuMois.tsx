@@ -9,7 +9,7 @@ import {
   LIB_LEGENDE_PERDU,
   LIB_LEGENDE_RATTRAPE,
 } from "@/constants/libelles";
-import { dateJourBeninISO } from "@/utils/dates";
+import { dateJourLocalISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
 import type { JourCotisation } from "@/api/types";
@@ -61,7 +61,7 @@ export function CarnetDuMois({
   onToggleJour,
 }: Props) {
   const [largeur, setLargeur] = useState(0);
-  const aujourdhui = dateJourBeninISO();
+  const aujourdhui = dateJourLocalISO();
   const cellule = Math.max(0, Math.floor((largeur - 6 * GAP) / 7));
   const tries = new Set(joursSelectionnes);
 
@@ -229,8 +229,11 @@ function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onA
   return (
     <Pressable
       disabled={!selectionnable}
-      onPress={onAppui}
-      onPressIn={() => selectionnable && hapticSelection()}
+      onPress={() => {
+        // Au relâcher, pas au toucher : ne vibre pas quand on fait défiler la page.
+        hapticSelection();
+        onAppui();
+      }}
       style={{ width: taille, height: taille }}
     >
       <View style={[styles.cellule, { backgroundColor: fond, borderColor: bordure, borderWidth: bordureWidth }]}>

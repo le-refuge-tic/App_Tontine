@@ -15,21 +15,23 @@ import {
   LIB_CREER_UN_COMPTE,
   LIB_ERREUR_CHAMPS_VIDES,
   LIB_ERREUR_CONNEXION,
-  LIB_ERREUR_TELEPHONE,
-  LIB_EXEMPLE_TELEPHONE,
+  LIB_ERREUR_TELEPHONE_LONGUEUR,
   LIB_ME_CONNECTER,
   LIB_MOT_DE_PASSE,
   LIB_PAS_DE_COMPTE,
-  LIB_TELEPHONE,
   LIB_VOTRE_MOT_DE_PASSE,
 } from "@/constants/libelles";
 import { ErreurApi } from "@/api";
-import { normaliserTelephonePourEnvoi, chiffresLocauxSaisis } from "@/utils/telephone";
+import { ChampsPaysTelephone } from "@/components/ChampsPaysTelephone";
+import { useChoixPays } from "@/hooks/useChoixPays";
+import { normaliserTelephonePourEnvoi } from "@/utils/telephone";
 import { hapticErreur } from "@/utils/haptics";
 
 export default function Connexion() {
   const { seConnecter } = useAuth();
   const { afficher } = useToast();
+  const choixPays = useChoixPays();
+  const pays = choixPays.paysChoisi;
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -39,9 +41,10 @@ export default function Connexion() {
   const soumettre = async () => {
     setErreurPhone(null);
     setErreurGlobale(null);
-    const phoneNormalise = normaliserTelephonePourEnvoi(phone);
+    if (!pays) return; // Liste des pays pas encore chargée.
+    const phoneNormalise = normaliserTelephonePourEnvoi(phone, pays);
     if (!phoneNormalise) {
-      setErreurPhone(LIB_ERREUR_TELEPHONE);
+      setErreurPhone(LIB_ERREUR_TELEPHONE_LONGUEUR(pays.longueurNumero));
       hapticErreur();
       return;
     }
@@ -52,7 +55,7 @@ export default function Connexion() {
     }
     setEnvoi(true);
     try {
-      await seConnecter({ phone: phoneNormalise, password });
+      await seConnecter({ phone: phoneNormalise, password, pays });
     } catch (e) {
       const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_CONNEXION;
       setErreurGlobale(msg);
@@ -72,17 +75,7 @@ export default function Connexion() {
             {LIB_CONNEXION_SOUS_TITRE}
           </Text>
 
-          <Champ
-            label={LIB_TELEPHONE}
-            prefixe="+229 "
-            clavier="number-pad"
-            maxLength={13}
-            value={phone}
-            onChangeText={(t) => setPhone(chiffresLocauxSaisis(t))}
-            placeholder={LIB_EXEMPLE_TELEPHONE}
-            iconeGauche="call-outline"
-            erreur={erreurPhone}
-          />
+          <ChampsPaysTelephone choix={choixPays} phone={phone} onChangePhone={setPhone} erreurPhone={erreurPhone} />
           <Champ
             label={LIB_MOT_DE_PASSE}
             motDePasse
@@ -96,7 +89,7 @@ export default function Connexion() {
             style={styles.champ}
           />
 
-          <Bouton libelle={LIB_ME_CONNECTER} chargement={envoi} onPress={soumettre} style={styles.bouton} />
+          <Bouton libelle={LIB_ME_CONNECTER} chargement={envoi} desactive={!pays} onPress={soumettre} style={styles.bouton} />
 
           <View style={styles.lien}>
             <Text style={[theme.typographie.corps2, { color: theme.couleurs.texteSecondaire }]}>{LIB_PAS_DE_COMPTE}</Text>

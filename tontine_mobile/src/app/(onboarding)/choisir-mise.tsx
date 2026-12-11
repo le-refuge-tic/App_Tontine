@@ -25,7 +25,7 @@ import {
   LIB_VERROUILLE_CHAQUE_CYCLE,
 } from "@/constants/libelles";
 import { MISE_MINIMALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
-import { formaterFCFA } from "@/utils/formaterFCFA";
+import { formaterMontant } from "@/utils/formaterMontant";
 import { useCreerSouscription } from "@/hooks/useRequetes";
 import { ErreurApi } from "@/api";
 import type { Regularite } from "@/api/types";
@@ -79,7 +79,7 @@ export default function ChoisirMise() {
           <ControleSegmente options={OPTIONS_REGULARITE} valeur={regularite} onChange={(v) => setRegularite(v as Regularite)} />
 
           <Carte style={styles.recap}>
-            <LigneRecap icone="cash-outline" label={LIB_A_CHAQUE_PAIEMENT} valeur={formaterFCFA(mise)} />
+            <LigneRecap icone="cash-outline" label={LIB_A_CHAQUE_PAIEMENT} valeur={formaterMontant(mise)} />
             <View style={styles.separateur} />
             <LigneRecap icone="lock-closed-outline" label={LIB_FONDS_CAISSE_NON_RENDU} valeur={LIB_VERROUILLE_CHAQUE_CYCLE} secondaire />
           </Carte>
