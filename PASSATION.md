@@ -4,6 +4,264 @@
 
 ---
 
+## Session du 12/12/2026 (suite 3) — retour automatique dans l'app après paiement (CODÉ, non commité)
+
+Demande de Pédro : après un paiement FedaPay, il fallait fermer la page à la
+main. Plan présenté puis accepté.
+
+### Principe
+L'app calcule elle-même son adresse de retour (`Linking.createURL("paiement-retour")`) :
+`tontinemobile://paiement-retour` (APK) ou `exp://xxxx.exp.direct/--/paiement-retour`
+(Expo Go). Elle l'envoie avec le dépôt ; le serveur la passe à FedaPay dans le
+`callback_url` (`/api/v1/paiement/retour?app=<encodée>`) ; la page de retour
+redirige vers l'app ; `WebBrowser.openAuthSessionAsync` ferme alors le
+navigateur tout seul. Rien n'est stocké en base. Le résultat du paiement vient
+toujours du webhook (l'écran passe en attente de confirmation comme avant).
+
+### Backend
+- `common/utils/retour-paiement.util.ts` : `estUrlRetourAppValide` (schémas
+  `tontinemobile:`, `exp:`, `exps:` ; ≤ 500 caractères ; ni espace ni caractère
+  de contrôle), `construireUrlCallback`, `echapperHtml`.
+- `common/dto/url-retour.dto.ts` : `AvecUrlRetourDto` (`urlRetour` facultatif),
+  étendu par `CreerDepotDto`, `CreateEpargneDto`, `AjouterDepotEpargneDto`.
+  Adresse refusée = ignorée sans erreur (page simple).
+- `depot.service.ts`, `epargne.service.ts` (`creerDepotFedaPay` reçoit `urlRetour`).
+- `paiement-retour.controller.ts` : `pageRetourPaiement(app)` ; avec `app`
+  valide : lien échappé + `window.location.replace` + bouton « Revenir dans
+  l'application ». Sans `app` : page d'avant.
+- Tests : `retour-paiement.util.spec.ts` (nouveau) + `callbackUrl` dans les
+  specs dépôt et épargne.
+
+### Mobile
+- `utils/paiement.ts` : `urlRetourPaiement`, `ouvrirPagePaiement`
+  (`openAuthSessionAsync`), `estLienRetourPaiement`.
+- `api/depots.ts`, `api/epargnes.ts` : envoient `urlRetour` (pas en démo).
+- `cotiser.tsx`, `projets/nouveau.tsx`, `projets/[id]/deposer.tsx` :
+  `openBrowserAsync` → `ouvrirPagePaiement`.
+- `app/+native-intent.tsx` : le lien `…/paiement-retour` ne navigue pas
+  (`null`) ; si l'app avait été fermée → accueil (`/`).
+
+### Vérifications (sorties réelles)
+- Backend : `npm test` → 20 suites, **362 tests passés** ; `npx eslint src test`
+  → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+- **Pas testé** sur téléphone (ni Expo Go, ni APK).
+
+### À tester
+1. Redéployer le backend sur Render (pas de migration).
+2. Expo Go : cotiser → payer en sandbox → le navigateur doit se fermer seul et
+   l'écran « confirmation » s'afficher. Pareil : nouveau projet, dépôt sur projet.
+3. Si Chrome bloque la redirection automatique : le bouton « Revenir dans
+   l'application » doit marcher.
+4. Fermer la page à la main doit toujours marcher (comme avant).
+5. APK : nouvelle build EAS `preview`, même test.
+6. Swagger : `GET /api/v1/paiement/retour?app=https://google.com` → page simple.
+
+---
+
+## Session du 12/12/2026 (suite 2) — paramètres système sécurisés (CODÉ, non commité)
+
+Demande de Pédro : changer la mise minimale par l'API est possible, mais la
+route `PATCH /parametres-systeme/:cle` n'avait aucun contrôle. Fait sans plan,
+à sa demande.
+
+### Problèmes corrigés
+1. Aucune vérification de la valeur (« abc », « -5 » acceptés → erreurs 500
+   ensuite). → `regles-parametres.ts` : `REGLES_PARAMETRES` (entier min/max ou
+   pourcentage 0-100, 2 décimales, point obligatoire) et
+   `normaliserValeurParametre` (400 avec message clair, valeur normalisée :
+   « 0750 » → « 750 »). Paramètre sans règle : texte non vide ≤ 255.
+2. Aucune trace. → `create` et `update` journalisent dans `actions_admin`
+   (`TypeActionAdmin.CREER_PARAMETRE` / `MODIFIER_PARAMETRE`, entité
+   `parametre_systeme`, détails `avant`/`apres`), dans la même transaction.
+   Pas de journal si rien ne change.
+3. La clé pouvait être renommée (`PartialType` du DTO de création). →
+   `UpdateParametreSystemeDto` n'a plus que `valeur` et `description` (un
+   `cle` envoyé est refusé : `forbidNonWhitelisted`). Corps vide → 400.
+4. `POST` écrasait une clé existante (`save` = mise à jour). → 409.
+
+Pas de migration (`action` est un varchar). Le module importe `ActionAdmin`.
+Les suppressions restaient déjà journalisées (`DELETE /admin/parametres-systeme/:cle`).
+
+### Vérifications (sorties réelles)
+- `npm test` → 19 suites, **334 tests passés** (25 nouveaux :
+  `regles-parametres.spec.ts`, `parametre-systeme.service.spec.ts`).
+- `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+
+### À tester (Swagger, admin)
+- `PATCH /parametres-systeme/mise_minimale` `{ "valeur": "abc" }` → 400 ;
+  `{ "valeur": "1000" }` → 200 ; `{ "cle": "x" }` → 400.
+- `PATCH /parametres-systeme/retenue_epargne_echeance` `{ "valeur": "2,75" }` → 400 (virgule).
+- `POST /parametres-systeme` avec `mise_minimale` → 409.
+- Journal : `GET /admin/...` des actions, ou table `actions_admin`.
+
+---
+
+## Session du 12/12/2026 (suite) — étape 1 : mise ≥ 500 + CGU/PC (CODÉ, non commité)
+
+### Décisions de Pédro
+- Mise : tout entier ≥ 500. Textes rangés dans le code du backend (reco 1).
+  Écran « accepter les nouvelles conditions » fait tout de suite (reco 2).
+  Tableau de la politique → liste. Anciennes versions de l'app : tant pis (dev).
+- Neon : Pédro **remet la base à zéro**, puis `npm run migration:run` et
+  `npm run seed` (le seed met `mise_minimale` à 500).
+
+### Backend
+- `souscription.service.ts` : `lireMiseMinimale()` (plus de `.catch(() => 200)`,
+  `TODO(decision)` retiré), `regles()` ; route `GET /souscriptions/regles`
+  (déclarée avant `GET /souscriptions/:id`). Seed : `mise_minimale` = 500.
+- Nouveau module `src/documents-legaux/` : `types-document.ts`
+  (`TypeDocumentLegal`, `DocumentLegal`), `textes/cgu.ts` et
+  `textes/confidentialite.ts` (générés depuis `TEXTES_LEGAUX_PROJET.md`,
+  version `'1'`), entité `AcceptationDocument`, `DocumentsLegauxService`
+  (`lister`, `verifierVersions`, `enregistrerAcceptations`, `accepter`,
+  `documentsAAccepter`), `GET /documents-legaux` (public),
+  `VersionsAccepteesDto`.
+- Migration `1796300000000-AcceptationsDocuments` : table
+  `acceptations_documents` (unique membre + type + version, FK membres).
+- Auth : `InscriptionDto extends VersionsAccepteesDto` ; `inscrire` vérifie
+  les versions avant tout, enregistre l'acceptation dans la transaction ;
+  `profil` renvoie `documentsAAccepter` (type `ProfilMembre`) ;
+  `POST /auth/accepter-documents` (204).
+- Tests : `documents-legaux.service.spec.ts` (9), inscription (versions
+  périmées, acceptation dans la transaction), profil, souscription (499
+  refusé, pas de valeur de secours, `regles`).
+
+### Mobile
+- API : `api/documentsLegaux.ts`, `auth.accepterDocuments`,
+  `souscriptions.obtenirRegles` ; types `DocumentLegal`, `VersionsAcceptees`,
+  `ReglesMise`, `Membre.documentsAAccepter` ; démo : `documentsLegauxDemo`
+  (textes courts), `reglesMiseDemo`.
+- Hooks (`useRequetes.ts`) : `useDocumentsLegaux`, `versionsDesDocuments`,
+  `useAccepterDocuments`, `useReglesMise`. `useAuth` : `ParamsInscription.versions`.
+- Composants : `CaseACocher`, `AcceptationConditions` (+ `ouvrirDocumentLegal`),
+  `TexteDocumentLegal`.
+- Écrans : `documents-legaux/[type].tsx` (lecture, connecté ou non),
+  `accepter-conditions.tsx` ; inscription (case obligatoire, 400 « conditions
+  ont changé » → textes rechargés et case décochée) ; choix de la mise
+  (minimum du serveur, squelette/erreur pendant le chargement, mention
+  « Minimum 500 FCFA »).
+- `_layout.tsx` : routes déclarées ; `GateNavigation` laisse lire un texte à
+  tout moment et impose `accepter-conditions` (sauf admin).
+
+### Vérifications (sorties réelles, 12/12/2026)
+- Backend : `npm test` → 17 suites, **309 tests passés** ;
+  `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- Mobile : `npx tsc --noEmit` → exit 0 (après régénération des routes typées
+  par un `npx expo start` court) ; `npm run lint` → exit 0.
+- **Pas testé** : la migration sur une vraie base, et les écrans sur téléphone.
+
+### Limites connues
+- Les membres créés par les seeds (démo, membre-solde) n'ont pas d'acceptation :
+  à leur connexion, l'écran « Nos conditions ont changé » s'affiche (normal ;
+  pratique pour le tester). L'admin n'est jamais bloqué.
+- Juste après une connexion, la réponse de `/auth/connexion` ne contient pas
+  `documentsAAccepter` : l'accueil peut s'afficher un instant avant la
+  redirection (dès que `/auth/moi` répond).
+- En mode démo, l'écran d'acceptation ne s'affiche jamais (`membreDemo` n'a
+  rien à accepter).
+
+### Par où reprendre
+1. Pédro : relire `git diff` + nouveaux fichiers ; remettre Neon à zéro ;
+   `npm run migration:run` ; `npm run seed` ; redéployer Render.
+2. Tester : Swagger (`GET /documents-legaux`, inscription sans versions → 400,
+   `GET /souscriptions/regles`), puis Expo Go (inscription avec la case,
+   liens de lecture, mise 499 refusée, connexion du membre-solde → écran
+   d'acceptation).
+3. Commit. Ensuite : étude OTP (étape 2).
+
+---
+
+## Session du 12/12/2026 — nouvelles demandes de l'équipe de M. Roland
+
+- Lot 2 mobile « plusieurs pays » : **testé et commité par Pédro** (`c388134`).
+- Rien codé pendant cette session. Liste des demandes : `CLAUDE.md`, section 4.
+
+### Analyse de Claude, par demande
+- **Mise ≥ 500 F** : simple. `mise_minimale` vaut 200 dans `ParametreSysteme`
+  → changer la valeur (pas de chiffre en dur). Question : que faire des membres
+  qui ont déjà une mise < 500 (gardée ou à relever au prochain cycle) ? Et le
+  `TODO(decision)` de `souscription.service.ts` : tout entier ≥ 500 ou
+  multiples de 500 ?
+- **CGU / politique de confidentialité** : case à cocher obligatoire à
+  l'inscription, version + date d'acceptation enregistrées (migration).
+  Questions : textes (rédigés par qui ?), les membres existants doivent-ils
+  accepter à la prochaine connexion, nouvelle acceptation à chaque nouvelle
+  version ?
+- **OTP** : WhatsApp (API Cloud de Meta : compte Business vérifié, modèles de
+  message approuvés, payant par message) ou Wirepick (SMS). Tout le monde n'a
+  pas WhatsApp → idée : WhatsApp d'abord, SMS en secours. À étudier (prix,
+  pays BJ/CI/TG) comme `ETUDE_PAIEMENTS_AFRIQUE.md`. Règle aussi la question 1
+  (mot de passe / code de retrait oublié) et vérifie le numéro à l'inscription.
+- **Cycle du jour au jour + fin des rattrapages + paiement en avance** :
+  gros changement du cœur (cycles, tâche de clôture, fonds de caisse,
+  pénalité option A, carnet mobile, rapport). Un seul plan avec « fin de
+  cycle ». Questions :
+  a) le cycle part de quel jour : inscription, premier dépôt, ou jour choisi ?
+  b) du 15/01 au 14/02 inclus, ou jusqu'au 15/02 (le 15 compte deux fois) ?
+  c) les 31 jours : on garde les coefficients quand la période fait 28-30 jours
+     (ou 31 jours de calendrier, peu importe le mois) ?
+  d) un jour non payé dans le cycle en cours reste-t-il payable jusqu'à la fin
+     du cycle (seul le cycle terminé est bouclé) ?
+  e) paiement en avance : seulement le cycle en cours, ou aussi les cycles
+     suivants ? Fonds de caisse de chaque cycle prélevé quand ?
+  f) retrait d'un argent payé en avance : pénalité de 5 % ?
+  g) membres actuels : on termine leur cycle calendaire puis on passe au
+     nouveau système ?
+- **Score de fiabilité** : il faut d'abord les règles (régularité, retards,
+  retraits avant terme…), qui le voit (membre, admin), à quoi il sert
+  (accès aux groupes, aux prêts). Utile **avant** la tontine de groupe.
+- **Tontine de groupe** (tontine rotative) : nouveau module complet.
+  Questions : montant et fréquence, ordre de passage (tirage, choix, enchère),
+  que se passe-t-il si un membre ne paie pas (garantie, exclusion, score),
+  commission de la plateforme, qui crée le groupe. ⚠️ Limites de payout
+  FedaPay : 1 000 000 XOF maximum et 3 par numéro par 24 h — une cagnotte de
+  15 mains peut dépasser.
+- **Épargne obligatoire** : attendre les détails.
+- **Interface** : demander une liste précise (ou une maquette).
+
+### Réponses de Pédro (12/12/2026)
+- a) jour de départ **choisi par le membre**.
+- b) Pédro penchait pour « jusqu'au 15/02 inclus ». Claude a expliqué que le
+  15/02 serait alors dans deux cycles (fin de l'un, début du suivant) ou que le
+  jour de départ glisserait (16, puis 17…). Proposition : 15/01 → 14/02 inclus.
+  **En attente de confirmation de Pédro.** Autre point à trancher : jours 29,
+  30, 31 (n'existent pas tous les mois) → proposition : choix limité de 1 à 28.
+- c) oui, coefficients pour toujours compter 31 jours.
+- d) jours manqués payables jusqu'à la fin du cycle en cours ; après, bouclé.
+- e) fonds de caisse au premier dépôt ; avance seulement sur le cycle en
+  cours ; la question « nouveau cycle ? » 5 et/ou 2 jours avant la fin
+  devient centrale.
+- f) ⚠️ Pédro dit qu'on ne retire qu'à la fin du cycle : **contredit** la
+  décision du 02-03/12/2026 (pénalité de 5 % avant la fin, déjà codée). Pédro
+  redemande à M. Roland. Rien changé.
+- g) base de dev remise à zéro possible : pas de migration des données des
+  membres actuels à prévoir.
+- Groupes : questions transmises à M. Roland par Pédro.
+- Mise : reste ouverte la question « tout entier ≥ 500 ou multiples de 500 ? ».
+
+### Suite (12/12/2026) — ce qu'on fait sans M. Roland
+- Mise : tout entier ≥ 500 (le `TODO(decision)` est tranché).
+- Fichiers créés (documents, aucun code) : `TEXTES_LEGAUX_PROJET.md`
+  (brouillon CGU + politique de confidentialité) et `PROMPT_LOVABLE.md`
+  (maquette, nouvelle palette proposée).
+- Constat : le mobile écrit la mise minimale **en dur** (`MISE_MINIMALE = 200`
+  dans `constants/app.ts`) et le serveur a un secours `.catch(() => 200)` dans
+  `souscription.service.ts`. Le plan les corrige.
+- **Plan de l'étape 1 présenté, en attente de l'accord de Pédro** (voir la
+  réponse de Claude : endpoint des règles de mise, migration des acceptations,
+  `GET /documents-legaux`, écrans d'acceptation).
+
+### Ordre (validé par Pédro le 12/12/2026)
+1. Mise ≥ 500 (rapide) et CGU/PC (dès que les textes sont là).
+2. Étude OTP (pour la réunion avec M. Roland), puis intégration.
+3. Refonte des cycles (jour au jour, plus de rattrapage, paiement en avance,
+   fin de cycle) : plan après les réponses a) à g).
+4. Score de fiabilité, puis tontine de groupe.
+5. Épargne obligatoire, prêts. Interface au fil de l'eau.
+
+---
+
 ## Session du 11/12/2026 (soir, 2)
 
 ### Vérifications de départ (sorties réelles)

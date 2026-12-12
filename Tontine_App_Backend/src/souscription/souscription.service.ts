@@ -85,6 +85,22 @@ export class SouscriptionService {
   }
 
   /**
+   * Mise minimale, lue dans `ParametreSysteme` (paramètre indispensable :
+   * aucun chiffre de secours écrit dans le code).
+   */
+  lireMiseMinimale(): Promise<number> {
+    return this.parametres.getNumber('mise_minimale');
+  }
+
+  /**
+   * Règles de saisie de la mise, pour le mobile (`GET /souscriptions/regles`).
+   * Le mobile n'écrit aucune limite en dur : il affiche celles du serveur.
+   */
+  async regles(): Promise<{ miseMinimale: number }> {
+    return { miseMinimale: await this.lireMiseMinimale() };
+  }
+
+  /**
    * Crée une souscription pour le membre connecté, son portefeuille s'il
    * n'existe pas, puis génère le premier cycle et ses jours — le tout dans une
    * seule transaction de base de données.
@@ -105,10 +121,8 @@ export class SouscriptionService {
         throw new ConflictException('Vous avez déjà une souscription active.');
       }
 
-      const miseMinimale = await this.parametres
-        .getNumber('mise_minimale')
-        .catch(() => 200);
-      // TODO(decision) : mise = tout entier >= mise_minimale, ou multiples de 500 uniquement ?
+      // Décision du 12/12/2026 : tout entier >= mise_minimale (pas seulement des multiples).
+      const miseMinimale = await this.lireMiseMinimale();
       if (dto.miseBase < miseMinimale) {
         const { symboleDevise } = await this.paysService.duMembre(membreId);
         throw new BadRequestException(
@@ -177,9 +191,7 @@ export class SouscriptionService {
     }
 
     if (dto.miseBase !== undefined) {
-      const miseMinimale = await this.parametres
-        .getNumber('mise_minimale')
-        .catch(() => 200);
+      const miseMinimale = await this.lireMiseMinimale();
       if (dto.miseBase < miseMinimale) {
         const { symboleDevise } = await this.paysService.duMembre(membreId);
         throw new BadRequestException(

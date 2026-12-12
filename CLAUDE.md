@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 11/12/2026, soir)
+# CONTEXTE DU PROJET TONTINE (état au 12/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -83,6 +83,12 @@ Ne contient aucun secret : ne jamais y en ajouter.
   (cotisation). Côté mobile, le taux affiché vient de `apercu.tauxApplicable`
   et passe par `src/utils/formaterTaux.ts`. Les paramètres indispensables sont
   listés dans `parametre-systeme/parametres-indispensables.ts` (non supprimables).
+  **Chaque paramètre lu par le code a une règle** dans
+  `parametre-systeme/regles-parametres.ts` (entier min/max, ou pourcentage
+  0-100 avec un point) : en ajouter une pour tout nouveau paramètre.
+  `POST`/`PATCH /parametres-systeme` contrôlent la valeur, refusent de changer
+  la clé ou d'écraser une clé existante (409), et journalisent dans
+  `actions_admin` (`creer_parametre`, `modifier_parametre`, avant/après).
 - Lint : backend et mobile à **0 erreur / 0 avertissement**. Le garder ainsi.
   Un paramètre volontairement inutilisé se préfixe par `_`.
 - Ne jamais commiter `.env` : vérifier avec `git ls-files .env` (ne doit rien afficher).
@@ -130,7 +136,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - 5 ou 2 jours avant la fin, demander au membre s'il veut commencer un nouveau
   cycle (remplace la génération automatique).
 
-### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend commité `1cf6002`, migré sur Neon, déployé ; lot 2 mobile CODÉ, non commité)
+### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend commité `1cf6002`, migré sur Neon, déployé ; lot 2 mobile testé et commité par Pédro, `c388134`)
 - Le code ne doit **pas dépendre du FCFA** ni du Bénin : tout est porté par les
   données (table `pays` et table `moyens_paiement`).
 - `pays` : code ISO (clé), nom, indicatif, longueur du numéro local, fuseau,
@@ -178,6 +184,72 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   (piste principale : pawaPay). **Décision : on reste sur FedaPay** le temps que
   Pédro en parle avec M. Roland.
 
+### Nouvelles demandes de l'équipe de M. Roland (reçues le 12/12/2026) — RIEN CODÉ
+Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
+1. Amélioration de l'interface (liste précise à obtenir).
+2. Acceptation des **CGU** et de la **politique de confidentialité** à l'inscription
+   (textes à fournir par M. Roland ; version + date d'acceptation à garder).
+3. Choisir un fournisseur d'**OTP** : WhatsApp ou Wirepick (étude à faire ;
+   répond aussi à la question « récupération de compte »).
+4. **Mise de départ ≥ 500 F** (aujourd'hui `mise_minimale` = 200 dans
+   `ParametreSysteme` : changer la valeur, pas le code).
+5. **Cycle « du jour au jour »** (ex. du 15 au 15 du mois suivant), toujours
+   31 jours de cotisation. ⚠️ **Changement de plan** : remplace le cycle =
+   mois calendaire.
+6. **Suppression des rattrapages** : un cycle terminé est bouclé.
+   ⚠️ **Changement de plan** : le rattrapage existe aujourd'hui.
+7. **Paiement en avance** des échéances suivantes (voire tout le cycle d'un coup).
+8. **Score de fiabilité** des membres (règles à définir).
+9. **Tontine de groupe** (5, 10 ou 15 « mains » par groupe, une personne peut
+   avoir plusieurs mains).
+10. **Épargne obligatoire** (détails à venir de M. Roland).
+Les points 5, 6, 7 et le plan « fin de cycle » touchent le même code : à
+traiter en **un seul plan**.
+
+**Réponses de Pédro (12/12/2026) sur les cycles :**
+- a) Le cycle commence à un **jour choisi par le membre**.
+- b) « Du 15 au 15 » : en discussion. Proposition de Claude : 15/01 → 14/02
+  inclus (sinon le 15/02 appartient à deux cycles). À confirmer par Pédro.
+- c) Période de 28 à 30 jours : les **coefficients** ramènent toujours à 31.
+- d) Un jour non payé reste payable **jusqu'à la fin du cycle en cours** ;
+  cycle terminé = bouclé, plus aucun rattrapage.
+- e) **Fonds de caisse prélevé au premier dépôt** (inchangé). Paiement en
+  avance **seulement dans le cycle en cours**. D'où la question au membre,
+  5 et/ou 2 jours avant la fin, pour entamer un nouveau cycle.
+- f) ⚠️ Pédro : « un membre ne retire qu'à la **fin du cycle** ». Cela
+  **contredit** la décision du 02-03/12/2026 (retrait avant la fin = pénalité
+  de 5 %, codée). Pédro redemande à M. Roland. Ne rien changer en attendant.
+- g) Membres actuels : sans importance, on est en dev, la base peut être remise
+  à zéro.
+- Groupes : Pédro pose les questions à M. Roland.
+- **Mise** : tout entier ≥ 500 (pas seulement les multiples de 500).
+- **CGU/PC** : pas encore de textes ; brouillon de Claude dans
+  `TEXTES_LEGAUX_PROJET.md` (à faire relire par un juriste).
+- **Interface** : aucune consigne de l'équipe. Prompt de maquette Lovable dans
+  `PROMPT_LOVABLE.md` (palette proposée : bleu nuit `#10213F` + blanc cassé
+  `#F5F7FA` = 90 %, orange `#FF6B35` = 10 % pour les décisions, texte bleu nuit
+  sur l'orange). **Proposition, pas encore adoptée** dans `theme/couleurs.ts`.
+- **Ordre proposé validé par Pédro** (voir `PASSATION.md`) : on commence par
+  mise ≥ 500 + CGU/PC.
+
+### Mise ≥ 500 et textes légaux — CODÉ (12/12/2026, non commité)
+- `mise_minimale` = 500 (seed) ; plus aucun secours `200` dans le code.
+  `GET /souscriptions/regles` → `{ miseMinimale }` ; le mobile n'a plus de
+  minimum en dur (`MISE_MINIMALE` supprimée, `MISE_INITIALE` = valeur proposée).
+- Textes légaux : module `src/documents-legaux/` ; textes **dans le code**
+  (`textes/cgu.ts`, `textes/confidentialite.ts`, brouillon = version `'1'`).
+  Changer un texte = **augmenter sa `version`** (tous les membres devront
+  réaccepter). `GET /documents-legaux` public. Table `acceptations_documents`
+  (historique, jamais modifié). Inscription : `versionCgu` et
+  `versionConfidentialite` **obligatoires** (400 si périmées), acceptation
+  enregistrée dans la transaction de l'inscription. `GET /auth/moi` renvoie
+  `documentsAAccepter` ; `POST /auth/accepter-documents`.
+- Mobile : case `AcceptationConditions` à l'inscription, lecture
+  `documents-legaux/[type]`, écran `accepter-conditions` imposé par
+  `GateNavigation` (sauf admin) tant que `documentsAAccepter` n'est pas vide.
+  Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
+  (`TexteDocumentLegal`, sans module Markdown).
+
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
    par un administrateur ? (En attendant, l'admin peut réinitialiser via
@@ -202,8 +274,12 @@ Plus tard : épargne obligatoire (détails) et prêts.
   déblocage, réinitialisations, statut (suspendre/réactiver/clôturer),
   transactions, suppressions journalisées. Utilisable depuis Swagger.
 - Plusieurs pays, lot 1 (voir section 4).
-- Dernier compte : **295 tests**, 16 suites (`npm test`, 11/12/2026).
-- Dernière migration : `1796200000000-PlusieursPays` — **exécutée sur Neon**
+- Mise ≥ 500 et textes légaux (voir section 4).
+- Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
+- Dernier compte : **362 tests**, 20 suites (`npm test`, 12/12/2026).
+- Dernière migration : `1796300000000-AcceptationsDocuments` — **pas encore
+  exécutée** (Pédro remet Neon à zéro puis `migration:run`). Précédente :
+  `1796200000000-PlusieursPays`, exécutée sur Neon
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -223,9 +299,15 @@ Plus tard : épargne obligatoire (détails) et prêts.
 
 ## 6. À FAIRE (dans cet ordre conseillé)
 
-1. **Plusieurs pays** (voir section 4) : lot 1 en ligne. **Lot 2 mobile codé**
-   → Pédro relit, teste dans Expo Go (démo puis réel), vérifie le fuseau sur
-   l'APK, commite.
+0. **Nouvelles demandes du 12/12/2026** (section 4), dans l'ordre validé :
+   (1) mise ≥ 500 + CGU/PC → **CODÉ le 12/12 (non commité)** : Pédro remet
+   la base Neon à zéro, `migration:run` + `seed`, teste, commite ;
+   (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (non commité)** ;
+   (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12 (non
+   commité, à tester sur téléphone)** ; (2) étude OTP ; (3) refonte
+   des cycles (attend b) et f)) ; (4) score de fiabilité puis groupes ;
+   (5) épargne obligatoire, prêts.
+1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
    À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et
    format du numéro pour CI et TG.
 2. **Plan « fin de cycle »** (voir section 4) : le présenter avant de coder.
@@ -248,6 +330,16 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Le HTTP 400 à la création de dépôt est **réglé par Pédro** (décembre 2026) :
   les dépôts fonctionnent. Code : `src/fedapay/fedapay-client.impl.ts`.
 - Retour de paiement : route `paiement-retour` (commit `ec87a53`).
+- **Retour automatique dans l'app (12/12/2026, non commité)** : le mobile
+  envoie `urlRetour` (`Linking.createURL("paiement-retour")` : `tontinemobile://…`
+  dans l'APK, `exp://…/--/…` dans Expo Go) avec chaque dépôt (`POST /depots`,
+  `POST /epargnes`, `POST /epargnes/:id/depots`, champ commun `AvecUrlRetourDto`).
+  Le serveur la met dans le `callback_url` (`?app=…`, `construireUrlCallback`,
+  `common/utils/retour-paiement.util.ts` ; schémas acceptés : `tontinemobile`,
+  `exp`, `exps` — sinon ignorée). La page de retour redirige vers l'app + bouton
+  de secours. Mobile : `utils/paiement.ts` (`ouvrirPagePaiement` =
+  `openAuthSessionAsync`) ; `app/+native-intent.tsx` empêche la navigation vers
+  ce lien. Si le `scheme` de `app.json` change, changer `SCHEMAS_RETOUR_APP`.
 - Ne jamais afficher une clé ou un vrai numéro de téléphone dans les logs ou le chat.
 
 ## 8. Règles de sécurité et d'hygiène

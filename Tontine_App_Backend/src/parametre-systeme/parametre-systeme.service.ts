@@ -1,7 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { ParametreSysteme } from './entities/parametre-systeme.entity';
+import {
+  ActionAdmin,
+  TypeActionAdmin,
+} from '../admin/entities/action-admin.entity';
+import { normaliserValeurParametre } from './regles-parametres';
 import { CreateParametreSystemeDto } from './dto/create-parametre-systeme.dto';
 import { UpdateParametreSystemeDto } from './dto/update-parametre-systeme.dto';
 
@@ -31,17 +41,106 @@ export class ParametreSystemeService {
     return param;
   }
 
-  create(dto: CreateParametreSystemeDto): Promise<ParametreSysteme> {
-    const param = this.repo.create(dto);
-    return this.repo.save(param);
+  /**
+   * Crée un paramètre (admin). Refusé si la clé existe déjà (409 : utiliser
+   * PATCH) ou si la valeur ne respecte pas la règle du paramètre (400).
+   * Journalisé dans `actions_admin`.
+   */
+  async create(
+    adminId: number,
+    dto: CreateParametreSystemeDto,
+  ): Promise<ParametreSysteme> {
+    const cle = dto.cle.trim();
+    const valeur = normaliserValeurParametre(cle, dto.valeur);
+    if (await this.repo.findOneBy({ cle })) {
+      throw new ConflictException(
+        `Le paramètre « ${cle} » existe déjà : modifiez-le avec PATCH /parametres-systeme/${cle}.`,
+      );
+    }
+    return this.repo.manager.transaction(async (manager) => {
+      const enregistre = await manager
+        .getRepository(ParametreSysteme)
+        .save({ cle, valeur, description: dto.description ?? null });
+      await this.journaliser(
+        manager,
+        adminId,
+        TypeActionAdmin.CREER_PARAMETRE,
+        cle,
+        {
+          apres: { valeur, description: enregistre.description },
+        },
+      );
+      return enregistre;
+    });
   }
 
+  /**
+   * Modifie la valeur et/ou la description d'un paramètre (admin). La clé ne
+   * change jamais. Valeur contrôlée selon la règle du paramètre (400).
+   * Journalisé avec l'ancienne et la nouvelle valeur.
+   */
   async update(
+    adminId: number,
     cle: string,
     dto: UpdateParametreSystemeDto,
   ): Promise<ParametreSysteme> {
-    await this.repo.update(cle, dto);
-    return this.findOne(cle);
+    if (dto.valeur === undefined && dto.description === undefined) {
+      throw new BadRequestException(
+        'Indiquez au moins une valeur ou une description.',
+      );
+    }
+    const param = await this.findOne(cle);
+    const avant = { valeur: param.valeur, description: param.description };
+    const apres = {
+      valeur:
+        dto.valeur === undefined
+          ? param.valeur
+          : normaliserValeurParametre(cle, dto.valeur),
+      description:
+        dto.description === undefined ? param.description : dto.description,
+    };
+    if (
+      apres.valeur === avant.valeur &&
+      apres.description === avant.description
+    ) {
+      return param; // Rien ne change : rien à enregistrer ni à journaliser.
+    }
+    return this.repo.manager.transaction(async (manager) => {
+      const enregistre = await manager
+        .getRepository(ParametreSysteme)
+        .save({ ...param, ...apres });
+      await this.journaliser(
+        manager,
+        adminId,
+        TypeActionAdmin.MODIFIER_PARAMETRE,
+        cle,
+        {
+          avant,
+          apres,
+        },
+      );
+      return enregistre;
+    });
+  }
+
+  private async journaliser(
+    manager: EntityManager,
+    adminId: number,
+    action: TypeActionAdmin,
+    cle: string,
+    details: Record<string, unknown>,
+  ): Promise<void> {
+    const repo = manager.getRepository(ActionAdmin);
+    await repo.save(
+      repo.create({
+        admin: { id: adminId },
+        membreCible: null,
+        action,
+        entite: 'parametre_systeme',
+        entiteId: cle,
+        details,
+      }),
+    );
   }
 
   /**

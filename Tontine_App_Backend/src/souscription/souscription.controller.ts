@@ -41,6 +41,15 @@ export class SouscriptionController {
     return this.service.trouverActive(courant.id);
   }
 
+  @Get('regles')
+  @ApiOperation({
+    summary:
+      'Règles de saisie de la mise (mise minimale, lue dans les paramètres système).',
+  })
+  regles() {
+    return this.service.regles();
+  }
+
   @Post('changement')
   @ApiOperation({
     summary:

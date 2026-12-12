@@ -124,6 +124,8 @@ function RacineApp() {
         <Stack.Screen name="profil" options={{ presentation: "card" }} />
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="outils-test" options={{ presentation: "card" }} />
+        <Stack.Screen name="documents-legaux/[type]" options={{ presentation: "card" }} />
+        <Stack.Screen name="accepter-conditions" options={{ animation: "fade", gestureEnabled: false }} />
       </Stack>
 
       {/*
@@ -241,6 +243,8 @@ function GateNavigation() {
 
   const estAuthentifie = etatSession === "connecte";
   const estAdmin = membre?.role === "admin";
+  // Textes légaux dont la nouvelle version n'est pas encore acceptée (GET /auth/moi).
+  const doitAccepterConditions = (membre?.documentsAAccepter?.length ?? 0) > 0;
 
   useEffect(() => {
     if (etatSession === "chargement") return;
@@ -249,12 +253,16 @@ function GateNavigation() {
     const segment0 = segments[0] as string | undefined;
     const dansAuth = segment0 === "(auth)";
     const dansPresentation = segment0 === "presentation";
+    const dansConditions = segment0 === "accepter-conditions";
 
     // Premier lancement : présentation pour tout le monde (connecté ou non).
     if (etatPresentation === "a_voir") {
       if (!dansPresentation) router.replace("/presentation");
       return;
     }
+
+    // Lecture d'un texte légal : possible connecté ou non (inscription, acceptation).
+    if (segment0 === "documents-legaux") return;
 
     if (estAuthentifie && etatSouscription === "inconnu") return;
 
@@ -265,16 +273,21 @@ function GateNavigation() {
     // L'admin n'a pas de souscription : on le laisse sur l'accueil
     // sans jamais le renvoyer vers choisir-mise.
     if (estAdmin) {
-      if (dansAuth || dansPresentation || segment0 === "(onboarding)") router.replace("/");
+      if (dansAuth || dansPresentation || dansConditions || segment0 === "(onboarding)") router.replace("/");
+      return;
+    }
+    // Nouvelle version des CGU ou de la politique : rien d'autre tant qu'elle n'est pas acceptée.
+    if (doitAccepterConditions) {
+      if (!dansConditions) router.replace("/accepter-conditions");
       return;
     }
     if (etatSouscription === "non") {
       const dansOnboarding = segment0 === "(onboarding)";
       if (!dansOnboarding) router.replace("/choisir-mise");
     } else {
-      if (dansAuth || dansPresentation || segment0 === "(onboarding)") router.replace("/");
+      if (dansAuth || dansPresentation || dansConditions || segment0 === "(onboarding)") router.replace("/");
     }
-  }, [estAuthentifie, estAdmin, etatSession, etatSouscription, etatPresentation, segments]);
+  }, [estAuthentifie, estAdmin, doitAccepterConditions, etatSession, etatSouscription, etatPresentation, segments]);
 
   return null;
 }

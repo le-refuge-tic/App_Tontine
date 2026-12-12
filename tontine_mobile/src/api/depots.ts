@@ -2,6 +2,7 @@ import { EST_MODE_DEMO } from "@/constants/env";
 import { delaiDemo, cycleDemo, fabriquerJoursRattrapablesDemo } from "./fixtures";
 import { requete } from "./client";
 import { preparerTransactionDemo } from "./transactions";
+import { urlRetourPaiement } from "@/utils/paiement";
 import type { Transaction } from "./types";
 
 export interface ResultatDepot {
@@ -36,7 +37,8 @@ export async function lancerDepot(jourIds: number[] = []): Promise<ResultatDepot
     return { transaction, urlPaiement: null };
   }
 
-  const body: { jourIds?: number[] } = {};
+  // urlRetour : adresse de l'app à rouvrir après le paiement (retour automatique).
+  const body: { jourIds?: number[]; urlRetour: string } = { urlRetour: urlRetourPaiement() };
   if (jourIds.length > 0) body.jourIds = jourIds;
 
   return requete<ResultatDepot>("/depots", {

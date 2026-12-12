@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { EtatErreur } from "@/components/EtatErreur";
+import { Squelette } from "@/components/Squelette";
 import { StyleSheet, Text, View } from "react-native";
 import { Ecran } from "@/components/Ecran";
 import { BandeauRetour } from "@/components/BandeauRetour";
@@ -16,7 +18,9 @@ import {
   LIB_COMBIEN_COTISEZ,
   LIB_COMMENCER_COTISATION,
   LIB_ERREUR_DEMARRER_COTISATION,
+  LIB_ERREUR_REGLES_MISE,
   LIB_FONDS_CAISSE_NON_RENDU,
+  LIB_MISE_MINIMUM,
   LIB_NOTE_31_JOURS,
   LIB_REGULARITE,
   LIB_REGULARITE_JOUR,
@@ -24,9 +28,9 @@ import {
   LIB_REGULARITE_SEMAINE,
   LIB_VERROUILLE_CHAQUE_CYCLE,
 } from "@/constants/libelles";
-import { MISE_MINIMALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
+import { MISE_INITIALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { useCreerSouscription } from "@/hooks/useRequetes";
+import { useCreerSouscription, useReglesMise } from "@/hooks/useRequetes";
 import { ErreurApi } from "@/api";
 import type { Regularite } from "@/api/types";
 import { hapticSucces } from "@/utils/haptics";
@@ -38,15 +42,19 @@ const OPTIONS_REGULARITE: OptionSegmente[] = [
 ];
 
 export default function ChoisirMise() {
-  const [mise, setMise] = useState(500);
+  // Mise minimale lue sur le serveur (GET /souscriptions/regles) : aucune limite en dur.
+  const regles = useReglesMise();
+  const miseMinimale = regles.data?.miseMinimale;
+  // null = pas encore touchée : on part de MISE_INITIALE, relevée au minimum si besoin.
+  const [miseChoisie, setMise] = useState<number | null>(null);
+  const mise = miseChoisie ?? Math.max(MISE_INITIALE, miseMinimale ?? 0);
   const [regularite, setRegularite] = useState<Regularite>("jour");
   const creer = useCreerSouscription();
   const { afficher } = useToast();
 
   // `mise` est toujours une valeur valide (mise à jour uniquement quand SelecteurMise
-  // valide, via onChange). Le bouton est désactivé si la valeur est sous MISE_MINIMALE
-  // (cas initial impossible si les puces partent de 500, mais sécurité).
-  const miseValide = mise >= MISE_MINIMALE;
+  // valide, via onChange). Le bouton reste désactivé tant que le minimum n'est pas connu.
+  const miseValide = miseMinimale !== undefined && mise >= miseMinimale;
 
   const commencer = async () => {
     if (!miseValide) return;
@@ -71,7 +79,18 @@ export default function ChoisirMise() {
             {LIB_AJUSTER_PLUS_TARD}
           </Text>
 
-          <SelecteurMise valeur={mise} onChange={setMise} minimum={MISE_MINIMALE} pas={PAS_MISE} puces={PUCES_MISE} />
+          {miseMinimale !== undefined ? (
+            <>
+              <SelecteurMise valeur={mise} onChange={setMise} minimum={miseMinimale} pas={PAS_MISE} puces={PUCES_MISE} />
+              <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]}>
+                {LIB_MISE_MINIMUM(formaterMontant(miseMinimale))}
+              </Text>
+            </>
+          ) : regles.isError ? (
+            <EtatErreur message={LIB_ERREUR_REGLES_MISE} onReessayer={() => void regles.refetch()} />
+          ) : (
+            <Squelette height={120} rayon={16} />
+          )}
 
           <Text style={[theme.typographie.corps2Medium, styles.label, { color: theme.couleurs.texteSecondaire }]}>
             {LIB_REGULARITE}

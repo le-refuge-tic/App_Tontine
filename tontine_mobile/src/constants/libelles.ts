@@ -208,6 +208,8 @@ export const LIB_LEGENDE_A_PAYER = "À payer";
 export const LIB_LEGENDE_PERDU = "Perdu";
 export const LIB_LEGENDE_HORS_CYCLE = "Hors cycle";
 export const LIB_MISE_MINIMALE_ERREUR = (minimum: string) => `La mise minimale est de ${minimum}`;
+export const LIB_MISE_MINIMUM = (minimum: string) => `Minimum ${minimum}`;
+export const LIB_ERREUR_REGLES_MISE = "Impossible de charger la mise minimale.";
 export const LIB_MONTANT_MISE = "Montant de la mise";
 
 // ── Présentation (premier lancement) ─────────────────────────────────────
@@ -257,6 +259,21 @@ export const LIB_AU_MOINS_8 = "Au moins 8 caractères";
 export const LIB_CRITERE_8 = "8 caractères minimum";
 export const LIB_CRITERE_LETTRE = "une lettre";
 export const LIB_CRITERE_CHIFFRE = "un chiffre";
+
+// ── Textes légaux (CGU, politique de confidentialité) ──────────────────────
+export const LIB_J_ACCEPTE = "J'accepte les ";
+export const LIB_CGU_LIEN = "Conditions générales d'utilisation";
+export const LIB_ET_LA = " et la ";
+export const LIB_CONFIDENTIALITE_LIEN = "Politique de confidentialité";
+export const LIB_ERREUR_ACCEPTER_CONDITIONS = "Coche la case pour accepter les conditions.";
+export const LIB_ERREUR_DOCUMENTS_LEGAUX = "Impossible de charger les conditions d'utilisation.";
+export const LIB_DOCUMENT_INTROUVABLE = "Ce document est introuvable.";
+export const LIB_CONDITIONS_MISES_A_JOUR = "Nos conditions ont changé";
+export const LIB_CONDITIONS_MISES_A_JOUR_TEXTE =
+  "Pour continuer à utiliser l'application, lis et accepte les nouvelles conditions.";
+export const LIB_LIRE = "Lire";
+export const LIB_ACCEPTER_ET_CONTINUER = "Accepter et continuer";
+export const LIB_ERREUR_ACCEPTATION = "L'acceptation n'a pas pu être enregistrée. Réessaie.";
 export const LIB_ERREUR_NOM = "Saisissez votre nom complet.";
 export const LIB_ERREUR_TELEPHONE_LONGUEUR = (longueur: number) =>
   `Saisissez un numéro à ${longueur} chiffres (sans l'indicatif).`;

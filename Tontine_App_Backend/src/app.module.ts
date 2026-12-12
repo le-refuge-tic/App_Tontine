@@ -35,6 +35,7 @@ import { RapportModule } from './rapport/rapport.module';
 import { RetraitModule } from './retrait/retrait.module';
 import { AdminModule } from './admin/admin.module';
 import { PaysModule } from './pays/pays.module';
+import { DocumentsLegauxModule } from './documents-legaux/documents-legaux.module';
 import { DevModule } from './dev/dev.module';
 import { PaiementRetourController } from './paiement-retour/paiement-retour.controller';
 
@@ -99,6 +100,7 @@ const modulesDevSeulement =
     RetraitModule,
     AdminModule,
     PaysModule,
+    DocumentsLegauxModule,
     ...modulesDevSeulement,
   ],
   controllers: [AppController, PaiementRetourController],

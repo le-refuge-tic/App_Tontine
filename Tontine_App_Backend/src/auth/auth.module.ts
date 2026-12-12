@@ -7,6 +7,7 @@ import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { JetonRafraichissementModule } from '../jeton-rafraichissement/jeton-rafraichissement.module';
 import { ParametreSystemeModule } from '../parametre-systeme/parametre-systeme.module';
+import { DocumentsLegauxModule } from '../documents-legaux/documents-legaux.module';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
@@ -25,6 +26,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     TypeOrmModule.forFeature([Membre, Portefeuille]),
     JetonRafraichissementModule,
     ParametreSystemeModule,
+    DocumentsLegauxModule,
   ],
   providers: [AuthService, JwtStrategy],
   controllers: [AuthController],

@@ -11,7 +11,7 @@ export class CreerSouscriptionDto {
   @ApiProperty({
     example: 500,
     description:
-      'Mise de base (FCFA), supérieure ou égale à `mise_minimale` (200 par défaut).',
+      'Mise de base (devise du pays), tout entier supérieur ou égal à `mise_minimale` (voir GET /souscriptions/regles).',
   })
   @IsInt()
   @Min(1)

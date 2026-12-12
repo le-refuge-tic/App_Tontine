@@ -18,8 +18,9 @@ const parametres: Array<{ cle: string; valeur: string; description: string }> =
     // ---- Métier ----
     {
       cle: 'mise_minimale',
-      valeur: '200',
-      description: "Mise de base minimale d'une souscription (FCFA)",
+      valeur: '500',
+      description:
+        "Mise de base minimale d'une souscription (tout entier supérieur ou égal ; devise du pays)",
     },
     {
       cle: 'jours_par_mois',

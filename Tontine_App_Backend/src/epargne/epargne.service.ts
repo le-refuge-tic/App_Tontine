@@ -27,6 +27,7 @@ import {
   TypeTransaction,
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
+import { construireUrlCallback } from '../common/utils/retour-paiement.util';
 import { PaysService } from '../pays/pays.service';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { AjouterDepotEpargneDto } from './dto/ajouter-depot-epargne.dto';
@@ -316,6 +317,7 @@ export class EpargneService {
       frais,
       savedEpargne.id,
       'Dépôt épargne Le Refuge',
+      dto.urlRetour,
     );
 
     const taux = await this.lireTaux();
@@ -436,6 +438,7 @@ export class EpargneService {
       frais,
       epargneId,
       'Dépôt épargne Le Refuge',
+      dto.urlRetour,
     );
   }
 
@@ -453,6 +456,7 @@ export class EpargneService {
     fraisFedapay: number,
     epargneId: number,
     description: string,
+    urlRetour?: string,
   ): Promise<ResultatDepotEpargne> {
     const membre = await this.membreRepo.findOneBy({ id: membreId });
     if (!membre) {
@@ -478,7 +482,7 @@ export class EpargneService {
 
     const appPublicUrl =
       this.config.get<FedapayConfig>('fedapay')?.appPublicUrl ?? '';
-    const callbackUrl = `${appPublicUrl}/api/v1/paiement/retour`;
+    const callbackUrl = construireUrlCallback(appPublicUrl, urlRetour);
 
     let idFedapay: string;
     try {

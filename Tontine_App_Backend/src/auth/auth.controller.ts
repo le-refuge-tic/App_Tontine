@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { AuthService } from './auth.service';
+import { AuthService, ProfilMembre } from './auth.service';
 import { InscriptionDto } from './dto/inscription.dto';
 import { ConnexionDto } from './dto/connexion.dto';
 import { RafraichirDto } from './dto/rafraichir.dto';
@@ -18,6 +18,7 @@ import { VerifierCodeRetraitDto } from './dto/verifier-code-retrait.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Membre } from '../membre/entities/membre.entity';
+import { VersionsAccepteesDto } from '../documents-legaux/dto/versions-acceptees.dto';
 
 /** Limite stricte pour les routes d'authentification sensibles (10 req / 60 s). */
 const THROTTLE_AUTH = { default: { ttl: 60000, limit: 10 } };
@@ -72,10 +73,24 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Renvoie le membre connecté, avec son pays (indicatif, devise, moyens de paiement actifs).',
+      'Renvoie le membre connecté, avec son pays (indicatif, devise, moyens de paiement actifs) et `documentsAAccepter` (textes légaux dont la version en cours n’est pas encore acceptée).',
   })
-  moi(@UtilisateurCourant() membre: Membre): Promise<Membre> {
+  moi(@UtilisateurCourant() membre: Membre): Promise<ProfilMembre> {
     return this.authService.profil(membre.id);
+  }
+
+  @Post('accepter-documents')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Accepte les versions en cours des CGU et de la politique de confidentialité (400 si les versions envoyées ne sont plus en vigueur).',
+  })
+  accepterDocuments(
+    @UtilisateurCourant() membre: Membre,
+    @Body() dto: VersionsAccepteesDto,
+  ) {
+    return this.authService.accepterDocuments(membre.id, dto);
   }
 
   @Post('changer-password')

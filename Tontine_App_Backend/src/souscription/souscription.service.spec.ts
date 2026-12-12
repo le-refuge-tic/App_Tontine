@@ -60,7 +60,7 @@ describe('SouscriptionService', () => {
     save: jest.fn((v: unknown) => v),
   };
   const parametres = {
-    getNumber: jest.fn().mockResolvedValue(200),
+    getNumber: jest.fn().mockResolvedValue(500),
   };
 
   // Faux manager de transaction : route getRepository vers les bons mocks.
@@ -98,7 +98,7 @@ describe('SouscriptionService', () => {
     portefeuilleRepo.save.mockImplementation((v: unknown) => v);
     cycleRepo.create.mockImplementation((v: unknown) => v);
     cycleRepo.save.mockImplementation((v: unknown) => v);
-    parametres.getNumber.mockResolvedValue(200);
+    parametres.getNumber.mockResolvedValue(500);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -129,14 +129,28 @@ describe('SouscriptionService', () => {
 
     it('refuse si la mise est inférieure à mise_minimale (400)', async () => {
       souscriptionRepo.findOne.mockResolvedValueOnce(null); // pas d'active
-      parametres.getNumber.mockResolvedValueOnce(200);
+      parametres.getNumber.mockResolvedValueOnce(500);
 
       await expect(
         service.creerPourMembre(7, {
-          miseBase: 100,
+          miseBase: 499,
           regularite: Regularite.JOUR,
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('lit la mise minimale dans les paramètres, sans valeur de secours', async () => {
+      souscriptionRepo.findOne.mockResolvedValueOnce(null);
+      parametres.getNumber.mockRejectedValueOnce(
+        new Error('Paramètre système introuvable : « mise_minimale ».'),
+      );
+
+      await expect(
+        service.creerPourMembre(7, {
+          miseBase: 500,
+          regularite: Regularite.JOUR,
+        }),
+      ).rejects.toThrow('mise_minimale');
     });
 
     it('crée la souscription, le portefeuille et génère le cycle 1', async () => {
@@ -249,10 +263,20 @@ describe('SouscriptionService', () => {
 
     it('refuse une mise inférieure à mise_minimale', async () => {
       souscriptionRepo.findOne.mockResolvedValueOnce(makeSouscription());
-      parametres.getNumber.mockResolvedValueOnce(200);
+      parametres.getNumber.mockResolvedValueOnce(500);
       await expect(
-        service.demanderChangement(7, { miseBase: 100 }),
+        service.demanderChangement(7, { miseBase: 499 }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── regles ────────────────────────────────────────────────────────────────
+
+  describe('regles', () => {
+    it('renvoie la mise minimale lue dans les paramètres', async () => {
+      parametres.getNumber.mockResolvedValueOnce(500);
+      await expect(service.regles()).resolves.toEqual({ miseMinimale: 500 });
+      expect(parametres.getNumber).toHaveBeenCalledWith('mise_minimale');
     });
   });
 });

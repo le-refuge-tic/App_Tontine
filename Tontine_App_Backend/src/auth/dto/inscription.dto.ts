@@ -7,13 +7,16 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { VersionsAccepteesDto } from '../../documents-legaux/dto/versions-acceptees.dto';
 
 /**
  * Corps de la requête POST /auth/inscription.
  * Le rôle et le statut ne sont jamais acceptés en entrée : ils sont fixés
  * par le serveur (role = membre, statut = actif).
+ * `versionCgu` et `versionConfidentialite` (hérités) sont obligatoires :
+ * s'inscrire = accepter les textes légaux en vigueur (GET /documents-legaux).
  */
-export class InscriptionDto {
+export class InscriptionDto extends VersionsAccepteesDto {
   @ApiProperty({
     example: 'Alice Dupont',
     description: 'Nom complet du membre.',

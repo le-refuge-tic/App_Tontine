@@ -4,12 +4,14 @@ import type {
   ApercuRetraitCotisation,
   ApercuRetraitEpargne,
   CycleAvecJours,
+  DocumentLegal,
   EcritureComptable,
   EpargneVue,
   JourCotisation,
   JourRattrapable,
   Membre,
   MoyenPaiement,
+  ReglesMise,
   Notification,
   Pays,
   Portefeuille,
@@ -94,6 +96,43 @@ export const membreDemo: Membre = {
   codePays: "BJ",
   pays: paysDemo[0],
 };
+
+// ── Règles de la mise (GET /souscriptions/regles) ──────────────────────────
+export const reglesMiseDemo: ReglesMise = { miseMinimale: 500 };
+
+// ── Textes légaux (GET /documents-legaux) : textes courts de démonstration ──
+export const documentsLegauxDemo: DocumentLegal[] = [
+  {
+    type: "cgu",
+    version: "1",
+    titre: "Conditions générales d'utilisation",
+    contenu: [
+      "Texte de démonstration. Les vraies conditions viennent du serveur.",
+      "",
+      "## Article 1 — Objet",
+      "",
+      "L'application permet d'épargner par cotisation journalière et de financer des projets.",
+      "",
+      "## Article 2 — Engagements",
+      "",
+      "- Un seul compte par personne.",
+      "- Le mot de passe et le code de retrait sont personnels.",
+    ].join("\n"),
+  },
+  {
+    type: "confidentialite",
+    version: "1",
+    titre: "Politique de confidentialité",
+    contenu: [
+      "Texte de démonstration. La vraie politique vient du serveur.",
+      "",
+      "## Quelles données ?",
+      "",
+      "- Nom, numéro de téléphone, pays.",
+      "- Opérations : dépôts, retraits, projets.",
+    ].join("\n"),
+  },
+];
 
 // ── Souscription active : 500 F / jour ─────────────────────────────────────
 export const souscriptionDemo: Souscription = {

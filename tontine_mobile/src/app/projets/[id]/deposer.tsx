@@ -1,7 +1,6 @@
 import { symboleDeviseCourant } from "@/utils/paysCourant";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import * as WebBrowser from "expo-web-browser";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
@@ -36,6 +35,7 @@ import { useAjouterDepotEpargne, useInvaliderDonnees } from "@/hooks/useRequetes
 import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
+import { ouvrirPagePaiement } from "@/utils/paiement";
 import type { Transaction } from "@/api/types";
 
 type EtatFlux =
@@ -124,7 +124,7 @@ export default function DeposerProjet() {
       }
       if (res.urlPaiement) {
         setEtat("attente_paiement");
-        await WebBrowser.openBrowserAsync(res.urlPaiement);
+        await ouvrirPagePaiement(res.urlPaiement);
       }
       setEtat("attente_confirmation");
       await pollStatut(res.transaction.id);

@@ -310,6 +310,31 @@ describe('EpargneService', () => {
     expect(urlPaiement).toContain('fedapay.com');
   });
 
+  it("transmet l'adresse de retour de l'app à FedaPay (création et ajout)", async () => {
+    const espion = jest.spyOn(fedapayFaux, 'creerTransaction');
+    await service.creer(1, {
+      montantInitial: 5000,
+      nom: 'Test',
+      objectifMontant: 10000,
+      urlRetour: 'tontinemobile://paiement-retour',
+    });
+    expect(espion.mock.calls[0][0].callbackUrl).toBe(
+      'https://ex.com/api/v1/paiement/retour?app=tontinemobile%3A%2F%2Fpaiement-retour',
+    );
+
+    epargneRepoMock.findOne.mockResolvedValue(
+      fabriqueEpargne({ id: 5, statut: StatutEpargne.ACTIVE }),
+    );
+    await service.ajouterDepot(1, 5, {
+      montant: 2000,
+      urlRetour: 'https://faux-site.com',
+    });
+    // Adresse refusée (http) : page de retour simple.
+    expect(espion.mock.calls[1][0].callbackUrl).toBe(
+      'https://ex.com/api/v1/paiement/retour',
+    );
+  });
+
   it("rejette l'ajout sur une épargne introuvable (404)", async () => {
     epargneRepoMock.findOne.mockResolvedValue(null);
     await expect(service.ajouterDepot(1, 99, { montant: 100 })).rejects.toThrow(

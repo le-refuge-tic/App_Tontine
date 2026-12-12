@@ -10,8 +10,13 @@ export class CreateParametreSystemeDto {
   @MaxLength(100)
   cle!: string;
 
-  @ApiProperty({ example: '200', description: 'Valeur du paramètre (chaîne).' })
+  @ApiProperty({
+    example: '500',
+    description:
+      'Valeur du paramètre (texte), contrôlée selon le paramètre (voir regles-parametres.ts).',
+  })
   @IsString()
+  @MaxLength(255)
   valeur!: string;
 
   @ApiPropertyOptional({
@@ -20,5 +25,6 @@ export class CreateParametreSystemeDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   description?: string;
 }

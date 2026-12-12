@@ -7,10 +7,11 @@ export const NOM_APP = "Le Refuge";
 export const VERSION_APP = "1.0.0";
 
 /**
- * Mise minimale de cotisation (devise du pays, entier).
- * TODO(decision) : multiples de 500 uniquement, ou tout entier >= 200 ?
+ * Mise proposée à l'ouverture du choix de la mise (relevée à la mise minimale
+ * du serveur si celle-ci est plus haute). La mise minimale elle-même vient du
+ * serveur (GET /souscriptions/regles) : tout entier >= minimum est accepté.
  */
-export const MISE_MINIMALE = 200;
+export const MISE_INITIALE = 500;
 
 /** Pas d'ajustement des boutons +/− du sélecteur de mise. */
 export const PAS_MISE = 500;

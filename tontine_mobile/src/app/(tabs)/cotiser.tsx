@@ -2,7 +2,6 @@ import { MentionFrais } from "@/components/ElementsRetrait";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
-import * as WebBrowser from "expo-web-browser";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
 import { CarnetDuMois } from "@/components/CarnetDuMois";
@@ -36,6 +35,7 @@ import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { dateJourLocalISO } from "@/utils/dates";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
+import { ouvrirPagePaiement } from "@/utils/paiement";
 import type { Transaction } from "@/api/types";
 
 type EtatPaiement = "selection" | "attente_paiement" | "attente_confirmation" | "succes" | "echec" | "timeout";
@@ -138,7 +138,7 @@ export default function Cotiser() {
       // Ouvrir le navigateur pour le paiement FedaPay.
       if (res.urlPaiement) {
         setEtatPaiement("attente_paiement");
-        await WebBrowser.openBrowserAsync(res.urlPaiement);
+        await ouvrirPagePaiement(res.urlPaiement);
       }
 
       // Une fois le navigateur fermé (ou si pas d'URL), passer en polling.

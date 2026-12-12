@@ -190,6 +190,34 @@ describe('DepotService', () => {
       expect(txRepoMock.save).toHaveBeenCalled();
     });
 
+    it("callbackUrl : page simple sans urlRetour, avec l'adresse de l'app sinon", async () => {
+      const membre = fabriqueMembre();
+      const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
+      (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
+        jours: [{ ...jour, statut: StatutJourCotisation.A_PAYER }],
+      });
+      txRepoMock.find.mockResolvedValue([]);
+      membreRepoMock.findOneBy.mockResolvedValue(membre);
+      txRepoMock.create.mockReturnValue(fabriqueTransaction());
+      txRepoMock.save.mockImplementation((t: Transaction) =>
+        Promise.resolve(t),
+      );
+      const espion = jest.spyOn(fedapayFaux, 'creerTransaction');
+
+      await service.creer(membre.id, {});
+      expect(espion.mock.calls[0][0].callbackUrl).toBe(
+        'https://example.com/api/v1/paiement/retour',
+      );
+
+      await service.creer(membre.id, {
+        urlRetour: 'exp://abcd.exp.direct/--/paiement-retour',
+      });
+      expect(espion.mock.calls[1][0].callbackUrl).toBe(
+        'https://example.com/api/v1/paiement/retour?app=' +
+          encodeURIComponent('exp://abcd.exp.direct/--/paiement-retour'),
+      );
+    });
+
     it("400 si aucun jour a payer aujourd'hui", async () => {
       (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
         jours: [fabriqueJour({ datePrevue: '1970-01-01' })],

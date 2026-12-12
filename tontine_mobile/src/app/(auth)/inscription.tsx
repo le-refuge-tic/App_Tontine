@@ -6,6 +6,7 @@ import { BandeauRetour } from "@/components/BandeauRetour";
 import { Champ } from "@/components/Champ";
 import { Bouton } from "@/components/Bouton";
 import { Icone } from "@/components/Icone";
+import { AcceptationConditions } from "@/components/AcceptationConditions";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
@@ -16,6 +17,7 @@ import {
   LIB_CRITERE_8,
   LIB_CRITERE_CHIFFRE,
   LIB_CRITERE_LETTRE,
+  LIB_ERREUR_DOCUMENTS_LEGAUX,
   LIB_ERREUR_INSCRIPTION,
   LIB_ERREUR_MOT_DE_PASSE,
   LIB_ERREUR_NOM,
@@ -29,6 +31,7 @@ import {
 import { ErreurApi } from "@/api";
 import { ChampsPaysTelephone } from "@/components/ChampsPaysTelephone";
 import { useChoixPays } from "@/hooks/useChoixPays";
+import { useDocumentsLegaux, versionsDesDocuments } from "@/hooks/useRequetes";
 import { normaliserTelephonePourEnvoi, validerTelephone } from "@/utils/telephone";
 import { hapticErreur } from "@/utils/haptics";
 
@@ -41,6 +44,11 @@ export default function Inscription() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [conditionsAcceptees, setConditionsAcceptees] = useState(false);
+  const [erreurConditions, setErreurConditions] = useState(false);
+  // Versions des textes affichés : envoyées au serveur avec l'inscription.
+  const documents = useDocumentsLegaux();
+  const versions = versionsDesDocuments(documents.data);
   const [erreurNom, setErreurNom] = useState<string | null>(null);
   const [erreurPhone, setErreurPhone] = useState<string | null>(null);
   const [erreurPassword, setErreurPassword] = useState<string | null>(null);
@@ -54,20 +62,29 @@ export default function Inscription() {
     setErreurNom(null);
     setErreurPhone(null);
     setErreurPassword(null);
+    setErreurConditions(false);
     if (nom.trim().length < 2) { setErreurNom(LIB_ERREUR_NOM); hapticErreur(); return; }
     if (!pays) return; // Liste des pays pas encore chargée.
     if (!validerTelephone(phone, pays)) { setErreurPhone(LIB_ERREUR_TELEPHONE_LONGUEUR(pays.longueurNumero)); hapticErreur(); return; }
     const phoneNormalise = normaliserTelephonePourEnvoi(phone, pays);
     if (!phoneNormalise) { setErreurPhone(LIB_ERREUR_NUMERO_INVALIDE); hapticErreur(); return; }
     if (!robuste) { setErreurPassword(LIB_ERREUR_MOT_DE_PASSE); hapticErreur(); return; }
+    if (!conditionsAcceptees) { setErreurConditions(true); hapticErreur(); return; }
+    if (!versions) { afficher(LIB_ERREUR_DOCUMENTS_LEGAUX, "erreur"); void documents.refetch(); return; }
 
     setEnvoi(true);
     try {
-      await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password, pays });
+      await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password, pays, versions });
       router.push("/choisir-mise");
     } catch (e) {
       const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_INSCRIPTION;
-      setErreurPhone(msg);
+      // 400 sur les conditions : les textes ont changé entre-temps → on recharge les nouveaux.
+      if (e instanceof ErreurApi && e.statut === 400 && /conditions/i.test(e.message)) {
+        void documents.refetch();
+        setConditionsAcceptees(false);
+      } else {
+        setErreurPhone(msg);
+      }
       afficher(msg, "erreur");
     } finally {
       setEnvoi(false);
@@ -93,6 +110,8 @@ export default function Inscription() {
             <Critere ok={okLettre} texte={LIB_CRITERE_LETTRE} />
             <Critere ok={okChiffre} texte={LIB_CRITERE_CHIFFRE} />
           </View>
+
+          <AcceptationConditions coche={conditionsAcceptees} onChange={setConditionsAcceptees} enErreur={erreurConditions} />
 
           <Bouton libelle={LIB_CREER_MON_COMPTE} chargement={envoi} desactive={!pays} onPress={soumettre} style={styles.bouton} />
         </View>

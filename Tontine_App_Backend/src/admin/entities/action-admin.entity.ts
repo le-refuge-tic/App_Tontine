@@ -16,6 +16,8 @@ export enum TypeActionAdmin {
   CHANGER_STATUT = 'changer_statut',
   SUPPRIMER = 'supprimer',
   MODIFIER_PAYS = 'modifier_pays',
+  CREER_PARAMETRE = 'creer_parametre',
+  MODIFIER_PARAMETRE = 'modifier_parametre',
 }
 
 /**

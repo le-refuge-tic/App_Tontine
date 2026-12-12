@@ -27,6 +27,9 @@ import { ChangerPasswordDto } from './dto/changer-password.dto';
 import { DefinirCodeRetraitDto } from './dto/definir-code-retrait.dto';
 import { Pays } from '../pays/entities/pays.entity';
 import { CODE_PAYS_PAR_DEFAUT, PaysService } from '../pays/pays.service';
+import { DocumentsLegauxService } from '../documents-legaux/documents-legaux.service';
+import { VersionsAccepteesDto } from '../documents-legaux/dto/versions-acceptees.dto';
+import { TypeDocumentLegal } from '../documents-legaux/types-document';
 
 /** Hash bcrypt factice utilisé pour égaliser le temps de réponse quand le phone est inconnu. */
 const HASH_FACTICE = '$2b$12$invalidhashfacticeXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
@@ -81,6 +84,11 @@ export interface ConnexionResult extends TokenPair {
   membre: Membre;
 }
 
+/** Réponse de `GET /auth/moi` : le membre et les textes légaux à (re)accepter. */
+export type ProfilMembre = Membre & {
+  documentsAAccepter: TypeDocumentLegal[];
+};
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -93,6 +101,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly parametres: ParametreSystemeService,
     private readonly paysService: PaysService,
+    private readonly documentsLegaux: DocumentsLegauxService,
   ) {}
 
   // ─────────────────────────────────────────────
@@ -101,9 +110,12 @@ export class AuthService {
 
   /**
    * Inscrit un nouveau membre avec rôle 'membre' (jamais configurable par le client).
-   * Crée son portefeuille dans la même transaction, puis émet les deux jetons.
+   * Crée son portefeuille et enregistre l'acceptation des textes légaux dans
+   * la même transaction, puis émet les deux jetons.
    */
   async inscrire(dto: InscriptionDto): Promise<ConnexionResult> {
+    // Les textes acceptés doivent être ceux en vigueur (400 sinon).
+    this.documentsLegaux.verifierVersions(dto);
     const pays = await this.paysService.trouverActif(
       dto.codePays ?? CODE_PAYS_PAR_DEFAUT,
     );
@@ -140,6 +152,8 @@ export class AuthService {
         });
         await pRepo.save(portefeuille);
 
+        await this.documentsLegaux.enregistrerAcceptations(manager, saved.id);
+
         return saved;
       },
     );
@@ -157,7 +171,7 @@ export class AuthService {
    * (triés par ordre). Renvoie une instance de `Membre` : les champs
    * `@Exclude` restent masqués par le sérialiseur.
    */
-  async profil(membreId: number): Promise<Membre> {
+  async profil(membreId: number): Promise<ProfilMembre> {
     const membre = await this.membreRepo.findOne({
       where: { id: membreId },
       relations: { pays: { moyensPaiement: true } },
@@ -170,7 +184,20 @@ export class AuthService {
         .filter((m) => m.actif)
         .sort((a, b) => a.ordre - b.ordre);
     }
-    return membre;
+    const documentsAAccepter =
+      await this.documentsLegaux.documentsAAccepter(membreId);
+    return Object.assign(membre, { documentsAAccepter });
+  }
+
+  /**
+   * Acceptation des textes légaux par un membre déjà inscrit (nouvelle
+   * version des CGU ou de la politique de confidentialité).
+   */
+  accepterDocuments(
+    membreId: number,
+    dto: VersionsAccepteesDto,
+  ): Promise<void> {
+    return this.documentsLegaux.accepter(membreId, dto);
   }
 
   // ─────────────────────────────────────────────

@@ -92,6 +92,37 @@ export interface Membre {
   codePays?: string;
   /** Pays et moyens de paiement actifs (renvoyé par GET /auth/moi). */
   pays?: Pays;
+  /**
+   * Textes légaux dont la version en cours n'est pas encore acceptée
+   * (renvoyé par GET /auth/moi). Non vide → écran « accepter les conditions ».
+   */
+  documentsAAccepter?: TypeDocumentLegal[];
+}
+
+/** Textes légaux à accepter pour utiliser l'application. */
+export type TypeDocumentLegal = "cgu" | "confidentialite";
+
+/**
+ * Texte légal en vigueur (GET /documents-legaux). Format de `contenu` :
+ * « ## Titre » = intertitre, « - texte » = élément de liste, autres lignes =
+ * paragraphes (séparés par une ligne vide).
+ */
+export interface DocumentLegal {
+  type: TypeDocumentLegal;
+  version: string;
+  titre: string;
+  contenu: string;
+}
+
+/** Versions des textes légaux acceptées par le membre. */
+export interface VersionsAcceptees {
+  versionCgu: string;
+  versionConfidentialite: string;
+}
+
+/** Règles de saisie de la mise (GET /souscriptions/regles). */
+export interface ReglesMise {
+  miseMinimale: number;
 }
 
 export interface Souscription {

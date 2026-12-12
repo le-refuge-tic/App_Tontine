@@ -26,6 +26,8 @@ import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { JetonRafraichissement } from '../jeton-rafraichissement/entities/jeton-rafraichissement.entity';
 import { Role, StatutMembre } from '../common/enums';
 import { fournisseurPaysServiceFaux } from '../pays/pays-service.faux';
+import { DocumentsLegauxService } from '../documents-legaux/documents-legaux.service';
+import { TypeDocumentLegal } from '../documents-legaux/types-document';
 
 // ─── Tokens TypeORM (injectés sans importer @nestjs/typeorm) ─────────────────
 // NestJS génère ses tokens sous la forme `EntityMetadataToken_<EntityName>`.
@@ -116,6 +118,13 @@ describe('AuthService', () => {
     }),
   };
 
+  const documentsLegauxMock = {
+    verifierVersions: jest.fn(),
+    enregistrerAcceptations: jest.fn().mockResolvedValue(undefined),
+    documentsAAccepter: jest.fn().mockResolvedValue([]),
+    accepter: jest.fn().mockResolvedValue(undefined),
+  };
+
   const jwtServiceMock = {
     sign: jest.fn().mockReturnValue('access.token.mock'),
   };
@@ -166,6 +175,7 @@ describe('AuthService', () => {
         { provide: JwtService, useValue: jwtServiceMock },
         { provide: ConfigService, useValue: configServiceMock },
         { provide: ParametreSystemeService, useValue: parametresMock },
+        { provide: DocumentsLegauxService, useValue: documentsLegauxMock },
       ],
     }).compile();
 
@@ -184,8 +194,79 @@ describe('AuthService', () => {
           phone: '12345',
           password: 'Password1',
           codePays: 'BJ',
+          versionCgu: '1',
+          versionConfidentialite: '1',
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('refuse si les textes acceptés ne sont plus en vigueur, sans rien créer', async () => {
+      documentsLegauxMock.verifierVersions.mockImplementationOnce(() => {
+        throw new BadRequestException('Les conditions ont changé.');
+      });
+
+      await expect(
+        service.inscrire({
+          nom: 'Test',
+          phone: '0197000000',
+          password: 'Password1',
+          codePays: 'BJ',
+          versionCgu: '0',
+          versionConfidentialite: '1',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(membreRepoMock.manager.transaction).not.toHaveBeenCalled();
+    });
+
+    it('enregistre l’acceptation des textes dans la transaction de l’inscription', async () => {
+      const cree = await fabriqueMembre({ id: 42 });
+      const mRepo = {
+        create: jest.fn().mockReturnValue(cree),
+        save: jest.fn().mockResolvedValue(cree),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === Membre ? mRepo : portefeuilleRepoMock,
+        ),
+      };
+      membreRepoMock.manager.transaction.mockImplementationOnce(
+        async (cb: (m: unknown) => unknown) => await cb(manager),
+      );
+
+      const resultat = await service.inscrire({
+        nom: 'Test',
+        phone: '0197000000',
+        password: 'Password1',
+        codePays: 'BJ',
+        versionCgu: '1',
+        versionConfidentialite: '1',
+      });
+
+      expect(resultat.membre).toBe(cree);
+      expect(documentsLegauxMock.verifierVersions).toHaveBeenCalled();
+      expect(documentsLegauxMock.enregistrerAcceptations).toHaveBeenCalledWith(
+        manager,
+        42,
+      );
+    });
+  });
+
+  // ─── profil (GET /auth/moi) ──────────────────────────────────────────────
+
+  describe('profil', () => {
+    it('ajoute les textes légaux à accepter', async () => {
+      const membre = await fabriqueMembre({ id: 7 });
+      (
+        membreRepoMock as typeof membreRepoMock & { findOne?: jest.Mock }
+      ).findOne = jest.fn().mockResolvedValue(membre);
+      documentsLegauxMock.documentsAAccepter.mockResolvedValueOnce([
+        TypeDocumentLegal.CGU,
+      ]);
+
+      const profil = await service.profil(7);
+
+      expect(profil.documentsAAccepter).toEqual([TypeDocumentLegal.CGU]);
+      expect(documentsLegauxMock.documentsAAccepter).toHaveBeenCalledWith(7);
     });
   });
 

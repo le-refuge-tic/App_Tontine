@@ -2,15 +2,20 @@ import { EST_MODE_DEMO } from "@/constants/env";
 import { delaiDemo, membreDemo } from "./fixtures";
 import { requete } from "./client";
 import { setJetons, effacerJetons } from "./jetons";
-import type { Membre, ResultatAuth } from "./types";
+import type { Membre, ResultatAuth, VersionsAcceptees } from "./types";
 
-/** POST /auth/inscription — crée le membre dans le pays choisi, émet la paire de jetons. */
-export async function inscrire(params: {
-  nom: string;
-  phone: string;
-  password: string;
-  codePays: string;
-}): Promise<ResultatAuth> {
+/**
+ * POST /auth/inscription — crée le membre dans le pays choisi, enregistre
+ * l'acceptation des textes légaux (versions lues), émet la paire de jetons.
+ */
+export async function inscrire(
+  params: {
+    nom: string;
+    phone: string;
+    password: string;
+    codePays: string;
+  } & VersionsAcceptees,
+): Promise<ResultatAuth> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     return { membre: membreDemo, accessToken: "demo-access", refreshToken: "demo-refresh" };
@@ -62,6 +67,15 @@ export async function obtenirMoi(): Promise<Membre> {
     return membreDemo;
   }
   return requete<Membre>("/auth/moi");
+}
+
+/** POST /auth/accepter-documents — accepte les versions en cours des textes légaux. */
+export async function accepterDocuments(versions: VersionsAcceptees): Promise<void> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return;
+  }
+  await requete<never>("/auth/accepter-documents", { method: "POST", body: versions });
 }
 
 /** POST /auth/changer-password — révoque tous les refresh tokens. */

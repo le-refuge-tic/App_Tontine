@@ -3,6 +3,7 @@ import {
   auth,
   cycles,
   depots,
+  documentsLegaux,
   ecritures,
   epargnes,
   notifications,
@@ -12,12 +13,14 @@ import {
   rapport,
   transactions,
 } from "@/api";
-import type { DemandeRetraitEpargne, Regularite } from "@/api/types";
+import type { DemandeRetraitEpargne, Regularite, VersionsAcceptees } from "@/api/types";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
   moi: ["auth", "moi"] as const,
   pays: ["pays"] as const,
+  documentsLegaux: ["documentsLegaux"] as const,
+  reglesMise: ["souscription", "regles"] as const,
   souscriptionActive: ["souscription", "active"] as const,
   tableauBord: ["tableauBord"] as const,
   cycleEnCours: ["cycle", "enCours"] as const,
@@ -153,6 +156,47 @@ export function useInvaliderDonnees() {
 }
 
 // ── Mutations ──────────────────────────────────────────────────────────────
+
+/** Les textes légaux changent rarement : gardés 1 h avant d'être redemandés. */
+const DUREE_FRAICHEUR_DOCUMENTS_MS = 60 * 60 * 1000;
+
+/** CGU et politique de confidentialité en vigueur (public, utilisable avant connexion). */
+export function useDocumentsLegaux() {
+  return useQuery({
+    queryKey: clesRequetes.documentsLegaux,
+    queryFn: () => documentsLegaux.listerDocumentsLegaux(),
+    staleTime: DUREE_FRAICHEUR_DOCUMENTS_MS,
+  });
+}
+
+/** Versions des textes en vigueur, à envoyer au serveur (null tant que pas chargées). */
+export function versionsDesDocuments(
+  liste: { type: string; version: string }[] | undefined,
+): VersionsAcceptees | null {
+  const cgu = liste?.find((d) => d.type === "cgu");
+  const confidentialite = liste?.find((d) => d.type === "confidentialite");
+  if (!cgu || !confidentialite) return null;
+  return { versionCgu: cgu.version, versionConfidentialite: confidentialite.version };
+}
+
+/** Accepte les textes en vigueur (membre déjà inscrit), puis recharge le membre. */
+export function useAccepterDocuments() {
+  const { rafraichirMembre } = useAuth();
+  return useMutation({
+    mutationFn: (versions: VersionsAcceptees) => auth.accepterDocuments(versions),
+    onSuccess: () => rafraichirMembre(),
+  });
+}
+
+/** Règles de saisie de la mise (mise minimale du serveur). */
+export function useReglesMise() {
+  const { estAuthentifie } = useAuth();
+  return useQuery({
+    queryKey: clesRequetes.reglesMise,
+    queryFn: () => souscriptions.obtenirRegles(),
+    enabled: estAuthentifie,
+  });
+}
 
 export function useCreerSouscription() {
   const invalider = useInvaliderDonnees();

@@ -22,8 +22,9 @@ import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-r
 import { ActionAdmin } from '../admin/entities/action-admin.entity';
 import { Pays } from '../pays/entities/pays.entity';
 import { MoyenPaiement } from '../pays/entities/moyen-paiement.entity';
+import { AcceptationDocument } from '../documents-legaux/entities/acceptation-document.entity';
 
-/** Liste centralisée des 21 entités du projet (18 métier + 3 techniques). */
+/** Liste centralisée des 22 entités du projet (19 métier + 3 techniques). */
 export const entities = [
   Membre,
   Souscription,
@@ -46,6 +47,7 @@ export const entities = [
   ActionAdmin,
   Pays,
   MoyenPaiement,
+  AcceptationDocument,
 ];
 
 /**

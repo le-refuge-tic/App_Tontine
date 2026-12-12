@@ -1,7 +1,7 @@
 import { EST_MODE_DEMO } from "@/constants/env";
-import { delaiDemo, souscriptionDemo } from "./fixtures";
+import { delaiDemo, reglesMiseDemo, souscriptionDemo } from "./fixtures";
 import { requete, ErreurApi } from "./client";
-import type { Regularite, Souscription } from "./types";
+import type { ReglesMise, Regularite, Souscription } from "./types";
 
 /** GET /souscriptions — toutes les souscriptions du membre connecté. */
 export async function listerSouscriptions(): Promise<Souscription[]> {
@@ -27,6 +27,15 @@ export async function obtenirSouscriptionActive(): Promise<Souscription | null> 
     if (e instanceof ErreurApi && e.statut === 404) return null;
     throw e;
   }
+}
+
+/** GET /souscriptions/regles — mise minimale (lue dans les paramètres du serveur). */
+export async function obtenirRegles(): Promise<ReglesMise> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return reglesMiseDemo;
+  }
+  return requete<ReglesMise>("/souscriptions/regles");
 }
 
 /**

@@ -13,7 +13,7 @@ import { auth, getRefreshToken, effacerJetons, definirRappelSessionPerdue } from
 import { EST_MODE_DEMO } from "@/constants/env";
 import { DELAI_RELANCE_MOI_INITIAL_MS, DELAI_RELANCE_MOI_MAX_MS } from "@/constants/app";
 import { membreDemo } from "@/api/fixtures";
-import type { Membre, Pays } from "@/api/types";
+import type { Membre, Pays, VersionsAcceptees } from "@/api/types";
 import { definirPaysCourant, restaurerPaysCourant } from "@/utils/paysCourant";
 import { enregistrerDernierPays } from "@/utils/preferencesLocales";
 
@@ -24,8 +24,10 @@ export interface ParamsConnexion {
   pays: Pays;
 }
 
+/** Inscription : identifiants, nom et versions des textes légaux acceptés. */
 export interface ParamsInscription extends ParamsConnexion {
   nom: string;
+  versions: VersionsAcceptees;
 }
 
 /**
@@ -192,8 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const sInscrire = useCallback(
-    async ({ nom, phone, password, pays }: ParamsInscription) => {
-      const res = await auth.inscrire({ nom, phone, password, codePays: pays.code });
+    async ({ nom, phone, password, pays, versions }: ParamsInscription) => {
+      const res = await auth.inscrire({ nom, phone, password, codePays: pays.code, ...versions });
       ouvrirSession(res.membre, pays);
     },
     [ouvrirSession],

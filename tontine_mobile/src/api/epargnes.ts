@@ -18,6 +18,7 @@ import type {
   ResultatCreationEpargne,
   ResultatDepotEpargne,
 } from "./types";
+import { urlRetourPaiement } from "@/utils/paiement";
 
 // ── Lecture ────────────────────────────────────────────────────────────────
 
@@ -79,7 +80,7 @@ export async function creerEpargne(params: {
   }
   return requete<ResultatCreationEpargne>("/epargnes", {
     method: "POST",
-    body: params,
+    body: { ...params, urlRetour: urlRetourPaiement() },
   });
 }
 
@@ -97,7 +98,7 @@ export async function ajouterDepotEpargne(
   }
   return requete<ResultatDepotEpargne>(`/epargnes/${id}/depots`, {
     method: "POST",
-    body: { montant },
+    body: { montant, urlRetour: urlRetourPaiement() },
   });
 }
 

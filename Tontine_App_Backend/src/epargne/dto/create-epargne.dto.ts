@@ -7,6 +7,7 @@ import {
   Length,
   Min,
 } from 'class-validator';
+import { AvecUrlRetourDto } from '../../common/dto/url-retour.dto';
 
 /**
  * Corps de `POST /epargnes` : crée une épargne (statut actif, montant 0) et
@@ -21,7 +22,7 @@ import {
  *   propre objectif ; il n'y a pas de minimum imposé par l'application autre
  *   que ≥ 1.
  */
-export class CreateEpargneDto {
+export class CreateEpargneDto extends AvecUrlRetourDto {
   @ApiProperty({
     example: 5000,
     description:

@@ -23,6 +23,7 @@ import {
   TypeTransaction,
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
+import { construireUrlCallback } from '../common/utils/retour-paiement.util';
 import { PaysService } from '../pays/pays.service';
 import { CreerDepotDto } from './dto/creer-depot.dto';
 
@@ -173,7 +174,7 @@ export class DepotService {
     // ---- 5. Appeler FedaPay ----
     const appPublicUrl =
       this.config.get<FedapayConfig>('fedapay')?.appPublicUrl ?? '';
-    const callbackUrl = `${appPublicUrl}/api/v1/paiement/retour`;
+    const callbackUrl = construireUrlCallback(appPublicUrl, dto.urlRetour);
 
     let idFedapay: string;
     try {
