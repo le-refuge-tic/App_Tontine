@@ -10,6 +10,8 @@ import { estLienRetourPaiement } from "@/utils/paiement";
  */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
   try {
+    // Trace de diagnostic (développement seulement) : lien reçu par l'app.
+    if (__DEV__) console.log("[LIEN ENTRANT]", { path, initial });
     if (estLienRetourPaiement(path)) {
       return initial ? "/" : null;
     }

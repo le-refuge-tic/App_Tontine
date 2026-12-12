@@ -126,6 +126,7 @@ function RacineApp() {
         <Stack.Screen name="outils-test" options={{ presentation: "card" }} />
         <Stack.Screen name="documents-legaux/[type]" options={{ presentation: "card" }} />
         <Stack.Screen name="accepter-conditions" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="paiement-retour" options={{ animation: "none" }} />
       </Stack>
 
       {/*

@@ -4,6 +4,92 @@
 
 ---
 
+## Session du 12/12/2026 (suite 4) — annuler un dépôt en attente (PLAN, rien codé)
+
+### Où on s'est arrêté
+1. **Retour automatique après paiement** (suite 3, codé) : il reste le test
+   dans Expo Go **après avoir désinstallé l'APK « My Cash »** (sinon Android
+   ouvre l'APK, ancienne build, d'où « Unmatched Route » — confirmé par Pédro).
+   Lancer `npx expo start --tunnel -c`, faire un dépôt sandbox, envoyer à
+   Claude les lignes `[RETOUR PAIEMENT] adresse attendue : …` et
+   `[LIEN ENTRANT] …`. Question ouverte : pourquoi l'adresse était en
+   `tontinemobile://` et pas `exp://` (Expo Go doit donner `exp://`). Puis
+   nouvelle build EAS `preview`.
+2. **Bouton « Annuler le dépôt »** : plan ci-dessous, à finir de valider.
+
+### Le problème
+Page de paiement fermée sans payer → l'app interroge le serveur toutes les
+3 s pendant 2 min (`POLLING_TRANSACTION_DUREE_MAX_MS`), sans moyen d'arrêter.
+La transaction reste `en_attente` côté serveur, ce qui :
+- bloque les jours de cotisation ciblés (409 « jour déjà dans une autre
+  transaction en attente » si on relance d'autres jours qui en contiennent) ;
+- fait réutiliser la transaction par l'anti double-clic (< 10 min, même
+  montant) avec `urlPaiement: null` → l'app ne rouvre pas la page de paiement.
+D'où une annulation **côté serveur**, pas seulement dans l'app.
+
+### Plan
+**Backend**
+1. `POST /transactions/:id/annuler` : membre propriétaire (404 sinon), dépôt
+   `en_attente` seulement (409 sinon).
+2. Avant d'annuler, relire FedaPay (`lireTransaction`) : `approved` →
+   `confirmer` (l'app affiche le succès) ; `declined`/`canceled` → `echoue` ;
+   `pending` → `annule` ; FedaPay injoignable → `annule`. Dans une transaction
+   base avec verrou `pessimistic_write`, comme le webhook.
+3. Filet existant : un webhook `approved` arrivé après coup confirme quand
+   même la transaction (`webhook-fedapay.service.ts`, `traiterEvenement` ne
+   s'arrête que sur `reussi`). L'argent n'est jamais perdu.
+4. Tests (service, droits).
+
+**Mobile**
+1. Bouton secondaire « Annuler le dépôt » sur `EcranAttentePaiement`
+   (`components/EtatsPaiement.tsx`), avec confirmation : « Annuler ce dépôt ?
+   Si vous avez déjà validé le paiement sur votre téléphone, il sera quand même
+   pris en compte. »
+2. Clic : arrêter l'attente, appeler la route, revenir à la saisie + toast
+   « Dépôt annulé » (ou succès si FedaPay dit `approved`).
+3. Le suivi du paiement est copié-collé dans `cotiser.tsx`,
+   `projets/nouveau.tsx`, `projets/[id]/deposer.tsx` → proposition : hook
+   commun `useSuiviPaiement` (modèle : `useFluxRetrait`). **Accord de Pédro à
+   confirmer.**
+4. Libellés dans `libelles.ts`, `transactions.annulerTransaction` (+ démo).
+
+### Décisions de Pédro
+- **1 → B** : nouveau statut **`annule`** dans `StatutTransaction`
+  (`common/enums/statut-transaction.enum.ts`). À faire : migration (vérifier
+  si la colonne est un enum PostgreSQL ou un varchar), affichage « Annulé »
+  dans l'historique mobile (types `Transaction.statut`), vérifier le rapport,
+  l'anti double-clic (ne cherche que `en_attente` : OK) et le webhook (doit
+  confirmer une transaction `annule` si FedaPay dit `approved`).
+- **3 → OK** : projet dont le 1er dépôt est annulé = reste à 0 (pas de
+  suppression directe).
+
+### Point 2 — OUVERT (Pédro : « comment on peut régler ça ? »)
+Risque : avec MTN/Moov, le membre valide le paiement sur son téléphone
+**après** avoir annulé dans l'app. Le webhook confirme alors le dépôt ; si
+entre-temps il a relancé un dépôt sur les mêmes jours de cotisation, ces
+jours seraient payés deux fois. Pistes :
+- a) **Annuler aussi chez FedaPay.** Le SDK (`node_modules/fedapay/src/Transaction.ts`)
+  n'a pas de méthode « cancel », seulement `update` et `delete`. À tester en
+  sandbox : `Transaction.update(id, { status: 'canceled' })` ou `delete` sur
+  une transaction `pending`. Si FedaPay refuse ensuite le paiement, le
+  problème disparaît. Point incertain (doc FedaPay à lire).
+- b) **Rendre la confirmation tardive sans danger** : si une transaction
+  `annule` est confirmée par le webhook et que ses jours sont déjà payés,
+  l'argent n'est pas perdu : il va au solde (écriture de cotisation sans
+  marquer les jours deux fois) et le membre reçoit une notification.
+  Se rapproche de la demande 7 (paiement en avance).
+- c) **Délai de prudence** : après une annulation, refuser pendant quelques
+  minutes un nouveau dépôt sur les mêmes jours (message clair).
+- Avis de Claude : **a si FedaPay le permet, sinon b** (b reste utile comme
+  filet même avec a). c gêne le membre honnête.
+
+### Par où reprendre
+1. Pédro choisit pour le point 2 (a / b / c) et confirme le hook `useSuiviPaiement`.
+2. Claude vérifie la doc FedaPay (annulation d'une transaction `pending`).
+3. Code, tests, lint (sorties réelles), mise à jour de ces deux fichiers.
+
+---
+
 ## Session du 12/12/2026 (suite 3) — retour automatique dans l'app après paiement (CODÉ, non commité)
 
 Demande de Pédro : après un paiement FedaPay, il fallait fermer la page à la
@@ -40,6 +126,26 @@ toujours du webhook (l'écran passe en attente de confirmation comme avant).
   `openBrowserAsync` → `ouvrirPagePaiement`.
 - `app/+native-intent.tsx` : le lien `…/paiement-retour` ne navigue pas
   (`null`) ; si l'app avait été fermée → accueil (`/`).
+
+### Premier test de Pédro (Expo Go) : « Unmatched Route »
+- Le paiement a réussi et l'app a bien été rouverte, mais sur « Unmatched
+  Route » : le lien n'a pas été arrêté par `+native-intent.tsx` (cause pas
+  encore connue ; possible : Metro lancé avant la création du fichier).
+- Correction : vraie route de secours `app/paiement-retour.tsx` (déclarée
+  dans `_layout.tsx`) qui fait `router.back()` (ou `/` s'il n'y a rien
+  derrière). Trace `[LIEN ENTRANT]` (dev seulement) dans `+native-intent.tsx`
+  pour voir le lien reçu.
+- À refaire : relancer Expo avec `npx expo start --tunnel -c`, retester,
+  regarder la trace dans le terminal.
+- 2e test (Expo Go, l'APK est aussi installée) : même écran, avec
+  « tontinemobile:///paiement-retour ». L'écran « Unmatched » d'Expo Router
+  affiche `Linking.createURL(chemin)` : dans Expo Go ce serait `exp://…`. Donc
+  cet écran venait très probablement de l'**APK** (ancienne build, sans écran
+  de secours), ouverte par le lien `tontinemobile://`. Reste à savoir pourquoi
+  le lien était en `tontinemobile://` : trace `[RETOUR PAIEMENT] adresse
+  attendue` ajoutée dans `ouvrirPagePaiement` (dev seulement).
+- **Confirmé par Pédro** : l'écran « Unmatched Route » s'affichait bien dans
+  l'APK « My Cash », pas dans Expo Go.
 
 ### Vérifications (sorties réelles)
 - Backend : `npm test` → 20 suites, **362 tests passés** ; `npx eslint src test`

@@ -12,7 +12,7 @@ import * as WebBrowser from "expo-web-browser";
  *    ferme tout seul et l'écran reprend (attente de la confirmation).
  */
 
-/** Chemin de l'adresse de retour (aucun écran ne porte ce nom). */
+/** Chemin de l'adresse de retour (écran de secours : `app/paiement-retour.tsx`). */
 export const CHEMIN_RETOUR_PAIEMENT = "paiement-retour";
 
 /**
@@ -37,5 +37,8 @@ export function estLienRetourPaiement(lien: string): boolean {
  * (c'est le serveur qui dit si le paiement a réussi).
  */
 export async function ouvrirPagePaiement(urlPaiement: string): Promise<void> {
-  await WebBrowser.openAuthSessionAsync(urlPaiement, urlRetourPaiement());
+  const urlRetour = urlRetourPaiement();
+  // Trace de diagnostic (développement seulement) : adresse de retour attendue.
+  if (__DEV__) console.log("[RETOUR PAIEMENT] adresse attendue :", urlRetour);
+  await WebBrowser.openAuthSessionAsync(urlPaiement, urlRetour);
 }

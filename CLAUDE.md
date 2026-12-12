@@ -250,6 +250,23 @@ traiter en **un seul plan**.
   Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
   (`TexteDocumentLegal`, sans module Markdown).
 
+### Annuler un dépôt en attente — PLAN VALIDÉ EN PARTIE (12/12/2026), RIEN CODÉ
+Demande de Pédro : un membre qui ferme la page de paiement sans payer reste
+bloqué 2 min sur « vérification ». Il veut un bouton « Annuler le dépôt ».
+Plan complet et décisions : `PASSATION.md`, session « suite 4 ».
+- Route `POST /transactions/:id/annuler` (membre propriétaire, dépôt
+  `en_attente` seulement) ; relit d'abord le statut FedaPay (`approved` →
+  confirmer ; `declined`/`canceled` → `echoue` ; `pending` → annuler).
+- **Décision 1 : nouveau statut `annule`** (migration + historique + rapport).
+- **Décision 3 : un projet dont le 1er dépôt est annulé reste à 0** (comme
+  l'écran « succès à zéro »).
+- **Point 2 OUVERT** : paiement Mobile Money validé sur le téléphone *après*
+  l'annulation (le webhook confirme quand même, voir `traiterEvenement`, il ne
+  s'arrête que sur `reussi`) → risque de jour de cotisation payé deux fois.
+  Options dans `PASSATION.md`, à trancher par Pédro.
+- Mobile : hook commun `useSuiviPaiement` (attente + annulation) pour les 3
+  écrans de dépôt — proposé, accord de Pédro à confirmer.
+
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
    par un administrateur ? (En attendant, l'admin peut réinitialiser via
@@ -304,7 +321,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    la base Neon à zéro, `migration:run` + `seed`, teste, commite ;
    (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (non commité)** ;
    (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12 (non
-   commité, à tester sur téléphone)** ; (2) étude OTP ; (3) refonte
+   commité, à tester sur téléphone)** ; (1 quater) bouton « Annuler le
+   dépôt » → plan en partie validé, point 2 ouvert (voir section 4) ; (2) étude OTP ; (3) refonte
    des cycles (attend b) et f)) ; (4) score de fiabilité puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
@@ -339,7 +357,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `exp`, `exps` — sinon ignorée). La page de retour redirige vers l'app + bouton
   de secours. Mobile : `utils/paiement.ts` (`ouvrirPagePaiement` =
   `openAuthSessionAsync`) ; `app/+native-intent.tsx` empêche la navigation vers
-  ce lien. Si le `scheme` de `app.json` change, changer `SCHEMAS_RETOUR_APP`.
+  ce lien ; écran de secours `app/paiement-retour.tsx` (revient en arrière) si
+  le lien arrive quand même au routeur (« Unmatched Route » vu par Pédro). Si le `scheme` de `app.json` change, changer `SCHEMAS_RETOUR_APP`.
 - Ne jamais afficher une clé ou un vrai numéro de téléphone dans les logs ou le chat.
 
 ## 8. Règles de sécurité et d'hygiène
