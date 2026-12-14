@@ -97,6 +97,11 @@ export interface Membre {
    * (renvoyé par GET /auth/moi). Non vide → écran « accepter les conditions ».
    */
   documentsAAccepter?: TypeDocumentLegal[];
+  /**
+   * Le membre a-t-il un code de retrait (renvoyé par GET /auth/moi) ?
+   * `false` → écran « définir le code » ; absent = pas encore su.
+   */
+  codeRetraitDefini?: boolean;
 }
 
 /** Textes légaux à accepter pour utiliser l'application. */

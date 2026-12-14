@@ -64,6 +64,16 @@ export class JetonRafraichissementService {
     );
   }
 
+  /**
+   * Supprime tous les jetons d'un membre (changement de mot de passe,
+   * déconnexion des autres appareils). Voir
+   * `AuthService.deconnecterAutresAppareils` pour la différence avec la
+   * révocation.
+   */
+  async supprimerTousPourMembre(membreId: number): Promise<void> {
+    await this.repo.delete({ membre: { id: membreId } });
+  }
+
   /** Nettoie les jetons expirés depuis plus de 24 h (tâche de maintenance). */
   async purgerExpires(): Promise<void> {
     const limite = new Date(Date.now() - 24 * 60 * 60 * 1000);

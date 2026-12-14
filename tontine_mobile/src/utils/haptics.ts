@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as Haptics from "expo-haptics";
+import { lirePreference } from "./preferencesAffichage";
 
 // Enveloppes autour d'expo-haptics. Les erreurs sont ignorées (haptics parfois
 // indisponible, notamment sur émulateur).
@@ -24,8 +25,9 @@ export function instantDernierHaptic(): number {
   return dernierInstant;
 }
 
-/** Vrai si la vibration peut être jouée ; mémorise alors l'instant. */
+/** Vrai si la vibration peut être jouée (réglage du membre, anti-rafale) ; mémorise alors l'instant. */
 function autoriser(): boolean {
+  if (!lirePreference("vibrations")) return false;
   const maintenant = Date.now();
   if (maintenant - dernierInstant < FENETRE_ANTI_RAFALE_MS) return false;
   dernierInstant = maintenant;

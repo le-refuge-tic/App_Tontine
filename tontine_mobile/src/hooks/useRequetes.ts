@@ -220,14 +220,31 @@ export function useMarquerLue() {
 }
 
 export function useDefinirCodeRetrait() {
+  const { modifierMembreLocal } = useAuth();
   return useMutation({
     mutationFn: (params: { password: string; codeRetrait: string }) => auth.definirCodeRetrait(params),
+    onSuccess: () => modifierMembreLocal({ codeRetraitDefini: true }),
   });
 }
 
 export function useChangerPassword() {
   return useMutation({
     mutationFn: (params: { ancienPassword: string; nouveauPassword: string }) => auth.changerPassword(params),
+  });
+}
+
+export function useDeconnecterAutresAppareils() {
+  return useMutation({ mutationFn: () => auth.deconnecterAutresAppareils() });
+}
+
+export function useModifierNom() {
+  const { membre, modifierMembreLocal } = useAuth();
+  return useMutation({
+    mutationFn: (nom: string) => {
+      if (!membre) throw new Error("Membre pas encore chargé.");
+      return auth.modifierNom(membre.id, nom);
+    },
+    onSuccess: (nom) => modifierMembreLocal({ nom }),
   });
 }
 

@@ -4,7 +4,47 @@
 
 ---
 
-## Session du 14/12/2026 (suite 5) — doublons à la création et fonds de caisse (CODÉ, non commité)
+## Session du 14/12/2026 (suite 6) — étude OTP, code de retrait, Paramètres (CODÉ, non commité)
+
+- Étude OTP : `ETUDE_OTP.md`. Pédro veut WhatsApp, en commençant par le mode test.
+- Dépôt 5 (FedaPay 561620) toujours `en_attente` sur Neon ; dépôt 2 passé à `echoue`.
+- Règles à respecter : `CLAUDE.md`, section « Code de retrait à l'inscription ».
+
+### Bugs corrigés
+1. Mauvais code de retrait compté **deux fois** (401 → l'app renvoyait la requête)
+   → 403.
+2. Changer son mot de passe fermait aussi la session du téléphone utilisé.
+3. Un membre pouvait changer son numéro par l'API, sans contrôle → admin seulement,
+   format et unicité vérifiés.
+4. Essais de mot de passe non limités sur « changer le code » et « changer le mot
+   de passe » → même compteur que la connexion.
+5. Inscription avec un numéro déjà pris : aucun message prévu → 409 clair.
+Vus à la lecture ; les corrections sont vérifiées, les bugs d'origine n'ont pas été rejoués.
+
+### Mobile
+- Moyen de paiement préféré relu à chaque retour sur l'écran (`useFocusEffect`).
+- « Masquer les soldes » règle l'état à l'ouverture ; l'œil reste disponible.
+- `LigneMenu` supprimé (remplacé par `GroupeReglages`).
+
+### Vérifications (sorties réelles)
+- `npm test` → 25 suites, **449 passés** ; `npm run test:integrite` → **21 passés** ;
+  eslint, tsc → OK. Mobile : tsc, lint, `expo export` Android → OK.
+- 21 appels réels sur un serveur local et une base jetable : OK.
+- Parcours dans un navigateur (base jetable) : inscription, code trop simple, codes
+  différents, Paramètres, changement de nom et de code, membre sans code : OK.
+- **Pas testé** : sur téléphone (vibrations, bouton retour d'Android).
+- Pendant ces essais, une inscription fictive est partie par erreur vers Render
+  (adresse du `.env`) : refusée (400), aucun compte créé.
+
+### Par où reprendre
+1. Commit + push, attendre Render, **puis** l'app : l'ancien serveur refuse
+   `codeRetrait` (400), et l'ancienne APK ne peut plus inscrire de membre. Pas de migration.
+2. Tester sur téléphone, puis nouvelle APK.
+3. Pédro crée l'application Meta de test ; Claude présente le plan OTP.
+
+---
+
+## Session du 14/12/2026 (suite 5) — doublons à la création et fonds de caisse (CODÉ, commité `5741020`, déployé)
 
 Pédro : « tous les cas sont-ils gérés ? ». Vérification → **non**, 2 bugs reproduits.
 
@@ -35,12 +75,14 @@ Pédro : « tous les cas sont-ils gérés ? ». Vérification → **non**, 2 bug
 - Projet : relancer un autre montant, ou le même après 10 min, crée un 2e dépôt.
 
 ### Par où reprendre
-`migration:run` (2 migrations), push + Render, **puis** l'app : l'ancien serveur
-refuse `cleIdempotence` (400). Ensuite, tests de la suite 4.
+Vérifié le 14/12 à 12 h : commité et poussé, 2 migrations exécutées sur Neon,
+Render fait tourner le nouveau code (route `annuler` et `cleIdempotence` présentes).
+`npm test` → 422 passés ; eslint, tsc, lint mobile → OK.
+**Reste : les tests sur téléphone** (voir suite 4, « Par où reprendre », point 2).
 
 ---
 
-## Session du 14/12/2026 (suite 4) — intégrité des dépôts et annulation (CODÉ, non commité)
+## Session du 14/12/2026 (suite 4) — intégrité des dépôts et annulation (CODÉ, commité `5741020`, déployé)
 
 Pédro a laissé Claude décider (« fais ce que tu penses être juste », en
 garantissant l'intégrité des dépôts).

@@ -25,8 +25,10 @@ import { ToastProvider } from "@/components/Toast";
 import { useChargementSouscription, useEtatSouscription } from "@/hooks/useRequetes";
 import { Bouton } from "@/components/Bouton";
 import { useEtatPresentation } from "@/utils/presentation";
+import { restaurerPreferences } from "@/utils/preferencesAffichage";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+void restaurerPreferences();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -121,11 +123,12 @@ function RacineApp() {
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="presentation" options={{ animation: "fade" }} />
-        <Stack.Screen name="profil" options={{ presentation: "card" }} />
+        <Stack.Screen name="parametres" options={{ presentation: "card" }} />
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="outils-test" options={{ presentation: "card" }} />
         <Stack.Screen name="documents-legaux/[type]" options={{ presentation: "card" }} />
         <Stack.Screen name="accepter-conditions" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="definir-code-retrait" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="paiement-retour" options={{ animation: "none" }} />
       </Stack>
 
@@ -247,6 +250,9 @@ function GateNavigation() {
   // Textes légaux dont la nouvelle version n'est pas encore acceptée (GET /auth/moi).
   const doitAccepterConditions = (membre?.documentsAAccepter?.length ?? 0) > 0;
 
+  // Ancien membre, ou code effacé par un administrateur (GET /auth/moi).
+  const doitDefinirCode = membre?.codeRetraitDefini === false;
+
   useEffect(() => {
     if (etatSession === "chargement") return;
     if (etatPresentation === "chargement") return;
@@ -255,6 +261,7 @@ function GateNavigation() {
     const dansAuth = segment0 === "(auth)";
     const dansPresentation = segment0 === "presentation";
     const dansConditions = segment0 === "accepter-conditions";
+    const dansCode = segment0 === "definir-code-retrait";
 
     // Premier lancement : présentation pour tout le monde (connecté ou non).
     if (etatPresentation === "a_voir") {
@@ -274,7 +281,7 @@ function GateNavigation() {
     // L'admin n'a pas de souscription : on le laisse sur l'accueil
     // sans jamais le renvoyer vers choisir-mise.
     if (estAdmin) {
-      if (dansAuth || dansPresentation || dansConditions || segment0 === "(onboarding)") router.replace("/");
+      if (dansAuth || dansPresentation || dansConditions || dansCode || segment0 === "(onboarding)") router.replace("/");
       return;
     }
     // Nouvelle version des CGU ou de la politique : rien d'autre tant qu'elle n'est pas acceptée.
@@ -282,13 +289,17 @@ function GateNavigation() {
       if (!dansConditions) router.replace("/accepter-conditions");
       return;
     }
+    if (doitDefinirCode) {
+      if (!dansCode) router.replace("/definir-code-retrait");
+      return;
+    }
     if (etatSouscription === "non") {
       const dansOnboarding = segment0 === "(onboarding)";
       if (!dansOnboarding) router.replace("/choisir-mise");
     } else {
-      if (dansAuth || dansPresentation || dansConditions || segment0 === "(onboarding)") router.replace("/");
+      if (dansAuth || dansPresentation || dansConditions || dansCode || segment0 === "(onboarding)") router.replace("/");
     }
-  }, [estAuthentifie, estAdmin, doitAccepterConditions, etatSession, etatSouscription, etatPresentation, segments]);
+  }, [estAuthentifie, estAdmin, doitAccepterConditions, doitDefinirCode, etatSession, etatSouscription, etatPresentation, segments]);
 
   return null;
 }

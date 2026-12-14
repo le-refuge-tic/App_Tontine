@@ -96,6 +96,7 @@ export const membreDemo: Membre = {
   dateInscription: "2025-09-03T08:15:00Z",
   codePays: "BJ",
   pays: paysDemo[0],
+  codeRetraitDefini: true,
 };
 
 // ── Règles de la mise (GET /souscriptions/regles) ──────────────────────────

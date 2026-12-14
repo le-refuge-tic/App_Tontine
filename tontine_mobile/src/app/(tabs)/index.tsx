@@ -29,7 +29,7 @@ import {
   LIB_ERREUR_CARNET,
   LIB_ERREUR_OPERATIONS,
   LIB_ERREUR_SOLDE,
-  LIB_MON_PROFIL,
+  LIB_PARAMETRES,
   LIB_NOTIFICATIONS_NON_LUES,
   LIB_PAS_DE_CYCLE,
   LIB_PAS_DE_CYCLE_MSG,
@@ -258,12 +258,12 @@ function EnTete({ prenom, salutation, nonLues }: { prenom: string; salutation: s
         <Pressable
           onPress={() => {
             hapticSelection();
-            router.push("/profil");
+            router.push("/parametres");
           }}
           hitSlop={6}
           style={({ pressed }) => pressed && styles.presse}
           accessibilityRole="button"
-          accessibilityLabel={LIB_MON_PROFIL}
+          accessibilityLabel={LIB_PARAMETRES}
         >
           <Avatar nom={prenom} />
         </Pressable>

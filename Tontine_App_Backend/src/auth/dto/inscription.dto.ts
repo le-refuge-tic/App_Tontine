@@ -7,6 +7,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { FORMAT_CODE_RETRAIT } from '../../common/utils/code-retrait.util';
 import { VersionsAccepteesDto } from '../../documents-legaux/dto/versions-acceptees.dto';
 
 /**
@@ -46,6 +47,18 @@ export class InscriptionDto extends VersionsAccepteesDto {
     message: 'Le mot de passe doit contenir au moins une lettre et un chiffre.',
   })
   password!: string;
+
+  @ApiProperty({
+    example: '7391',
+    description:
+      'Code demandé à chaque retrait (4 à 6 chiffres). Les codes trop simples (1111, 1234) sont refusés.',
+  })
+  @IsString()
+  @Matches(FORMAT_CODE_RETRAIT, {
+    message: 'Le code de retrait doit comporter 4 à 6 chiffres.',
+  })
+  codeRetrait!: string;
+
   @ApiPropertyOptional({
     example: 'BJ',
     description:

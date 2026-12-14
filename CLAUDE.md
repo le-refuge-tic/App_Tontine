@@ -192,8 +192,10 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 1. Amélioration de l'interface (liste précise à obtenir).
 2. Acceptation des **CGU** et de la **politique de confidentialité** à l'inscription
    (textes à fournir par M. Roland ; version + date d'acceptation à garder).
-3. Choisir un fournisseur d'**OTP** : WhatsApp ou Wirepick (étude à faire ;
-   répond aussi à la question « récupération de compte »).
+3. Choisir un fournisseur d'**OTP** : étude faite le 14/12/2026, voir
+   `ETUDE_OTP.md` (avis : WhatsApp via Meta, SMS en secours, code géré par notre
+   serveur ; devis Wirepick à demander). **Pédro veut WhatsApp** (14/12) et
+   commencer avec le numéro de test de Meta. Accord de M. Roland à obtenir.
 4. **Mise de départ ≥ 500 F** (aujourd'hui `mise_minimale` = 200 dans
    `ParametreSysteme` : changer la valeur, pas le code).
 5. **Cycle « du jour au jour »** (ex. du 15 au 15 du mois suivant), toujours
@@ -253,7 +255,7 @@ traiter en **un seul plan**.
   Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
   (`TexteDocumentLegal`, sans module Markdown).
 
-### Intégrité des dépôts et annulation — CODÉ (14/12/2026, non commité)
+### Intégrité des dépôts et annulation — CODÉ (14/12/2026, commité `5741020`, migré sur Neon, déployé)
 Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - **Règle : argent encaissé par FedaPay = argent crédité, une seule fois.**
   `confirmer` crédite aussi un **dépôt** `echoue` ou `annule` (2e essai,
@@ -279,6 +281,22 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - **`npm run test:integrite`** : tests sur un vrai PostgreSQL jetable (Docker,
   port 55432, commande en tête de `test/depots.integrite-spec.ts`). À lancer
   après tout changement de `transaction.service.ts`.
+
+### Code de retrait à l'inscription et page Paramètres — CODÉ (14/12/2026, non commité)
+- `codeRetrait` **obligatoire** à `POST /auth/inscription` (étape après le
+  formulaire, saisi deux fois). Codes trop simples refusés : même règle dans
+  `code-retrait.util.ts` (serveur) et `utils/codeRetrait.ts` (mobile).
+- `GET /auth/moi` → `codeRetraitDefini`. `false` (ancien membre, code effacé par
+  l'admin) → écran `definir-code-retrait` imposé par `GateNavigation`.
+- **Mot de passe ou code faux sur une route connectée = 403, jamais 401** : pour
+  l'app, 401 = session expirée, elle renouvelle le jeton et **renvoie** la requête.
+- `POST /auth/changer-password` et `/auth/deconnecter-autres-appareils` renvoient de
+  **nouveaux jetons** à enregistrer. Les anciens sont **supprimés**, pas révoqués
+  (un jeton révoqué présenté = vol supposé = tout est fermé).
+- `PATCH /membres/:id` : le numéro est réservé à l'administrateur.
+- Mobile : `parametres.tsx` remplace `profil.tsx` (`GroupeReglages`). Réglages du
+  téléphone : `utils/preferencesAffichage.ts` (soldes masqués, vibrations).
+- Remis à plus tard par Pédro : contact d'aide, verrouillage par empreinte.
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
@@ -306,11 +324,10 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Plusieurs pays, lot 1 (voir section 4).
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
-- Dernier compte : **422 tests**, 23 suites (`npm test`) + **21 tests
+- Dernier compte : **449 tests**, 25 suites (`npm test`) + **21 tests
   d'intégrité** (`npm run test:integrite`), 14/12/2026.
 - Dernières migrations : `1796400000000-AnnulationDepot` et
-  `1796500000000-CleIdempotenceDepot`, **pas encore exécutées sur Neon** (à lancer
-  AVANT de déployer) ; les précédentes le sont
+  `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12)
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -336,8 +353,10 @@ Plus tard : épargne obligatoire (détails) et prêts.
    (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (commité)** ;
    (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12
    (commité, à tester sur téléphone)** ; (1 quater) intégrité des dépôts +
-   bouton « Annuler le dépôt » → **CODÉ le 14/12 (non commité, à migrer, déployer
-   et tester)** ; (2) étude OTP ; (3) refonte
+   bouton « Annuler le dépôt » → **CODÉ le 14/12 (commité, migré, déployé ;
+   à tester sur téléphone)** ; (2) étude OTP → **FAITE** (`ETUDE_OTP.md`) ;
+   (2 bis) code de retrait à l'inscription + page Paramètres → **CODÉ le 14/12
+   (non commité)** ; (2 ter) OTP par WhatsApp : plan à présenter ; (3) refonte
    des cycles (attend b) et f)) ; (4) score de fiabilité puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.

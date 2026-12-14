@@ -126,7 +126,7 @@ export const LIB_ERREUR_OPERATIONS = "Impossible de charger les opérations.";
 export const LIB_NOTIFICATIONS = "Notifications";
 export const LIB_NOTIFICATIONS_NON_LUES = (n: number) =>
   n > 0 ? `Notifications, ${n} non lue${n > 1 ? "s" : ""}` : "Notifications";
-export const LIB_MON_PROFIL = "Mon profil";
+export const LIB_PARAMETRES = "Paramètres";
 
 // ── Retrait de cotisation ────────────────────────────────────────────────
 export const LIB_RETIRER = "Retirer";
@@ -342,7 +342,7 @@ export const LIB_ERREUR_NOM_PROJET = "Le nom doit comporter entre 2 et 100 carac
 export const LIB_ERREUR_OBJECTIF_OBLIGATOIRE = "L'objectif est obligatoire.";
 export const LIB_ERREUR_OBJECTIF_ENTIER = "L'objectif doit être un entier ≥ 1.";
 
-// ── Modifier / profil / notifications / démarrage ───────────────────────
+// ── Modifier / paramètres / notifications / démarrage ───────────────────────
 export const LIB_ENREGISTRER = "Enregistrer";
 export const LIB_ANNULER = "Annuler";
 export const LIB_DECONNEXION = "Déconnexion";
@@ -350,9 +350,9 @@ export const LIB_CONFIRMER_DECONNEXION = "Voulez-vous vraiment vous déconnecter
 export const LIB_SE_DECONNECTER = "Se déconnecter";
 export const LIB_MDP_MODIFIE = "Mot de passe modifié avec succès.";
 export const LIB_ERREUR_CHANGER_MDP = "Impossible de changer le mot de passe.";
-export const LIB_CODE_DEFINI = "Code de retrait défini.";
+export const LIB_CODE_DEFINI = "Code de retrait enregistré.";
 export const LIB_ERREUR_DEFINIR_CODE = "Impossible de définir le code.";
-export const LIB_DEFINIR_CODE_RETRAIT = "Définir / changer mon code de retrait";
+export const LIB_DEFINIR_CODE_RETRAIT = "Changer mon code de retrait";
 export const LIB_CHANGER_MON_MDP = "Changer mon mot de passe";
 export const LIB_VERSION = (version: string) => `Version ${version}`;
 export const LIB_CHANGER_LE_MDP = "Changer le mot de passe";
@@ -363,6 +363,36 @@ export const LIB_CONTINUER = "Continuer";
 export const LIB_CONFIRMER_MDP_CONTINUER = "Confirmez votre mot de passe pour continuer.";
 export const LIB_CHOISIR_CODE = "Choisissez un code à 4 chiffres";
 export const LIB_CODE_DEMANDE_RETRAIT = "Ce code sera demandé à chaque retrait.";
+export const LIB_CONFIRMER_CODE = "Confirmez votre code";
+export const LIB_CONFIRMER_CODE_SOUS_TITRE = "Saisissez le même code une deuxième fois.";
+export const LIB_CODE_TROP_SIMPLE = "Code trop facile à deviner. Évitez 1111 ou 1234.";
+export const LIB_CODES_DIFFERENTS = "Les deux codes sont différents. Recommencez.";
+export const LIB_CODE_MANQUANT_TITRE = "Créez votre code de retrait";
+export const LIB_CODE_MANQUANT_TEXTE = "Il protège votre argent : il sera demandé à chaque retrait.";
+export const LIB_SECTION_COMPTE = "Compte";
+export const LIB_MODIFIER_MON_NOM = "Modifier mon nom";
+export const LIB_NOM_MODIFIE = "Nom modifié.";
+export const LIB_ERREUR_CHANGER_NOM = "Impossible de modifier le nom.";
+export const LIB_NUMERO = "Numéro";
+export const LIB_MEMBRE_DEPUIS = "Membre depuis";
+export const LIB_SECTION_SECURITE = "Sécurité";
+export const LIB_AUTRES_APPAREILS = "Déconnecter mes autres appareils";
+export const LIB_AUTRES_APPAREILS_DESCRIPTION = "Utile si vous avez perdu un téléphone.";
+export const LIB_AUTRES_APPAREILS_CONFIRMER =
+  "Ce téléphone reste connecté. Les autres devront se reconnecter, au plus tard dans 15 minutes environ.";
+export const LIB_AUTRES_APPAREILS_FAIT = "Vos autres appareils vont être déconnectés.";
+export const LIB_ERREUR_AUTRES_APPAREILS = "Impossible de déconnecter les autres appareils.";
+export const LIB_DECONNECTER = "Déconnecter";
+export const LIB_SECTION_PREFERENCES = "Préférences";
+export const LIB_MASQUER_SOLDES_DESCRIPTION = "À l'ouverture de l'application. Touchez l'œil pour les voir.";
+export const LIB_VIBRATIONS = "Vibrations";
+export const LIB_VIBRATIONS_DESCRIPTION = "Légère vibration quand vous touchez un bouton.";
+export const LIB_MOYENS_PREFERES = "Moyens de paiement";
+export const LIB_MOYENS_PREFERES_NOTE =
+  "Proposés en premier. Si vous en utilisez un autre, c'est lui qui sera proposé la fois suivante.";
+export const LIB_MOYEN_PREFERE_DEPOT = "Pour les dépôts";
+export const LIB_MOYEN_PREFERE_RETRAIT = "Pour les retraits";
+export const LIB_SECTION_AIDE = "Aide et informations";
 export const LIB_ERREUR_NOTIFICATIONS = "Impossible de charger les notifications.";
 export const LIB_AUCUNE_NOTIFICATION = "Aucune notification";
 export const LIB_AUCUNE_NOTIFICATION_MSG = "Vos rappels et confirmations apparaîtront ici.";

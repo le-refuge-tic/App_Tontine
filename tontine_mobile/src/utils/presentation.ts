@@ -56,7 +56,7 @@ export async function marquerPresentationVue(): Promise<void> {
   await SecureStore.setItemAsync(CLE_PRESENTATION_VUE, "1").catch(() => {});
 }
 
-/** Outils de test uniquement : fait réapparaître la présentation. */
+/** Fait réapparaître la présentation (Paramètres, outils de test). */
 export async function reinitialiserPresentation(): Promise<void> {
   await SecureStore.deleteItemAsync(CLE_PRESENTATION_VUE).catch(() => {});
   changerEtat("a_voir");

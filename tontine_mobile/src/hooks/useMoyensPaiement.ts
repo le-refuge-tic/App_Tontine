@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import type { MoyenPaiement } from "@/api/types";
 import { LIB_MOBILE_MONEY } from "@/constants/libelles";
 import { enregistrerDernierMoyen, lireDernierMoyen, type UsageMoyen } from "@/utils/preferencesLocales";
@@ -43,16 +44,23 @@ function useMoyenMemorise(usage: UsageMoyen, moyens: MoyenPaiement[]) {
   const [dernierId, setDernierId] = useState<number | null>(null);
   const membreId = membre?.id ?? null;
 
-  useEffect(() => {
-    if (membreId === null) return;
-    let actif = true;
-    void lireDernierMoyen(usage, membreId).then((id) => {
-      if (actif) setDernierId(id);
-    });
-    return () => {
-      actif = false;
-    };
-  }, [usage, membreId]);
+  // Relu à chaque retour sur l'écran : les onglets restent montés, et le moyen a
+  // pu changer ailleurs (Paramètres, dépôt sur un projet). Il remplace alors un
+  // choix fait plus tôt sur cet écran.
+  useFocusEffect(
+    useCallback(() => {
+      if (membreId === null) return;
+      let actif = true;
+      void lireDernierMoyen(usage, membreId).then((id) => {
+        if (!actif || id === dernierId) return;
+        setDernierId(id);
+        setIdChoisi(null);
+      });
+      return () => {
+        actif = false;
+      };
+    }, [usage, membreId, dernierId]),
+  );
 
   const moyenChoisi: MoyenPaiement | null =
     moyens.find((m) => m.id === idChoisi) ?? moyens.find((m) => m.id === dernierId) ?? moyens[0] ?? null;
@@ -61,6 +69,11 @@ function useMoyenMemorise(usage: UsageMoyen, moyens: MoyenPaiement[]) {
     moyens,
     moyenChoisi,
     choisir: setIdChoisi,
+    /** Page Paramètres : choisit et retient le moyen sans attendre une opération. */
+    choisirParDefaut: (id: number) => {
+      setIdChoisi(id);
+      if (membreId !== null) enregistrerDernierMoyen(usage, membreId, id);
+    },
     /** Nom affiché dans les textes (« Retirer vers … »). */
     nomMoyen: moyenChoisi?.libelle ?? LIB_MOBILE_MONEY,
     /** À appeler quand l'opération est envoyée : retient le moyen pour la prochaine fois. */

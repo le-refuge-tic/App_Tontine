@@ -1,5 +1,7 @@
 ﻿import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -9,7 +11,7 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Membre } from '../membre/entities/membre.entity';
@@ -29,6 +31,7 @@ import {
   estPhoneValide,
   normaliserPhone,
 } from '../common/utils/telephone.util';
+import { refuserCodeTropSimple } from '../common/utils/code-retrait.util';
 import { CODE_PAYS_PAR_DEFAUT, PaysService } from '../pays/pays.service';
 import { DocumentsLegauxService } from '../documents-legaux/documents-legaux.service';
 import { VersionsAccepteesDto } from '../documents-legaux/dto/versions-acceptees.dto';
@@ -46,9 +49,14 @@ export interface ConnexionResult extends TokenPair {
   membre: Membre;
 }
 
-/** Réponse de `GET /auth/moi` : le membre et les textes légaux à (re)accepter. */
+/**
+ * Réponse de `GET /auth/moi` : le membre, les textes légaux à (re)accepter, et
+ * s'il a un code de retrait (faux pour un ancien membre, ou après une
+ * réinitialisation par un administrateur).
+ */
 export type ProfilMembre = Membre & {
   documentsAAccepter: TypeDocumentLegal[];
+  codeRetraitDefini: boolean;
 };
 
 @Injectable()
@@ -72,8 +80,8 @@ export class AuthService {
 
   /**
    * Inscrit un nouveau membre avec rôle 'membre' (jamais configurable par le client).
-   * Crée son portefeuille et enregistre l'acceptation des textes légaux dans
-   * la même transaction, puis émet les deux jetons.
+   * Crée son portefeuille, son code de retrait et enregistre l'acceptation des
+   * textes légaux dans la même transaction, puis émet les deux jetons.
    */
   async inscrire(dto: InscriptionDto): Promise<ConnexionResult> {
     // Les textes acceptés doivent être ceux en vigueur (400 sinon).
@@ -87,9 +95,19 @@ export class AuthService {
         `Numéro invalide pour ce pays : ${pays.longueurNumero} chiffres attendus (sans l'indicatif +${pays.indicatif}).`,
       );
     }
+    refuserCodeTropSimple(dto.codeRetrait);
+    // L'unicité reste garantie par la base ; ce contrôle donne un message clair.
+    if (await this.membreRepo.existsBy({ phone })) {
+      throw new ConflictException(
+        'Un compte existe déjà avec ce numéro. Connectez-vous.',
+      );
+    }
     const rounds = this.config.get<number>('bcrypt.rounds') ?? 12;
 
-    const hashedPassword = await bcrypt.hash(dto.password, rounds);
+    const [hashedPassword, hashedCode] = await Promise.all([
+      bcrypt.hash(dto.password, rounds),
+      bcrypt.hash(dto.codeRetrait, rounds),
+    ]);
 
     const membre = await this.membreRepo.manager.transaction(
       async (manager) => {
@@ -101,6 +119,7 @@ export class AuthService {
           phone,
           codePays: pays.code,
           password: hashedPassword,
+          codeRetrait: hashedCode,
           role: Role.MEMBRE, // forcé côté serveur
           statut: StatutMembre.ACTIF, // forcé côté serveur
         });
@@ -146,9 +165,11 @@ export class AuthService {
         .filter((m) => m.actif)
         .sort((a, b) => a.ordre - b.ordre);
     }
-    const documentsAAccepter =
-      await this.documentsLegaux.documentsAAccepter(membreId);
-    return Object.assign(membre, { documentsAAccepter });
+    const [documentsAAccepter, codeRetraitDefini] = await Promise.all([
+      this.documentsLegaux.documentsAAccepter(membreId),
+      this.membreRepo.existsBy({ id: membreId, codeRetrait: Not(IsNull()) }),
+    ]);
+    return Object.assign(membre, { documentsAAccepter, codeRetraitDefini });
   }
 
   /**
@@ -189,17 +210,7 @@ export class AuthService {
       .getOne();
 
     // ---- Protection anti-bruteforce ----
-    if (
-      membre?.connexionBloqueeJusqua &&
-      membre.connexionBloqueeJusqua > new Date()
-    ) {
-      const restantMs = membre.connexionBloqueeJusqua.getTime() - Date.now();
-      const restantMin = Math.ceil(restantMs / 60000);
-      throw new HttpException(
-        `Trop de tentatives. Réessayez dans ${restantMin} minute(s).`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    if (membre) this.verifierBlocageConnexion(membre);
 
     // ---- Anti-énumération : compare toujours un hash, même si le membre est absent ----
     const hashAComparer = membre?.password ?? HASH_FACTICE;
@@ -291,22 +302,19 @@ export class AuthService {
   //  Changer le mot de passe
   // ─────────────────────────────────────────────
 
+  /**
+   * Change le mot de passe et ferme toutes les sessions. Renvoie un nouveau
+   * couple de jetons : l'appareil utilisé reste connecté, les autres non.
+   */
   async changerPassword(
     membreId: number,
     dto: ChangerPasswordDto,
-  ): Promise<void> {
-    const membre = await this.membreRepo
-      .createQueryBuilder('m')
-      .addSelect('m.password')
-      .addSelect('m.codeRetrait')
-      .where('m.id = :id', { id: membreId })
-      .getOne();
-
-    if (!membre) throw new NotFoundException('Membre introuvable.');
-
-    const ancienOk = await bcrypt.compare(dto.ancienPassword, membre.password);
-    if (!ancienOk)
-      throw new UnauthorizedException('Ancien mot de passe incorrect.');
+  ): Promise<TokenPair> {
+    const membre = await this.confirmerPassword(
+      membreId,
+      dto.ancienPassword,
+      'Ancien mot de passe incorrect.',
+    );
 
     // Refuse un nouveau password identique au codeRetrait actuel
     if (membre.codeRetrait) {
@@ -324,7 +332,21 @@ export class AuthService {
     const rounds = this.config.get<number>('bcrypt.rounds') ?? 12;
     const hash = await bcrypt.hash(dto.nouveauPassword, rounds);
     await this.membreRepo.update(membreId, { password: hash });
-    await this.jetonService.revoquerTousPourMembre(membreId);
+    return this.deconnecterAutresAppareils(membre);
+  }
+
+  /**
+   * Ferme toutes les sessions du membre et en ouvre une nouvelle pour
+   * l'appareil qui fait la demande. Les jetons d'accès déjà émis restent
+   * valables jusqu'à leur expiration (15 min par défaut).
+   *
+   * Les anciens jetons sont supprimés, pas révoqués : présenter un jeton
+   * révoqué passe pour un vol et fermerait aussi la nouvelle session (voir
+   * `rafraichir`), dès qu'un des autres appareils se rallumerait.
+   */
+  async deconnecterAutresAppareils(membre: Membre): Promise<TokenPair> {
+    await this.jetonService.supprimerTousPourMembre(membre.id);
+    return this.emettrePaire(membre);
   }
 
   // ─────────────────────────────────────────────
@@ -335,16 +357,12 @@ export class AuthService {
     membreId: number,
     dto: DefinirCodeRetraitDto,
   ): Promise<void> {
-    const membre = await this.membreRepo
-      .createQueryBuilder('m')
-      .addSelect('m.password')
-      .where('m.id = :id', { id: membreId })
-      .getOne();
-
-    if (!membre) throw new NotFoundException('Membre introuvable.');
-
-    const passwordOk = await bcrypt.compare(dto.password, membre.password);
-    if (!passwordOk) throw new UnauthorizedException('Mot de passe incorrect.');
+    refuserCodeTropSimple(dto.codeRetrait);
+    const membre = await this.confirmerPassword(
+      membreId,
+      dto.password,
+      'Mot de passe incorrect.',
+    );
 
     if (dto.codeRetrait === dto.password) {
       throw new BadRequestException(
@@ -362,7 +380,12 @@ export class AuthService {
 
     const rounds = this.config.get<number>('bcrypt.rounds') ?? 12;
     const hash = await bcrypt.hash(dto.codeRetrait, rounds);
-    await this.membreRepo.update(membreId, { codeRetrait: hash });
+    // Nouveau code : les essais ratés de l'ancien ne comptent plus.
+    await this.membreRepo.update(membreId, {
+      codeRetrait: hash,
+      tentativesCodeRetraitEchouees: 0,
+      codeRetraitBloqueJusqua: null,
+    });
   }
 
   // ─────────────────────────────────────────────
@@ -399,7 +422,9 @@ export class AuthService {
     const codeOk = await bcrypt.compare(codeBrut, membre.codeRetrait);
     if (!codeOk) {
       await this.incrementerTentativesCodeRetrait(membre);
-      throw new UnauthorizedException('Code de retrait incorrect.');
+      // 403 et non 401 : pour l'application, 401 = session expirée. Elle
+      // renouvelait le jeton et renvoyait le même code, compté deux fois.
+      throw new ForbiddenException('Code de retrait incorrect.');
     }
 
     // Réinitialise le compteur
@@ -455,6 +480,54 @@ export class AuthService {
       expiresIn: expires as never,
       audience: 'tontine-retrait',
     });
+  }
+
+  /**
+   * Membre connecté qui confirme son mot de passe avant une action sensible.
+   * Partage le compteur d'essais de la connexion : sans lui, un téléphone
+   * laissé ouvert permettrait d'essayer des mots de passe sans limite.
+   * Renvoie le membre avec `password` et `codeRetrait` (hachés). 403 si faux.
+   */
+  private async confirmerPassword(
+    membreId: number,
+    password: string,
+    messageErreur: string,
+  ): Promise<Membre> {
+    const membre = await this.membreRepo
+      .createQueryBuilder('m')
+      .addSelect('m.password')
+      .addSelect('m.codeRetrait')
+      .where('m.id = :id', { id: membreId })
+      .getOne();
+    if (!membre) throw new NotFoundException('Membre introuvable.');
+
+    this.verifierBlocageConnexion(membre);
+    if (!(await bcrypt.compare(password, membre.password))) {
+      await this.incrementerTentativesConnexion(membre);
+      throw new ForbiddenException(messageErreur);
+    }
+    if (membre.tentativesConnexionEchouees > 0) {
+      await this.membreRepo.update(membreId, {
+        tentativesConnexionEchouees: 0,
+        connexionBloqueeJusqua: null,
+      });
+    }
+    return membre;
+  }
+
+  /** Refuse (429) tant que le blocage après trop de mots de passe faux court. */
+  private verifierBlocageConnexion(membre: Membre): void {
+    if (
+      membre.connexionBloqueeJusqua &&
+      membre.connexionBloqueeJusqua > new Date()
+    ) {
+      const restantMs = membre.connexionBloqueeJusqua.getTime() - Date.now();
+      const restantMin = Math.ceil(restantMs / 60000);
+      throw new HttpException(
+        `Trop de tentatives. Réessayez dans ${restantMin} minute(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 
   /** Incrémente le compteur de tentatives de connexion et bloque si dépassement. */
