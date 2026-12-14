@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 12/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 14/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -232,7 +232,7 @@ traiter en **un seul plan**.
 - **Ordre proposé validé par Pédro** (voir `PASSATION.md`) : on commence par
   mise ≥ 500 + CGU/PC.
 
-### Mise ≥ 500 et textes légaux — CODÉ (12/12/2026, non commité)
+### Mise ≥ 500 et textes légaux — CODÉ (12/12/2026, commité `2d03837`)
 - `mise_minimale` = 500 (seed) ; plus aucun secours `200` dans le code.
   `GET /souscriptions/regles` → `{ miseMinimale }` ; le mobile n'a plus de
   minimum en dur (`MISE_MINIMALE` supprimée, `MISE_INITIALE` = valeur proposée).
@@ -260,10 +260,14 @@ Plan complet et décisions : `PASSATION.md`, session « suite 4 ».
 - **Décision 1 : nouveau statut `annule`** (migration + historique + rapport).
 - **Décision 3 : un projet dont le 1er dépôt est annulé reste à 0** (comme
   l'écran « succès à zéro »).
-- **Point 2 OUVERT** : paiement Mobile Money validé sur le téléphone *après*
-  l'annulation (le webhook confirme quand même, voir `traiterEvenement`, il ne
-  s'arrête que sur `reussi`) → risque de jour de cotisation payé deux fois.
-  Options dans `PASSATION.md`, à trancher par Pédro.
+- ⚠️ **Bug existant (trouvé le 14/12/2026, non corrigé)** : `confirmer`
+  (`transaction.service.ts`) ignore un paiement `approved` si la transaction
+  est déjà `echoue`. Or FedaPay permet de retenter après un refus → argent
+  encaissé, jamais crédité. À corriger **avant** l'annulation, dépôts seulement.
+- **Point 2, accord de Pédro attendu** : paiement validé *après* l'annulation.
+  Avis de Claude : le créditer au solde sans marquer les jours deux fois
+  (`confirmerDepot` le fait déjà) + notification. Supprimer aussi la
+  transaction chez FedaPay (`DELETE`) si le test sandbox est concluant.
 - Mobile : hook commun `useSuiviPaiement` (attente + annulation) pour les 3
   écrans de dépôt — proposé, accord de Pédro à confirmer.
 
@@ -293,10 +297,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Plusieurs pays, lot 1 (voir section 4).
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
-- Dernier compte : **362 tests**, 20 suites (`npm test`, 12/12/2026).
-- Dernière migration : `1796300000000-AcceptationsDocuments` — **pas encore
-  exécutée** (Pédro remet Neon à zéro puis `migration:run`). Précédente :
-  `1796200000000-PlusieursPays`, exécutée sur Neon
+- Dernier compte : **374 tests**, 21 suites (`npm test`, 14/12/2026).
+- Dernière migration : `1796300000000-AcceptationsDocuments`, exécutée sur Neon
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -317,12 +319,12 @@ Plus tard : épargne obligatoire (détails) et prêts.
 ## 6. À FAIRE (dans cet ordre conseillé)
 
 0. **Nouvelles demandes du 12/12/2026** (section 4), dans l'ordre validé :
-   (1) mise ≥ 500 + CGU/PC → **CODÉ le 12/12 (non commité)** : Pédro remet
+   (1) mise ≥ 500 + CGU/PC → **CODÉ le 12/12 (commité)** : Pédro remet
    la base Neon à zéro, `migration:run` + `seed`, teste, commite ;
-   (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (non commité)** ;
-   (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12 (non
-   commité, à tester sur téléphone)** ; (1 quater) bouton « Annuler le
-   dépôt » → plan en partie validé, point 2 ouvert (voir section 4) ; (2) étude OTP ; (3) refonte
+   (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (commité)** ;
+   (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12
+   (commité, à tester sur téléphone)** ; (1 quater) bouton « Annuler le
+   dépôt » → plan en partie validé, bug de `confirmer` à corriger d'abord (voir section 4) ; (2) étude OTP ; (3) refonte
    des cycles (attend b) et f)) ; (4) score de fiabilité puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
@@ -347,8 +349,16 @@ Plus tard : épargne obligatoire (détails) et prêts.
 
 - Le HTTP 400 à la création de dépôt est **réglé par Pédro** (décembre 2026) :
   les dépôts fonctionnent. Code : `src/fedapay/fedapay-client.impl.ts`.
+- **Filet sans webhook (14/12/2026, non commité)** : `GET /transactions/:id`
+  (`findOneAJour`) vérifie chez FedaPay un dépôt `en_attente` et le confirme s'il
+  est payé. FedaPay **désactive le webhook** après 10 échecs : si les dépôts ne
+  se confirment plus, regarder d'abord s'il est actif (cas du 14/12).
+- ⚠️ Retour dans l'app : ne marche pas dans Expo Go (14/12), cause non confirmée.
+  Laissé de côté par Pédro : il préfère un **formulaire de paiement dans l'app**
+  (FedaPay sans redirection, `sendNow`), plan en attente d'accord. Voir
+  `PASSATION.md`.
 - Retour de paiement : route `paiement-retour` (commit `ec87a53`).
-- **Retour automatique dans l'app (12/12/2026, non commité)** : le mobile
+- **Retour automatique dans l'app (12/12/2026, commité)** : le mobile
   envoie `urlRetour` (`Linking.createURL("paiement-retour")` : `tontinemobile://…`
   dans l'APK, `exp://…/--/…` dans Expo Go) avec chaque dépôt (`POST /depots`,
   `POST /epargnes`, `POST /epargnes/:id/depots`, champ commun `AvecUrlRetourDto`).

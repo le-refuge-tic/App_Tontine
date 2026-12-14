@@ -27,6 +27,12 @@ import {
 import { dateLocaleISO } from '../common/utils/dates.util';
 import { PaysService } from '../pays/pays.service';
 
+/**
+ * Statuts FedaPay d'une transaction réellement payée (`transferred` : payée,
+ * puis reversée sur le compte du marchand).
+ */
+const STATUTS_FEDAPAY_PAYES: readonly string[] = ['approved', 'transferred'];
+
 export interface PageOptions {
   skip?: number;
   take?: number;
@@ -75,6 +81,46 @@ export class TransactionService {
       throw new NotFoundException(`Transaction introuvable : ${id}.`);
     }
     return t;
+  }
+
+  /**
+   * Comme `findOne`, mais un dépôt encore en attente est d'abord vérifié chez
+   * FedaPay : s'il y est payé, il est confirmé tout de suite.
+   *
+   * Filet de sécurité quand le webhook n'arrive pas (désactivé, signature
+   * refusée, serveur endormi) : sans lui, un dépôt payé resterait en attente.
+   * Un refus n'est pas traité ici : FedaPay permet de retenter le paiement.
+   */
+  async findOneAJour(id: number, membreId?: number): Promise<Transaction> {
+    const t = await this.findOne(id, membreId);
+    if (
+      t.type !== TypeTransaction.DEPOT ||
+      t.statut !== StatutTransaction.EN_ATTENTE ||
+      !t.idFedapay
+    ) {
+      return t;
+    }
+
+    try {
+      const { statut } = await this.fedapayClient.lireTransaction(t.idFedapay);
+      if (!STATUTS_FEDAPAY_PAYES.includes(statut)) return t;
+
+      // `confirmer` pose un verrou et ne fait rien si le webhook est déjà passé.
+      await this.repo.manager.transaction((manager) =>
+        this.confirmer(id, manager),
+      );
+      this.logger.warn(
+        `Transaction ${id} confirmée par relecture FedaPay (webhook non reçu).`,
+      );
+    } catch (err: unknown) {
+      // FedaPay injoignable ou confirmation annulée : le dépôt reste en
+      // attente, la prochaine demande de statut réessaiera.
+      this.logger.error(
+        `Vérification FedaPay impossible pour la transaction ${id} : ${(err as Error).message}`,
+      );
+      return t;
+    }
+    return this.findOne(id, membreId);
   }
 
   /**

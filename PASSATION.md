@@ -4,6 +4,99 @@
 
 ---
 
+## Session du 14/12/2026 (suite) — « vérification en cours » sans fin (CODÉ, non commité)
+
+Signalé par Pédro : après un paiement, l'app reste sur « vérification », et le
+retour dans l'app ne marche pas, même avec le bouton.
+
+### 1. Confirmation bloquée : cause trouvée, filet codé
+- Base Neon : les dépôts 4 et 5 (FedaPay 561618 et 561620, 14/12 vers 9 h 40)
+  sont `en_attente` et **aucun webhook** n'est enregistré pour eux, même pas
+  `transaction.created`. Dernier webhook enregistré : 13/12 à 12 h 44.
+- **Confirmé par Pédro** : le webhook était désactivé chez FedaPay (sa doc :
+  désactivation automatique après 10 échecs). Réactivé, les paiements sont de
+  nouveau confirmés.
+- Correction : `TransactionService.findOneAJour`, utilisé par
+  `GET /transactions/:id`. Dépôt `en_attente` → lecture du statut FedaPay ;
+  `approved`/`transferred` → `confirmer`. Refus non traité (le client peut
+  retenter). FedaPay injoignable → reste en attente. Pas de migration.
+- Limite : ne joue que si quelqu'un demande le statut. Le webhook reste à réparer.
+- `transaction.expired` est bien envoyé par FedaPay (reçu 2 fois) mais le
+  serveur l'ignore : le dépôt reste `en_attente` (dépôt 2). À traiter avec
+  l'annulation.
+- `npm test` → 21 suites, **374 tests passés** (12 nouveaux) ;
+  `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+
+### 2. Retour dans l'app : cause PAS encore confirmée
+- La page de retour de Render est à jour et son lien est correct.
+- Pédro teste dans Expo Go, APK supprimée : toucher « Revenir dans
+  l'application » ne fait **rien**.
+- Piste `exps://` **écartée** : le manifeste Android d'Expo Go (branche sdk-58)
+  déclare bien `exp` et `exps`. Trace `[RETOUR PAIEMENT]` toujours pas reçue.
+- **Proposition (changement de plan, accord de Pédro attendu)** : ouvrir la page
+  FedaPay dans l'app (`react-native-webview`) et fermer l'écran dès que la page
+  `/api/v1/paiement/retour` s'ouvre. Plus aucun lien profond ; même
+  comportement dans Expo Go et l'APK. Nouveau module → nouvelle build EAS.
+
+### 3. Idée de Pédro : payer par un formulaire dans l'app (PLAN, accord attendu)
+Remplace la proposition WebView ; la redirection est laissée de côté.
+- Possible d'après la doc FedaPay (« No-Redirect », lue le 14/12/2026) : créer
+  la transaction, puis SDK `sendNow(mode, { phone_number })`. Le membre valide
+  sur son téléphone ; statut par webhook + `findOneAJour`.
+- Modes : BJ `mtn_open`, `moov`, `sbin` ; TG `moov_tg`, `togocel` ; CI `mtn_ci`
+  seulement. Ce sont les codes déjà dans `moyens_paiement`. Pas de carte bancaire.
+- Sandbox : mode unique `momo_test` ; réussite avec 64000001 ou 66000001, échec
+  avec les autres numéros.
+- Flou dans la doc : format du numéro, activation du compte, validation
+  USSD/OTP, délai → **essai sandbox avant de coder les écrans**.
+- À vérifier un jour : la doc liste maintenant des payouts `moov_ci`, `wave_ci`,
+  `orange_ci`, `wave_sn`, `orange_sn` (notre note du 11/12 disait non).
+
+### Par où reprendre
+1. Commit + push, redéploiement Render, puis `GET /transactions/4` et
+   `/transactions/5` dans Swagger (admin) : doivent passer à `reussi` si payés.
+2. Vérifier le webhook dans le tableau de bord FedaPay sandbox + logs Render.
+3. Trace de l'adresse de retour → corriger le lien.
+
+---
+
+## Session du 14/12/2026 — annulation d'un dépôt : vérifications (rien codé)
+
+### État
+- Tout ce qui est marqué « non commité » dans les sessions du 12/12 est
+  **commité** (`2d03837`, `f5fca8d`).
+- Backend : `npm test` → 20 suites, **362 tests passés** ; `npx eslint src test`
+  → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+
+### ⚠️ Bug existant trouvé (lecture du code, pas reproduit)
+Le « filet » décrit plus bas (suite 4, backend point 3) **n'existe pas** :
+`traiterEvenement` laisse bien passer une transaction `echoue`, mais
+`TransactionService.confirmer` s'arrête si le statut n'est pas `en_attente`.
+Le webhook est ensuite marqué traité : le paiement est ignoré sans erreur.
+Or, d'après la doc FedaPay, `declined` et `canceled` **ne sont pas définitifs**
+(le client peut retenter). Donc aujourd'hui : 1er essai refusé → `echoue` →
+2e essai payé → **argent encaissé mais jamais crédité**.
+Correction proposée : pour un **dépôt** seulement, `confirmer` accepte aussi
+`echoue` (et `annule`) ; jamais pour un retrait. À faire avant l'annulation.
+
+### Doc FedaPay (lue le 14/12/2026)
+- `PUT /transactions/{id}` accepte un `status`, mais `canceled` n'empêche pas
+  de payer ensuite → piste écartée.
+- `DELETE /transactions/{id}` existe ; le tableau de bord ne permet la
+  suppression que d'une collecte `pending`. La doc ne dit pas si le lien ou une
+  demande Mobile Money déjà envoyée restent payables → à tester en sandbox.
+- Une collecte `pending` expire après 24 h (statut `expired`) ; aucun événement
+  webhook documenté pour cela.
+
+### Point 2 : avis de Claude → b, puis a en complément
+Jours déjà payés : `confirmerDepot` ne les marque pas deux fois et crédite
+quand même le montant au solde. Pour b, il reste donc la correction ci-dessus,
+une notification au membre et des tests. `a` (DELETE) seulement si le test
+sandbox est bon. **En attente de l'accord de Pédro** (b, hook `useSuiviPaiement`).
+
+---
+
 ## Session du 12/12/2026 (suite 4) — annuler un dépôt en attente (PLAN, rien codé)
 
 ### Où on s'est arrêté
@@ -35,7 +128,7 @@ D'où une annulation **côté serveur**, pas seulement dans l'app.
    `confirmer` (l'app affiche le succès) ; `declined`/`canceled` → `echoue` ;
    `pending` → `annule` ; FedaPay injoignable → `annule`. Dans une transaction
    base avec verrou `pessimistic_write`, comme le webhook.
-3. Filet existant : un webhook `approved` arrivé après coup confirme quand
+3. ⚠️ FAUX, voir session du 14/12 (`confirmer` bloque) — Filet existant : un webhook `approved` arrivé après coup confirme quand
    même la transaction (`webhook-fedapay.service.ts`, `traiterEvenement` ne
    s'arrête que sur `reussi`). L'argent n'est jamais perdu.
 4. Tests (service, droits).
