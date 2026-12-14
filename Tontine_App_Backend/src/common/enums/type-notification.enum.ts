@@ -7,4 +7,6 @@
 export enum TypeNotification {
   RAPPEL_PAIEMENT = 'rappel_paiement',
   RETRAIT_EFFECTUE = 'retrait_effectue',
+  /** Dépôt payé après avoir été refusé ou annulé dans l'application. */
+  DEPOT_CONFIRME = 'depot_confirme',
 }

@@ -2,13 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Portefeuille } from './entities/portefeuille.entity';
+import { fondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
-import {
-  StatutTransaction,
-  TypeEcriture,
-  TypeTransaction,
-} from '../common/enums';
+import { StatutTransaction, TypeTransaction } from '../common/enums';
 
 export interface PortefeuilleVue {
   soldeCotisation: number;
@@ -49,8 +46,8 @@ export class PortefeuilleService {
 
   /**
    * Vue du portefeuille du membre connecté.
-   *  - `fondsCaisseRetenu` = somme des écritures `fonds_caisse` du membre
-   *    (montant réellement retenu, 0 tant qu'aucun dépôt n'a eu lieu).
+   *  - `fondsCaisseRetenu` = mise de chaque cycle commencé depuis le dernier
+   *    retrait total (0 tant qu'aucun dépôt n'a eu lieu).
    *  - `retirable` = max(0, soldeCotisation − fondsCaisseRetenu − soldeBloque
    *                        − retraitsEnAttente).
    *
@@ -98,15 +95,9 @@ export class PortefeuilleService {
     };
   }
 
-  /** Somme des montants des écritures `fonds_caisse` du membre (retenu réel). */
-  async fondsCaisseRetenuDuMembre(membreId: number): Promise<number> {
-    const resultat = await this.ecritureRepo
-      .createQueryBuilder('e')
-      .select('COALESCE(SUM(e.montant), 0)', 'total')
-      .where('e.membre_id = :membreId', { membreId })
-      .andWhere('e.type = :type', { type: TypeEcriture.FONDS_CAISSE })
-      .getRawOne<{ total: string }>();
-    return Number(resultat?.total ?? 0);
+  /** Fonds de caisse encore verrouillés (voir `fondsCaisseVerrouilles`). */
+  fondsCaisseRetenuDuMembre(membreId: number): Promise<number> {
+    return fondsCaisseVerrouilles(this.ecritureRepo, membreId);
   }
 
   /** Alias `retirableDuMois` demandé par le contexte (= retirable calculé). */

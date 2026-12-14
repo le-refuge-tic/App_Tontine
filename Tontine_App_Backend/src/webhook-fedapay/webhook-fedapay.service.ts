@@ -33,6 +33,8 @@ const EVENEMENTS_TRANSACTION = [
   'transaction.approved',
   'transaction.declined',
   'transaction.canceled',
+  'transaction.expired',
+  'transaction.transferred',
 ] as const;
 
 /**
@@ -284,7 +286,11 @@ export class WebhookFedapayService {
     typeTransaction: TypeTransaction,
   ): boolean {
     if (typeTransaction === TypeTransaction.DEPOT) {
-      return evenement === 'transaction.approved';
+      // `transferred` : payée puis reversée. Utile si `approved` a été manqué.
+      return (
+        evenement === 'transaction.approved' ||
+        evenement === 'transaction.transferred'
+      );
     }
     // RETRAIT (payout)
     return evenement === 'payout.sent';
@@ -301,7 +307,8 @@ export class WebhookFedapayService {
     if (typeTransaction === TypeTransaction.DEPOT) {
       return (
         evenement === 'transaction.declined' ||
-        evenement === 'transaction.canceled'
+        evenement === 'transaction.canceled' ||
+        evenement === 'transaction.expired'
       );
     }
     // RETRAIT (payout)

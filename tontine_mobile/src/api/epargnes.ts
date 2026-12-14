@@ -13,7 +13,7 @@ import type { ResultatRetrait } from "./retraits";
 import { preparerTransactionDemo } from "./transactions";
 import type {
   ApercuRetraitEpargne,
-  ChoixPaiement,
+  PaiementDemande,
   DemandeRetraitEpargne,
   EpargneVue,
   ResultatCreationEpargne,
@@ -52,7 +52,7 @@ export async function creerEpargne(
     montantInitial: number;
     objectifMontant: number;
   },
-  paiement?: ChoixPaiement,
+  paiement?: PaiementDemande,
 ): Promise<ResultatCreationEpargne> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
@@ -94,7 +94,7 @@ export async function creerEpargne(
 export async function ajouterDepotEpargne(
   id: number,
   montant: number,
-  paiement?: ChoixPaiement,
+  paiement?: PaiementDemande,
 ): Promise<ResultatDepotEpargne> {
   if (EST_MODE_DEMO) {
     await delaiDemo();

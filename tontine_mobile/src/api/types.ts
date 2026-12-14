@@ -22,7 +22,7 @@ export type StatutSouscription = "active" | "cloturee";
 export type StatutCycle = "en_cours" | "termine";
 export type StatutJourCotisation = "a_payer" | "paye" | "perdu" | "rattrape";
 export type TypeTransaction = "depot" | "retrait";
-export type StatutTransaction = "en_attente" | "reussi" | "echoue";
+export type StatutTransaction = "en_attente" | "reussi" | "echoue" | "annule";
 export type SensEcriture = "credit" | "debit";
 export type TypeEcriture =
   | "cotisation"
@@ -40,7 +40,7 @@ export type TypeEcriture =
   | "gage_preleve"
   | "pret_octroye"
   | "remboursement";
-export type TypeNotification = "rappel_paiement" | "retrait_effectue";
+export type TypeNotification = "rappel_paiement" | "retrait_effectue" | "depot_confirme";
 export type Role = "membre" | "admin";
 export type StatutMembre = "actif" | "suspendu" | "cloture";
 
@@ -287,6 +287,12 @@ export interface ChoixPaiement {
   /** Numéro qui paie (chiffres locaux), pas forcément celui du compte. */
   telephonePaiement: string;
 }
+
+/**
+ * Ce qui accompagne toute demande de dépôt. `cleIdempotence` : la même demande
+ * renvoyée avec la même clé redonne le même dépôt, jamais un deuxième.
+ */
+export type PaiementDemande = Partial<ChoixPaiement> & { cleIdempotence: string };
 
 /** Résultat de POST /epargnes. */
 export interface ResultatCreationEpargne {

@@ -1,5 +1,5 @@
 import { symboleDeviseCourant } from "@/utils/paysCourant";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Ecran } from "@/components/Ecran";
@@ -15,10 +15,6 @@ import { MentionFrais } from "@/components/ElementsRetrait";
 import { EcranAttentePaiement, EcranDelaiPaiement, EcranSuccesPaiement } from "@/components/EtatsPaiement";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
-import {
-  POLLING_TRANSACTION_INTERVAL_MS,
-  POLLING_TRANSACTION_DUREE_MAX_MS,
-} from "@/constants/app";
 import {
   LIB_NOUVEAU_PROJET,
   LIB_NOM_PROJET,
@@ -41,21 +37,13 @@ import {
   LIB_VOIR_LE_PROJET,
   LIB_VOIR_MES_PROJETS,
 } from "@/constants/libelles";
-import { useCreerEpargne, useInvaliderDonnees } from "@/hooks/useRequetes";
+import { useCreerEpargne } from "@/hooks/useRequetes";
 import { usePaiementDepot } from "@/hooks/usePaiementDepot";
-import { transactions, ErreurApi } from "@/api";
+import { useSuiviPaiement } from "@/hooks/useSuiviPaiement";
+import { ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { hapticSucces, hapticErreur } from "@/utils/haptics";
-import { ouvrirPagePaiement } from "@/utils/paiement";
-import type { EpargneVue, Transaction } from "@/api/types";
-
-type EtatFlux =
-  | "formulaire"
-  | "attente_paiement"
-  | "attente_confirmation"
-  | "succes"
-  | "succes_zero"
-  | "timeout";
+import { hapticErreur } from "@/utils/haptics";
+import type { EpargneVue } from "@/api/types";
 
 function valider(
   nom: string,
@@ -91,52 +79,11 @@ export default function NouveauProjet() {
   const [objectif, setObjectif] = useState("");
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
 
-  const [etat, setEtat] = useState<EtatFlux>("formulaire");
-  const [transactionEnCours, setTransactionEnCours] = useState<Transaction | null>(null);
   const [epargneCreee, setEpargneCreee] = useState<EpargneVue | null>(null);
 
   const enCoursRef = useRef(false);
   const paiement = usePaiementDepot();
-
-  // Recharge projets et soldes quand le paiement est terminé : à la création
-  // du dépôt, le serveur renvoyait encore l'ancien montant (paiement en attente).
-  const invalider = useInvaliderDonnees();
-
-  const pollStatut = useCallback(
-    async (transactionId: number): Promise<void> => {
-      return new Promise((resolve) => {
-        const debut = Date.now();
-        const intervalle = setInterval(async () => {
-          try {
-            const t = await transactions.obtenirTransaction(transactionId);
-            setTransactionEnCours(t);
-            if (t.statut === "reussi") {
-              clearInterval(intervalle);
-              invalider();
-              setEtat("succes");
-              hapticSucces();
-              resolve();
-            } else if (t.statut === "echoue") {
-              clearInterval(intervalle);
-              invalider();
-              // Le projet existe déjà, à 0 : on propose d'y déposer, sans le recréer.
-              setEtat("succes_zero");
-              hapticErreur();
-              resolve();
-            } else if (Date.now() - debut > POLLING_TRANSACTION_DUREE_MAX_MS) {
-              clearInterval(intervalle);
-              invalider();
-              setEtat("timeout");
-              resolve();
-            }
-          } catch {
-            /* erreurs réseau transitoires ignorées */
-          }
-        }, POLLING_TRANSACTION_INTERVAL_MS);
-      });
-    },
-    [invalider],
-  );
+  const suivi = useSuiviPaiement();
 
   const soumettre = async () => {
     const errs = valider(nom, montant, objectif);
@@ -152,32 +99,13 @@ export default function NouveauProjet() {
         nom: nom.trim(),
         montantInitial: Number(montant),
         objectifMontant: Number(objectif),
-        paiement: paiement.choix,
+        paiement: paiement.preparerDemande([nom.trim(), montant, objectif]),
       });
       setEpargneCreee(res.epargne);
-      setTransactionEnCours(res.transaction);
-      paiement.memoriser();
-
-      // Si le paiement FedaPay a échoué côté serveur, le projet existe à 0.
-      if (res.transaction.statut === "echoue") {
-        setEtat("succes_zero");
-        return;
-      }
-
-      if (res.transaction.statut === "reussi") {
-        setEtat("succes");
-        hapticSucces();
-        return;
-      }
-
-      if (res.urlPaiement) {
-        setEtat("attente_paiement");
-        await ouvrirPagePaiement(res.urlPaiement);
-      }
-
-      setEtat("attente_confirmation");
-      await pollStatut(res.transaction.id);
+      paiement.demandeAcceptee();
+      void suivi.suivre(res.transaction, res.urlPaiement);
     } catch (e) {
+      paiement.demandeEchouee(e);
       const msg =
         e instanceof ErreurApi
           ? e.message
@@ -196,28 +124,33 @@ export default function NouveauProjet() {
 
   const allerAuxProjets = () => router.replace("/(tabs)/projets");
 
-  if (etat === "attente_paiement" || etat === "attente_confirmation") {
+  if (suivi.etat === "attente_paiement" || suivi.etat === "attente_confirmation") {
     return (
       <EcranAttentePaiement
-        enAttentePaiement={etat === "attente_paiement"}
-        transaction={transactionEnCours}
+        enAttentePaiement={suivi.etat === "attente_paiement"}
+        transaction={suivi.transaction}
         numeroPaiement={paiement.numeroAffiche}
+        onAnnuler={suivi.demanderAnnulation}
+        annulationEnCours={suivi.annulationEnCours}
       />
     );
   }
-  if (etat === "timeout") {
+  if (suivi.etat === "timeout") {
     return (
       <EcranDelaiPaiement
         message={LIB_PROJET_TIMEOUT_MSG}
         onRetour={allerAuxProjets}
         libelleRetour={LIB_VOIR_MES_PROJETS}
+        onVerifier={suivi.verifierANouveau}
+        onAnnuler={suivi.demanderAnnulation}
+        annulationEnCours={suivi.annulationEnCours}
       />
     );
   }
-  if (etat === "succes" && transactionEnCours) {
+  if (suivi.etat === "succes" && suivi.transaction) {
     return (
       <EcranSuccesPaiement
-        transaction={transactionEnCours}
+        transaction={suivi.transaction}
         titre={LIB_PROJET_CREE}
         libelleBouton={LIB_VOIR_LE_PROJET}
         onTerminer={() => (epargneCreee ? router.replace(`/projets/${epargneCreee.id}`) : allerAuxProjets())}
@@ -225,8 +158,9 @@ export default function NouveauProjet() {
     );
   }
 
-  // Projet créé mais paiement échoué (projet à 0 FCFA).
-  if (etat === "succes_zero" && epargneCreee) {
+  // Projet créé mais paiement échoué ou annulé (projet à 0) : on propose d'y
+  // déposer, sans le recréer.
+  if ((suivi.etat === "echec" || suivi.etat === "annule") && epargneCreee) {
     return (
       <Ecran defilement={false}>
         <View style={styles.centre}>

@@ -1,5 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { AvecUrlRetourDto } from './url-retour.dto';
 
 /**
@@ -30,4 +37,15 @@ export class AvecPaiementDto extends AvecUrlRetourDto {
   @IsString()
   @MaxLength(20)
   telephonePaiement?: string;
+
+  @ApiPropertyOptional({
+    example: 'm5x2k9-8f3a1c',
+    description:
+      'Clé unique de cette demande, choisie par l’application. Renvoyer la même demande avec la même clé redonne le même dépôt au lieu d’en créer un deuxième.',
+    maxLength: 64,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(8, 64)
+  cleIdempotence?: string;
 }

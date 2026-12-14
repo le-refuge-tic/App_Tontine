@@ -3,7 +3,7 @@ import { delaiDemo, cycleDemo, fabriquerJoursRattrapablesDemo } from "./fixtures
 import { requete } from "./client";
 import { preparerTransactionDemo } from "./transactions";
 import { urlRetourPaiement } from "@/utils/paiement";
-import type { ChoixPaiement, Transaction } from "./types";
+import type { PaiementDemande, Transaction } from "./types";
 
 export interface ResultatDepot {
   transaction: Transaction;
@@ -20,7 +20,7 @@ export interface ResultatDepot {
  * Le serveur renvoie { transaction, urlPaiement }. `urlPaiement` peut être null
  * si une transaction en_attente identique a été réutilisée (anti-double-clic).
  */
-export async function lancerDepot(jourIds: number[] = [], paiement?: ChoixPaiement): Promise<ResultatDepot> {
+export async function lancerDepot(jourIds: number[] = [], paiement?: PaiementDemande): Promise<ResultatDepot> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     // Chercher dans les jours du cycle en cours ET dans les jours rattrapables.
@@ -38,7 +38,7 @@ export async function lancerDepot(jourIds: number[] = [], paiement?: ChoixPaieme
   }
 
   // urlRetour : adresse de l'app à rouvrir après le paiement (retour automatique).
-  const body: { jourIds?: number[]; urlRetour: string } & Partial<ChoixPaiement> = {
+  const body: { jourIds?: number[]; urlRetour: string } & Partial<PaiementDemande> = {
     urlRetour: urlRetourPaiement(),
     ...paiement,
   };

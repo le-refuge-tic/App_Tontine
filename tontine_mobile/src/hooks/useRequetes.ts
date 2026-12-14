@@ -13,7 +13,7 @@ import {
   rapport,
   transactions,
 } from "@/api";
-import type { ChoixPaiement, DemandeRetraitEpargne, Regularite, VersionsAcceptees } from "@/api/types";
+import type { PaiementDemande, DemandeRetraitEpargne, Regularite, VersionsAcceptees } from "@/api/types";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
@@ -240,7 +240,7 @@ export function useVerifierCodeRetrait() {
 export function useLancerDepot() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: ({ jourIds, paiement }: { jourIds: number[]; paiement?: ChoixPaiement }) =>
+    mutationFn: ({ jourIds, paiement }: { jourIds: number[]; paiement?: PaiementDemande }) =>
       depots.lancerDepot(jourIds, paiement),
     onSuccess: () => invalider(),
   });
@@ -284,7 +284,7 @@ export function useCreerEpargne() {
       nom: string;
       montantInitial: number;
       objectifMontant: number;
-      paiement?: ChoixPaiement;
+      paiement?: PaiementDemande;
     }) => epargnes.creerEpargne(params, paiement),
     onSuccess: () => invalider(),
   });
@@ -293,7 +293,7 @@ export function useCreerEpargne() {
 export function useAjouterDepotEpargne() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: ({ id, montant, paiement }: { id: number; montant: number; paiement?: ChoixPaiement }) =>
+    mutationFn: ({ id, montant, paiement }: { id: number; montant: number; paiement?: PaiementDemande }) =>
       epargnes.ajouterDepotEpargne(id, montant, paiement),
     onSuccess: () => invalider(),
   });

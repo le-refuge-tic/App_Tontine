@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { EntityManager, Repository } from 'typeorm';
 import { StatutTransaction, TypeTransaction } from '../common/enums';
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
@@ -12,6 +16,7 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
   let tx: Transaction;
   let lireTransaction: jest.Mock;
   let find: jest.Mock;
+  let update: jest.Mock;
   let confirmer: jest.SpyInstance;
   let service: TransactionService;
 
@@ -24,9 +29,22 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
       membre: { id: 1 },
     } as Transaction;
     lireTransaction = jest.fn();
-    find = jest.fn();
+    find = jest.fn().mockResolvedValue([]);
+    // Comme la base : ne change la ligne que si elle est encore en attente.
+    update = jest.fn(
+      (
+        critere: { id?: number; statut: StatutTransaction },
+        valeurs: Partial<Transaction>,
+      ) => {
+        if (critere.id === tx.id && critere.statut === tx.statut) {
+          Object.assign(tx, valeurs);
+        }
+        return Promise.resolve({});
+      },
+    );
     const repo = {
       find,
+      update,
       findOne: jest.fn(() => Promise.resolve({ ...tx })),
       manager: {
         transaction: (f: (m: EntityManager) => Promise<void>) => f(manager),
@@ -56,7 +74,7 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
     },
   );
 
-  it.each(['pending', 'declined', 'canceled', 'expired'])(
+  it.each(['pending', 'declined', 'canceled'])(
     'laisse en attente un dépôt « %s » chez FedaPay',
     async (statut) => {
       lireTransaction.mockResolvedValue({ statut });
@@ -65,6 +83,12 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
       expect(t.statut).toBe(StatutTransaction.EN_ATTENTE);
     },
   );
+
+  it('passe à « echoue » un dépôt expiré chez FedaPay', async () => {
+    lireTransaction.mockResolvedValue({ statut: 'expired' });
+    const t = await service.findOneAJour(5, 1);
+    expect(t.statut).toBe(StatutTransaction.ECHOUE);
+  });
 
   it('renvoie le dépôt en attente si FedaPay est injoignable', async () => {
     lireTransaction.mockRejectedValue(new Error('Réseau KO'));
@@ -111,9 +135,92 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
     });
 
     it('se lance au démarrage du serveur', () => {
-      find.mockResolvedValue([]);
       service.onApplicationBootstrap();
-      expect(find).toHaveBeenCalledTimes(1);
+      // Dépôts en attente, puis dépôts refusés ou annulés.
+      expect(find).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([StatutTransaction.ECHOUE, StatutTransaction.ANNULE])(
+      'crédite un dépôt « %s » finalement payé',
+      async (statut) => {
+        tx.statut = statut;
+        find.mockResolvedValue([{ ...tx }]);
+        lireTransaction.mockResolvedValue({ statut: 'approved' });
+        await service.verifierDepotsFermes();
+        expect(confirmer).toHaveBeenCalledWith(5, manager);
+      },
+    );
+
+    it('ferme les dépôts jamais transmis à FedaPay', async () => {
+      await service.verifierDepotsEnAttente();
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: TypeTransaction.DEPOT,
+          statut: StatutTransaction.EN_ATTENTE,
+        }),
+        { statut: StatutTransaction.ECHOUE },
+      );
+    });
+  });
+
+  describe('annuler', () => {
+    it.each([
+      ['pending', StatutTransaction.ANNULE],
+      ['declined', StatutTransaction.ECHOUE],
+      ['canceled', StatutTransaction.ECHOUE],
+      ['expired', StatutTransaction.ECHOUE],
+      ['approved', StatutTransaction.REUSSI],
+    ])('dépôt « %s » chez FedaPay → « %s »', async (statut, attendu) => {
+      lireTransaction.mockResolvedValue({ statut });
+      expect((await service.annuler(5, 1)).statut).toBe(attendu);
+    });
+
+    it('FedaPay injoignable : refuse, le membre a peut-être déjà payé', async () => {
+      lireTransaction.mockRejectedValue(new Error('Réseau KO'));
+      await expect(service.annuler(5, 1)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(tx.statut).toBe(StatutTransaction.EN_ATTENTE);
+    });
+
+    it('annule un dépôt pas encore transmis à FedaPay', async () => {
+      tx.idFedapay = null;
+      const t = await service.annuler(5, 1);
+      expect(t.statut).toBe(StatutTransaction.ANNULE);
+    });
+
+    it("n'annule pas un dépôt payé dont la confirmation échoue", async () => {
+      lireTransaction.mockResolvedValue({ statut: 'approved' });
+      confirmer.mockRejectedValue(new Error('Base KO'));
+      const t = await service.annuler(5, 1);
+      expect(t.statut).toBe(StatutTransaction.EN_ATTENTE);
+    });
+
+    it("n'écrase pas un dépôt confirmé par le webhook entre-temps", async () => {
+      lireTransaction.mockImplementation(() => {
+        tx.statut = StatutTransaction.REUSSI;
+        return Promise.resolve({ statut: 'pending' });
+      });
+      const t = await service.annuler(5, 1);
+      expect(t.statut).toBe(StatutTransaction.REUSSI);
+    });
+
+    it.each([
+      StatutTransaction.REUSSI,
+      StatutTransaction.ECHOUE,
+      StatutTransaction.ANNULE,
+    ])('renvoie tel quel un dépôt déjà « %s »', async (statut) => {
+      tx.statut = statut;
+      expect((await service.annuler(5, 1)).statut).toBe(statut);
+      expect(lireTransaction).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("refuse un retrait, et le dépôt d'un autre membre", async () => {
+      await expect(service.annuler(5, 2)).rejects.toThrow(NotFoundException);
+      tx.type = TypeTransaction.RETRAIT;
+      await expect(service.annuler(5, 1)).rejects.toThrow(ConflictException);
+      expect(update).not.toHaveBeenCalled();
     });
   });
 

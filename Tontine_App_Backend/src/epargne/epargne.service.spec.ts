@@ -33,6 +33,7 @@ import { Epargne } from './entities/epargne.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { verrouPortefeuilleFaux } from '../portefeuille/verrou-portefeuille.faux';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { WebhookFedapayService } from '../webhook-fedapay/webhook-fedapay.service';
 import { WebhookFedapay } from '../webhook-fedapay/entities/webhook-fedapay.entity';
@@ -93,6 +94,9 @@ describe('EpargneService', () => {
     create: jest.Mock;
     save: jest.Mock;
     find: jest.Mock;
+    findOne: jest.Mock;
+    update: jest.Mock;
+    manager: { transaction: (f: (m: unknown) => unknown) => unknown };
   };
   let membreRepoMock: { findOneBy: jest.Mock };
   let parametresMock: { getNumber: jest.Mock };
@@ -121,6 +125,21 @@ describe('EpargneService', () => {
         }),
       ),
       find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      manager: {
+        transaction: (f) =>
+          f({
+            getRepository: (entite: { name: string }) =>
+              (
+                ({
+                  Transaction: txRepoMock,
+                  Portefeuille: verrouPortefeuilleFaux,
+                  Epargne: epargneRepoMock,
+                }) as Record<string, unknown>
+              )[entite.name],
+          }),
+      },
     };
     membreRepoMock = {
       findOneBy: jest.fn().mockResolvedValue(fabriqueMembre()),
@@ -310,12 +329,6 @@ describe('EpargneService', () => {
     jest
       .spyOn(fedapayFaux, 'creerTransaction')
       .mockRejectedValue(new Error('Réseau KO'));
-    const saved: Transaction[] = [];
-    txRepoMock.save = jest.fn().mockImplementation((t: Transaction) => {
-      const out = { ...t, id: 100 };
-      saved.push(out);
-      return Promise.resolve(out);
-    });
     await expect(
       service.creer(1, {
         montantInitial: 5000,
@@ -323,7 +336,10 @@ describe('EpargneService', () => {
         objectifMontant: 10000,
       }),
     ).rejects.toThrow(ServiceUnavailableException);
-    expect(saved.some((t) => t.statut === StatutTransaction.ECHOUE)).toBe(true);
+    expect(txRepoMock.update).toHaveBeenLastCalledWith(
+      { id: 100, statut: StatutTransaction.EN_ATTENTE },
+      { statut: StatutTransaction.ECHOUE },
+    );
   });
 
   it('anti double-clic : renvoie la transaction existante (< 10 min, même objectif)', async () => {
@@ -983,6 +999,7 @@ describe('TransactionService.confirmerDepotEpargne', () => {
       }),
     };
     const portefeuilleRepoMock = {
+      ...verrouPortefeuilleFaux,
       update: jest
         .fn()
         .mockImplementation((_w: unknown, v: Partial<Portefeuille>) => {

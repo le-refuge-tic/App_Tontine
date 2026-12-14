@@ -25,6 +25,7 @@ import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { verrouPortefeuilleFaux } from '../portefeuille/verrou-portefeuille.faux';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import {
@@ -1022,6 +1023,7 @@ describe('TransactionService.confirmerRetrait', () => {
       createQueryBuilder: jest.fn().mockReturnValue(jourUpdateBuilder),
     };
     const portefeuilleRepoMock = {
+      ...verrouPortefeuilleFaux,
       update: jest.fn().mockResolvedValue(undefined),
     };
     const txInternalRepo = {

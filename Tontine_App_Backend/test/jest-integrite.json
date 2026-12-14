@@ -1,0 +1,14 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "testRegex": "test/.*\\.integrite-spec\\.ts$",
+  "testTimeout": 30000,
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "transformIgnorePatterns": [],
+  "moduleNameMapper": {
+    "^@nestjs/typeorm$": "<rootDir>/test/mocks/nestjs-typeorm.mock.ts"
+  }
+}

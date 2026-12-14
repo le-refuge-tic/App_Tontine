@@ -4,7 +4,93 @@
 
 ---
 
-## Session du 14/12/2026 (suite 3) — vérification automatique des dépôts (CODÉ, non commité)
+## Session du 14/12/2026 (suite 5) — doublons à la création et fonds de caisse (CODÉ, non commité)
+
+Pédro : « tous les cas sont-ils gérés ? ». Vérification → **non**, 2 bugs reproduits.
+
+### 1. Dépôts en double à la création (réveil de Render, double appui)
+- L'app abandonne après 20 s, Render met ~50 s à se réveiller : le membre
+  réappuie, les demandes arrivent ensemble. Résultat reproduit : 3 demandes → 3
+  dépôts, 3 demandes de paiement, 3 projets.
+- Correction : création sous le verrou du membre + clé d'idempotence (migration
+  `1796500000000-CleIdempotenceDepot`). La clé couvre aussi « payé, mais réponse
+  perdue, puis réessai ». Elle est gardée sur erreur réseau ou 5xx, abandonnée sur
+  réponse ou 4xx, au bout de 10 min, ou si la saisie change.
+- **Changement** : annuler alors que FedaPay est injoignable est refusé (503).
+- Vérifications automatiques élargies : 30 jours (en attente), 7 jours (fermés).
+
+### 2. Fonds de caisse compté deux fois après un retrait total
+- Mise 500, 3 jours payés, retrait total, 3 jours repayés : retirable 500 au lieu
+  de 1 000. Corrigé par `fondsCaisseVerrouilles` (3 calculs remplacés par un).
+- Retrait partiel : vérifié, était déjà juste.
+
+### Vérifications (sorties réelles)
+- `npm test` → 23 suites, **422 passés** ; `npm run test:integrite` → **21 passés**
+  (4 fois de suite) ; eslint, tsc → exit 0. Mobile : tsc, lint, export → OK.
+- **Pas testé** : vrai FedaPay, téléphone, migrations sur Neon.
+
+### Reste possible (accepté)
+- Le membre annule, relance, puis valide **les deux** demandes sur son téléphone :
+  deux débits, tous deux crédités. Piste : `DELETE` chez FedaPay, à tester en sandbox.
+- Projet : relancer un autre montant, ou le même après 10 min, crée un 2e dépôt.
+
+### Par où reprendre
+`migration:run` (2 migrations), push + Render, **puis** l'app : l'ancien serveur
+refuse `cleIdempotence` (400). Ensuite, tests de la suite 4.
+
+---
+
+## Session du 14/12/2026 (suite 4) — intégrité des dépôts et annulation (CODÉ, non commité)
+
+Pédro a laissé Claude décider (« fais ce que tu penses être juste », en
+garantissant l'intégrité des dépôts).
+
+### Bugs reproduits sur un vrai PostgreSQL 18, puis corrigés
+1. Dépôt refusé puis payé au 2e essai : jamais crédité.
+2. 3 dépôts de 500 confirmés en même temps : solde 1 000 au lieu de 1 500.
+3. Projet, 1 000 + 2 000 + 3 000 en même temps : 1 000 au lieu de 6 000.
+Cause de 2 et 3 : le verrou portait sur la transaction, pas sur le membre. Le
+fonds de caisse pouvait aussi être prélevé deux fois.
+
+### Backend
+- `transaction.service.ts` : `confirmer` (dépôts `echoue`/`annule` acceptés,
+  verrou du portefeuille, notification tardive dans un point de sauvegarde),
+  `annuler`, `synchroniserAvecFedapay` (remplace `confirmerSiPaye`),
+  `fermerDepot`, `verifierDepotsFermes`, `echouer` conditionnel, projet rouvert.
+- Webhook : `transaction.expired` (refus) et `transaction.transferred` (payé).
+- `depot.service.ts` : dépôt en attente sur les mêmes jours toujours renvoyé.
+- Migration `1796400000000-AnnulationDepot` : `annule` et `depot_confirme`.
+- Tests : `test/depots.integrite-spec.ts`, `test/jest-integrite.json`,
+  `portefeuille/verrou-portefeuille.faux.ts`.
+
+### Mobile
+- `useSuiviPaiement` remplace le suivi copié dans `cotiser`, `projets/nouveau`,
+  `projets/[id]/deposer`. Bouton « Annuler le dépôt » (avec confirmation) pendant
+  l'attente et après le délai ; « Vérifier à nouveau » sur les 3 écrans.
+- Nouveau projet annulé → écran « projet créé à 0 » + Déposer.
+- Pas d'affichage « Annulé » dans un historique : aucun écran ne liste les
+  transactions (le rapport lit le grand livre, sans les dépôts annulés).
+
+### Vérifications (sorties réelles)
+- `npm test` → 23 suites, **418 tests passés** ; `npm run test:integrite` →
+  **13 passés** ; `npx eslint src test` et `tsc` → exit 0.
+- Mobile : `npx tsc --noEmit`, `npm run lint` → exit 0 ; `npx expo export` OK.
+- Serveur lancé sur la base jetable, route d'annulation : sans jeton 401, autre
+  membre 404, propriétaire → `annule`, 2e appel → `annule`, retrait 409.
+- **Pas testé** : avec le vrai FedaPay, ni sur téléphone. Migration pas lancée sur Neon.
+
+### Par où reprendre
+1. `npm run migration:run` (Neon), **puis** commit + push, Render, puis Expo.
+2. Tests : annuler pendant l'attente ; annuler puis relancer ; dépôt refusé puis réussi.
+3. Regarder le dépôt 5 (voir suite 3).
+
+### Limites et points trouvés, non traités
+- Dépôt en attente sur le jour A, puis sélection A + B : toujours 409. Il faut
+  relancer A seul pour pouvoir l'annuler.
+
+---
+
+## Session du 14/12/2026 (suite 3) — vérification automatique des dépôts (CODÉ, commité `5f65770`)
 
 - **Paiement direct testé par Pédro dans Expo Go : ça marche** (dépôts 9 à 12
   `reussi`, dépôt 8 refusé → `echoue`). `momo_test` est le bon mode en sandbox.
@@ -19,7 +105,9 @@
   Pas de migration.
 - `npm test` → 23 suites, **402 tests passés** (3 nouveaux) ;
   `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
-- À vérifier après déploiement : 4, 5 et 6 passent à `reussi`.
+- Vérifié en base le 14/12 : 4 et 6 sont `reussi` ; **5 (FedaPay 561620) est
+  toujours `en_attente`**, cause inconnue : regarder son statut chez FedaPay et
+  les logs Render (« Vérification FedaPay impossible pour la transaction 5 »).
 - Reste : dépôt expiré chez FedaPay (`expired`, ex. dépôt 2) → toujours
   `en_attente` ; à traiter avec « Annuler le dépôt ».
 

@@ -6,7 +6,7 @@ import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
 import { ListeSquelette } from "@/components/Squelette";
-import { Icone } from "@/components/Icone";
+import { Icone, type NomIcone } from "@/components/Icone";
 import { theme } from "@/theme";
 import {
   LIB_AUCUNE_NOTIFICATION,
@@ -61,13 +61,18 @@ export default function NotificationsEcran() {
   );
 }
 
+const ICONES_NOTIFICATION: Partial<Record<Notification["type"], NomIcone>> = {
+  retrait_effectue: "arrow-up-circle-outline",
+  depot_confirme: "arrow-down-circle-outline",
+};
+
 function LigneNotification({ notif }: { notif: Notification }) {
   const { couleurs, typographie } = theme;
   return (
     <View style={[styles.ligne, !notif.lue && styles.ligneNonLue]}>
       <View style={[styles.rondIcone, { backgroundColor: notif.lue ? couleurs.bordure : couleurs.primaireTresClair }]}>
         <Icone
-          nom={notif.type === "retrait_effectue" ? "arrow-up-circle-outline" : "notifications-outline"}
+          nom={ICONES_NOTIFICATION[notif.type] ?? "notifications-outline"}
           taille={20}
           couleur={notif.lue ? couleurs.grisPerdu : couleurs.primaire}
         />

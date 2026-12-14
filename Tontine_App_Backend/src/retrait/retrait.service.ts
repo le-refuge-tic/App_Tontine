@@ -15,6 +15,7 @@ import { randomUUID } from 'crypto';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { fondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
@@ -24,7 +25,6 @@ import { JwtRetraitPayload } from '../auth/interfaces/jwt-payload.interface';
 import {
   StatutCycle,
   StatutTransaction,
-  TypeEcriture,
   TypeTransaction,
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
@@ -143,14 +143,10 @@ export class RetraitService {
     portefeuille: Portefeuille,
     manager: EntityManager,
   ): Promise<{ retirableReel: number; retraitReserve: number }> {
-    const fondsCaisseResult = await manager
-      .getRepository(EcritureComptable)
-      .createQueryBuilder('e')
-      .select('COALESCE(SUM(e.montant), 0)', 'total')
-      .where('e.membre_id = :membreId', { membreId })
-      .andWhere('e.type = :type', { type: TypeEcriture.FONDS_CAISSE })
-      .getRawOne<{ total: string }>();
-    const fondsCaisseRetenu = Number(fondsCaisseResult?.total ?? 0);
+    const fondsCaisseRetenu = await fondsCaisseVerrouilles(
+      manager.getRepository(EcritureComptable),
+      membreId,
+    );
 
     const retirable = Math.max(
       0,

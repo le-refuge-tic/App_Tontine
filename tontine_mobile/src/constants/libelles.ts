@@ -197,6 +197,15 @@ export const LIB_PAIEMENT_REUSSI = "Paiement réussi";
 export const LIB_PAIEMENT_TIMEOUT = "Paiement en attente de confirmation";
 export const LIB_PAIEMENT_TIMEOUT_MSG =
   "Votre opérateur n'a pas encore confirmé le paiement. Réessayez dans quelques instants.";
+export const LIB_ANNULER_DEPOT = "Annuler le dépôt";
+export const LIB_ANNULER_DEPOT_TITRE = "Annuler ce dépôt ?";
+export const LIB_ANNULER_DEPOT_MESSAGE =
+  "Si vous avez déjà validé le paiement sur votre téléphone, votre argent sera quand même ajouté à votre compte.";
+export const LIB_CONTINUER_ATTENDRE = "Continuer d'attendre";
+export const LIB_DEPOT_ANNULE = "Dépôt annulé.";
+export const LIB_ANNULATION_DEJA_PAYE = "Votre paiement était déjà passé : il est bien pris en compte.";
+export const LIB_ANNULATION_PAIEMENT_RECU = "Votre paiement a été reçu, il est en cours d'enregistrement.";
+export const LIB_ERREUR_ANNULATION = "Impossible d'annuler pour le moment. Réessayez.";
 export const LIB_VERIFIER_A_NOUVEAU = "Vérifier à nouveau";
 export const LIB_PAIEMENT_ECHEC_DEFAUT = "Le paiement a échoué ou n'a pas été validé.";
 

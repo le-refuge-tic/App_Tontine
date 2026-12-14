@@ -113,7 +113,10 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   dernier jour du mois (`dateFin`). La tâche de minuit clôture le cycle échu et
   génère le suivant automatiquement.
 - **Fonds de caisse** = la mise, prélevée **au premier dépôt de chaque cycle**,
-  jamais rendue. Sans rapport avec la pénalité.
+  jamais rendue. Sans rapport avec la pénalité. Lié à **un seul cycle** (confirmé
+  par Pédro le 14/12/2026) : un retrait partiel n'y touche pas, un retrait total
+  solde ceux des cycles passés. Toujours le calculer avec `fondsCaisseVerrouilles`
+  (`ecriture-comptable/fonds-caisse.util.ts`).
 - **Retrait de cotisation** (décisions du 02-03/12/2026) : **avant** le dernier
   jour du cycle = pénalité de **5 %** ; ce jour-là ou après = **aucune retenue**
   (`retenue_retrait_cotisation` = 0). Sans cycle en cours = à terme.
@@ -250,26 +253,32 @@ traiter en **un seul plan**.
   Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
   (`TexteDocumentLegal`, sans module Markdown).
 
-### Annuler un dépôt en attente — PLAN VALIDÉ EN PARTIE (12/12/2026), RIEN CODÉ
-Demande de Pédro : un membre qui ferme la page de paiement sans payer reste
-bloqué 2 min sur « vérification ». Il veut un bouton « Annuler le dépôt ».
-Plan complet et décisions : `PASSATION.md`, session « suite 4 ».
-- Route `POST /transactions/:id/annuler` (membre propriétaire, dépôt
-  `en_attente` seulement) ; relit d'abord le statut FedaPay (`approved` →
-  confirmer ; `declined`/`canceled` → `echoue` ; `pending` → annuler).
-- **Décision 1 : nouveau statut `annule`** (migration + historique + rapport).
-- **Décision 3 : un projet dont le 1er dépôt est annulé reste à 0** (comme
-  l'écran « succès à zéro »).
-- ⚠️ **Bug existant (trouvé le 14/12/2026, non corrigé)** : `confirmer`
-  (`transaction.service.ts`) ignore un paiement `approved` si la transaction
-  est déjà `echoue`. Or FedaPay permet de retenter après un refus → argent
-  encaissé, jamais crédité. À corriger **avant** l'annulation, dépôts seulement.
-- **Point 2, accord de Pédro attendu** : paiement validé *après* l'annulation.
-  Avis de Claude : le créditer au solde sans marquer les jours deux fois
-  (`confirmerDepot` le fait déjà) + notification. Supprimer aussi la
-  transaction chez FedaPay (`DELETE`) si le test sandbox est concluant.
-- Mobile : hook commun `useSuiviPaiement` (attente + annulation) pour les 3
-  écrans de dépôt — proposé, accord de Pédro à confirmer.
+### Intégrité des dépôts et annulation — CODÉ (14/12/2026, non commité)
+Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
+- **Règle : argent encaissé par FedaPay = argent crédité, une seule fois.**
+  `confirmer` crédite aussi un **dépôt** `echoue` ou `annule` (2e essai,
+  validation tardive) + notification `depot_confirme`. Jamais un retrait.
+- **Verrou sur le portefeuille** dans `confirmer`, après celui de la transaction :
+  une seule opération à la fois par membre. Ne pas l'enlever, garder cet ordre.
+- Un statut ne se change qu'avec la condition « encore `en_attente` » **dans la
+  requête** (`fermerDepot`, `echouer`), jamais lire puis écrire.
+- Statut `annule` ; `POST /transactions/:id/annuler` (propriétaire, dépôt
+  seulement) : relit FedaPay, renvoie l'**état réel**, rejouable sans danger.
+  FedaPay injoignable → 503, rien n'est annulé (le membre a peut-être payé).
+- **Création d'un dépôt** : vérifier puis enregistrer se fait sous
+  `avecVerrouMembre` (`transaction/creation-depot.util.ts`), sans appel FedaPay
+  dedans, avec le seul `manager`. Et une **clé d'idempotence** (`cleIdempotence`,
+  choisie par l'app, unique par membre en base) : même demande = même dépôt.
+  Mobile : `usePaiementDepot` (`preparerDemande`, `demandeAcceptee`, `demandeEchouee`).
+- Tâches : dépôts en attente (5 min), refusés/annulés de moins de 7 jours (15 min).
+  `expired` → `echoue`. Dépôt jamais transmis à FedaPay → `echoue` après 15 min.
+- Dépôt tardif sur un projet retiré → le projet redevient `active`.
+- Même jour de cotisation relancé alors qu'un dépôt est en attente : ce dépôt est
+  renvoyé, quel que soit son âge (avant : 409 après 10 min) ; l'app permet de l'annuler.
+- Mobile : `hooks/useSuiviPaiement.ts`, commun aux 3 écrans de dépôt.
+- **`npm run test:integrite`** : tests sur un vrai PostgreSQL jetable (Docker,
+  port 55432, commande en tête de `test/depots.integrite-spec.ts`). À lancer
+  après tout changement de `transaction.service.ts`.
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
@@ -297,8 +306,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Plusieurs pays, lot 1 (voir section 4).
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
-- Dernier compte : **402 tests**, 23 suites (`npm test`, 14/12/2026).
-- Dernière migration : `1796300000000-AcceptationsDocuments`, exécutée sur Neon
+- Dernier compte : **422 tests**, 23 suites (`npm test`) + **21 tests
+  d'intégrité** (`npm run test:integrite`), 14/12/2026.
+- Dernières migrations : `1796400000000-AnnulationDepot` et
+  `1796500000000-CleIdempotenceDepot`, **pas encore exécutées sur Neon** (à lancer
+  AVANT de déployer) ; les précédentes le sont
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -323,8 +335,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
    la base Neon à zéro, `migration:run` + `seed`, teste, commite ;
    (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (commité)** ;
    (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12
-   (commité, à tester sur téléphone)** ; (1 quater) bouton « Annuler le
-   dépôt » → plan en partie validé, bug de `confirmer` à corriger d'abord (voir section 4) ; (2) étude OTP ; (3) refonte
+   (commité, à tester sur téléphone)** ; (1 quater) intégrité des dépôts +
+   bouton « Annuler le dépôt » → **CODÉ le 14/12 (non commité, à migrer, déployer
+   et tester)** ; (2) étude OTP ; (3) refonte
    des cycles (attend b) et f)) ; (4) score de fiabilité puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
@@ -352,7 +365,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - **Filet sans webhook (14/12/2026, commité `44d4720`)** : `GET /transactions/:id`
   (`findOneAJour`) vérifie chez FedaPay un dépôt `en_attente` et le confirme s'il
   est payé. Tâche `verifierDepotsEnAttente` (toutes les 5 min et au démarrage ;
-  non commitée) : même vérification pour tous les dépôts en attente de moins de
+  commité `5f65770`) : même vérification pour tous les dépôts en attente de moins de
   7 jours. FedaPay **désactive le webhook** après 10 échecs : si les dépôts ne
   se confirment plus, regarder d'abord s'il est actif (cas du 14/12).
 - ⚠️ Retour dans l'app : ne marche pas dans Expo Go (14/12), cause non confirmée.

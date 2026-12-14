@@ -95,7 +95,7 @@ export interface DemandePaiementParams {
 
 export interface TransactionFedapay {
   idFedapay: string;
-  /** 'pending' | 'approved' | 'declined' | 'canceled' | 'transferred' */
+  /** 'pending' | 'approved' | 'declined' | 'canceled' | 'expired' | 'transferred' */
   statut: string;
   /** Frais réels FedaPay (devise du pays). */
   fees: number;
