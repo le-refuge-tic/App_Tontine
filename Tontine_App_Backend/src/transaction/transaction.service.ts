@@ -1,7 +1,25 @@
-﻿import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+﻿import {
+  ConflictException,
+  ServiceUnavailableException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import {
+  Between,
+  EntityManager,
+  In,
+  IsNull,
+  LessThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import { Transaction } from './entities/transaction.entity';
+import { fondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
@@ -9,6 +27,7 @@ import { JourCotisation } from '../jour-cotisation/entities/jour-cotisation.enti
 import { Cycle } from '../cycle/entities/cycle.entity';
 import { Souscription } from '../souscription/entities/souscription.entity';
 import { Epargne } from '../epargne/entities/epargne.entity';
+import { Notification } from '../notification/entities/notification.entity';
 import { NotificationService } from '../notification/notification.service';
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
@@ -28,13 +47,47 @@ import { dateLocaleISO } from '../common/utils/dates.util';
 import { PaysService } from '../pays/pays.service';
 import { estCycleBoucle } from '../common/utils/cycle.util';
 
+/**
+ * Statuts FedaPay d'une transaction réellement payée (`transferred` : payée,
+ * puis reversée sur le compte du marchand).
+ */
+const STATUTS_FEDAPAY_PAYES: readonly string[] = ['approved', 'transferred'];
+
+/** Refus FedaPay. Pas définitif : le client peut retenter le paiement. */
+const STATUTS_FEDAPAY_REFUSES: readonly string[] = ['declined', 'canceled'];
+
+/** Paiement jamais fait dans les 24 h : ne peut plus être payé. */
+const STATUT_FEDAPAY_EXPIRE = 'expired';
+
+/** Dépôts non crédités : un paiement peut encore arriver dessus. */
+const STATUTS_DEPOT_FERMES = [
+  StatutTransaction.ECHOUE,
+  StatutTransaction.ANNULE,
+];
+
+/** Ce que dit FedaPay d'un dépôt, une fois la base mise à jour. */
+type EtatFedapay = 'paye' | 'refuse' | 'expire' | 'en_cours' | 'inconnu';
+
+/** Âge des dépôts en attente vérifiés par la tâche automatique. */
+const VERIFICATION_AGE_MIN_MS = 2 * 60 * 1000; // avant : l'app suit déjà le dépôt
+const VERIFICATION_AGE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
+/** Nombre maximal de dépôts vérifiés à chaque passage. */
+const VERIFICATION_MAX_DEPOTS = 100;
+/**
+ * Dépôts refusés ou annulés : surveillés 7 jours. FedaPay ferme un paiement non
+ * fait au bout de 24 h ; le reste est une marge si le serveur a dormi longtemps.
+ */
+const VERIFICATION_FERMES_AGE_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+/** Dépôt resté sans identifiant FedaPay : le serveur s'est arrêté en route. */
+const DEPOT_INACHEVE_AGE_MS = 15 * 60 * 1000;
+
 export interface PageOptions {
   skip?: number;
   take?: number;
 }
 
 @Injectable()
-export class TransactionService {
+export class TransactionService implements OnApplicationBootstrap {
   private readonly logger = new Logger(TransactionService.name);
 
   constructor(
@@ -79,6 +132,223 @@ export class TransactionService {
   }
 
   /**
+   * Comme `findOne`, mais un dépôt encore en attente est d'abord vérifié chez
+   * FedaPay : s'il y est payé, il est confirmé tout de suite.
+   *
+   * Filet de sécurité quand le webhook n'arrive pas (désactivé, signature
+   * refusée, serveur endormi) : sans lui, un dépôt payé resterait en attente.
+   * Un refus n'est pas traité ici : FedaPay permet de retenter le paiement. Un
+   * dépôt expiré, lui, passe à `echoue`.
+   */
+  async findOneAJour(id: number, membreId?: number): Promise<Transaction> {
+    const t = await this.findOne(id, membreId);
+    const etat = await this.synchroniserAvecFedapay(t);
+    return etat === 'paye' || etat === 'expire'
+      ? this.findOne(id, membreId)
+      : t;
+  }
+
+  /**
+   * Annule un dépôt en attente, à la demande du membre. Renvoie la transaction
+   * dans son état réel : `annule`, mais aussi `reussi` si le paiement était déjà
+   * passé, ou `echoue` s'il avait été refusé.
+   *
+   * Sans danger si on l'appelle plusieurs fois, ou pendant que le webhook
+   * confirme le dépôt. Si le membre valide le paiement sur son téléphone après
+   * l'annulation, `confirmer` crédite quand même son argent.
+   *
+   * @throws NotFoundException si la transaction n'est pas au membre.
+   * @throws ConflictException si c'est un retrait.
+   * @throws ServiceUnavailableException si FedaPay est injoignable.
+   */
+  async annuler(id: number, membreId: number): Promise<Transaction> {
+    const t = await this.findOne(id, membreId);
+    if (t.type !== TypeTransaction.DEPOT) {
+      throw new ConflictException('Seul un dépôt peut être annulé.');
+    }
+    if (t.statut !== StatutTransaction.EN_ATTENTE) return t;
+
+    const etat = await this.synchroniserAvecFedapay(t);
+    if (etat === 'inconnu' && t.idFedapay) {
+      // Il a peut-être déjà payé : annuler sans le savoir le pousserait à payer
+      // une deuxième fois.
+      throw new ServiceUnavailableException(
+        'Impossible de vérifier votre paiement pour le moment. Réessayez dans un instant.',
+      );
+    }
+    if (etat === 'refuse') {
+      await this.fermerDepot(id, StatutTransaction.ECHOUE);
+    } else if (etat === 'en_cours' || etat === 'inconnu') {
+      await this.fermerDepot(id, StatutTransaction.ANNULE);
+    }
+    return this.findOne(id, membreId);
+  }
+
+  /**
+   * Au démarrage du serveur, rattrape les paiements confirmés pendant son
+   * arrêt (hébergement gratuit : il s'endort). N'attend pas la fin, pour ne pas
+   * retarder le démarrage.
+   */
+  onApplicationBootstrap(): void {
+    void this.verifierDepotsEnAttente();
+    void this.verifierDepotsFermes();
+  }
+
+  /**
+   * Toutes les 5 minutes : vérifie chez FedaPay les dépôts restés en attente
+   * et confirme ceux qui sont payés, même si le membre a quitté l'écran de
+   * paiement et que le webhook n'est jamais arrivé.
+   */
+  @Cron('*/5 * * * *', {
+    name: 'verification-depots-en-attente',
+    waitForCompletion: true,
+  })
+  async verifierDepotsEnAttente(): Promise<void> {
+    try {
+      const maintenant = Date.now();
+      const depots = await this.repo.find({
+        where: {
+          type: TypeTransaction.DEPOT,
+          statut: StatutTransaction.EN_ATTENTE,
+          idFedapay: Not(IsNull()),
+          dateOperation: Between(
+            new Date(maintenant - VERIFICATION_AGE_MAX_MS),
+            new Date(maintenant - VERIFICATION_AGE_MIN_MS),
+          ),
+        },
+        order: { dateOperation: 'DESC' },
+        take: VERIFICATION_MAX_DEPOTS,
+      });
+      for (const depot of depots) await this.synchroniserAvecFedapay(depot);
+
+      // Dépôts jamais transmis à FedaPay (arrêt du serveur pendant la
+      // création) : impayables, ils bloqueraient les jours de cotisation visés.
+      await this.repo.update(
+        {
+          type: TypeTransaction.DEPOT,
+          statut: StatutTransaction.EN_ATTENTE,
+          idFedapay: IsNull(),
+          dateOperation: LessThan(new Date(maintenant - DEPOT_INACHEVE_AGE_MS)),
+        },
+        { statut: StatutTransaction.ECHOUE },
+      );
+    } catch (err: unknown) {
+      this.logger.error(
+        `Vérification des dépôts en attente impossible : ${(err as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * Toutes les 15 minutes : dépôts refusés ou annulés depuis moins de 7 jours. Si
+   * le membre a finalement payé (2e essai, validation tardive) et que le webhook
+   * n'est pas arrivé, son argent est crédité.
+   */
+  @Cron('*/15 * * * *', {
+    name: 'verification-depots-fermes',
+    waitForCompletion: true,
+  })
+  async verifierDepotsFermes(): Promise<void> {
+    try {
+      const depots = await this.repo.find({
+        where: {
+          type: TypeTransaction.DEPOT,
+          statut: In(STATUTS_DEPOT_FERMES),
+          idFedapay: Not(IsNull()),
+          dateOperation: Between(
+            new Date(Date.now() - VERIFICATION_FERMES_AGE_MAX_MS),
+            new Date(),
+          ),
+        },
+        order: { dateOperation: 'DESC' },
+        take: VERIFICATION_MAX_DEPOTS,
+      });
+      if (depots.length === VERIFICATION_MAX_DEPOTS) {
+        this.logger.warn(
+          `Dépôts refusés ou annulés : plus de ${VERIFICATION_MAX_DEPOTS} en 7 jours, les plus anciens ne sont pas vérifiés.`,
+        );
+      }
+      for (const depot of depots) await this.synchroniserAvecFedapay(depot);
+    } catch (err: unknown) {
+      this.logger.error(
+        `Vérification des dépôts refusés ou annulés impossible : ${(err as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * Lit l'état d'un dépôt non crédité chez FedaPay et met la base à jour : payé
+   * → confirmé, expiré → `echoue`. Un refus est seulement signalé (le client
+   * peut retenter). Ne lève jamais d'erreur.
+   *
+   * `inconnu` : FedaPay n'a rien pu dire. Si le dépôt est payé mais que la
+   * confirmation échoue, renvoie `paye` : il reste en l'état et sera réessayé,
+   * surtout pas annulé.
+   */
+  private async synchroniserAvecFedapay(t: Transaction): Promise<EtatFedapay> {
+    const { id } = t;
+    if (
+      t.type !== TypeTransaction.DEPOT ||
+      t.statut === StatutTransaction.REUSSI ||
+      !t.idFedapay
+    ) {
+      return 'inconnu';
+    }
+
+    let statut: string;
+    try {
+      ({ statut } = await this.fedapayClient.lireTransaction(t.idFedapay));
+    } catch (err: unknown) {
+      this.logger.error(
+        `Vérification FedaPay impossible pour la transaction ${id} : ${(err as Error).message}`,
+      );
+      return 'inconnu';
+    }
+
+    if (STATUTS_FEDAPAY_PAYES.includes(statut)) {
+      try {
+        // `confirmer` pose un verrou et ne fait rien si le webhook est déjà passé.
+        await this.repo.manager.transaction((manager) =>
+          this.confirmer(id, manager),
+        );
+        this.logger.warn(
+          `Transaction ${id} confirmée par relecture FedaPay (webhook non reçu).`,
+        );
+      } catch (err: unknown) {
+        this.logger.error(
+          `Transaction ${id} payée chez FedaPay mais non confirmée : ${(err as Error).message}`,
+        );
+      }
+      return 'paye';
+    }
+    if (statut === STATUT_FEDAPAY_EXPIRE) {
+      try {
+        await this.fermerDepot(id, StatutTransaction.ECHOUE);
+      } catch (err: unknown) {
+        this.logger.error(
+          `Transaction ${id} expirée mais non fermée : ${(err as Error).message}`,
+        );
+      }
+      return 'expire';
+    }
+    return STATUTS_FEDAPAY_REFUSES.includes(statut) ? 'refuse' : 'en_cours';
+  }
+
+  /**
+   * Ferme un dépôt sans le créditer, seulement s'il est encore en attente : un
+   * dépôt confirmé entre-temps n'est jamais écrasé (condition dans la requête).
+   */
+  private async fermerDepot(
+    id: number,
+    statut: StatutTransaction.ECHOUE | StatutTransaction.ANNULE,
+  ): Promise<void> {
+    await this.repo.update(
+      { id, statut: StatutTransaction.EN_ATTENTE },
+      { statut },
+    );
+  }
+
+  /**
    * Confirme une transaction approuvée par FedaPay. Aiguille selon le type
    * d'opération :
    *
@@ -94,10 +364,18 @@ export class TransactionService {
    * d'épargne partagent les mêmes valeurs d'enum `depot`/`retrait` que la
    * cotisation).
    *
-   * Idempotence : si la transaction n'est plus EN_ATTENTE (déjà REUSSI ou
-   * ECHOUE), cette méthode retourne immédiatement sans aucune écriture ni
-   * recalcul. Le verrou pessimiste est posé sur la ligne Transaction elle-même
-   * afin que deux webhooks simultanés ne passent pas tous les deux.
+   * Idempotence : une transaction déjà REUSSI n'est jamais créditée deux fois.
+   * Le verrou pessimiste est posé sur la ligne Transaction elle-même afin que
+   * deux webhooks simultanés ne passent pas tous les deux.
+   *
+   * Paiement tardif : un DÉPÔT `echoue` ou `annule` est confirmé quand même,
+   * car FedaPay a réellement encaissé l'argent (2e essai après un refus,
+   * validation sur le téléphone après une annulation). Le membre est prévenu.
+   * Un RETRAIT, lui, n'est confirmé que s'il est en attente.
+   *
+   * Un second verrou, sur le portefeuille, fait passer une par une les
+   * opérations d'un même membre : sans lui, deux dépôts confirmés en même temps
+   * écrasent leurs soldes et prélèvent deux fois le fonds de caisse.
    */
   async confirmer(
     transactionId: number,
@@ -107,7 +385,7 @@ export class TransactionService {
 
     // Verrou pessimiste + contrôle d'idempotence dans la même transaction DB.
     // Deux webhooks simultanés acquièrent le verrou l'un après l'autre ;
-    // le second trouve statut !== EN_ATTENTE et sort sans rien faire.
+    // le second trouve un dépôt déjà REUSSI et sort sans rien faire.
     // 1) Verrou seul, sans aucune relation.
     const verrou = await txRepo.findOne({
       where: { id: transactionId },
@@ -120,8 +398,10 @@ export class TransactionService {
       );
     }
 
-    // Idempotence : ne rien faire si la transaction n'est plus EN_ATTENTE.
-    if (verrou.statut !== StatutTransaction.EN_ATTENTE) {
+    const tardif =
+      verrou.type === TypeTransaction.DEPOT &&
+      STATUTS_DEPOT_FERMES.includes(verrou.statut);
+    if (verrou.statut !== StatutTransaction.EN_ATTENTE && !tardif) {
       return;
     }
 
@@ -137,10 +417,14 @@ export class TransactionService {
       );
     }
 
-    // Idempotence : ne rien faire si la transaction n'est plus EN_ATTENTE.
-    if (transaction.statut !== StatutTransaction.EN_ATTENTE) {
-      return;
-    }
+    // 3) Une seule opération à la fois par membre (même verrou que les
+    //    retraits). Toujours APRÈS celui de la transaction.
+    await manager
+      .getRepository(Portefeuille)
+      .createQueryBuilder('p')
+      .setLock('pessimistic_write')
+      .where('p.membre_id = :membreId', { membreId: transaction.membre.id })
+      .getOne();
 
     // Opération d'épargne ?
     if (transaction.epargne != null) {
@@ -149,24 +433,61 @@ export class TransactionService {
       } else {
         await this.confirmerDepotEpargne(transaction, manager);
       }
-      return;
-    }
-
-    // Opération de cotisation (comportement existant, inchangé).
-    if (transaction.type === TypeTransaction.RETRAIT) {
+    } else if (transaction.type === TypeTransaction.RETRAIT) {
       await this.confirmerRetrait(transaction, manager);
     } else {
       await this.confirmerDepot(transaction, manager);
     }
+
+    if (tardif) {
+      this.logger.warn(
+        `Transaction ${transactionId} payée après avoir été « ${verrou.statut} » : créditée.`,
+      );
+      await this.notifierPaiementTardif(transaction, manager);
+    }
   }
 
   /**
-   * Passe le statut de la transaction à `echoue`.
+   * Prévient le membre que son argent est bien arrivé. Écrite avec le crédit
+   * (une seule fois, annulée avec lui), mais dans un point de sauvegarde : une
+   * notification impossible n'empêche jamais de créditer.
+   */
+  private async notifierPaiementTardif(
+    transaction: Transaction,
+    manager: EntityManager,
+  ): Promise<void> {
+    try {
+      const membreId = transaction.membre.id;
+      const { symboleDevise } = await this.paysService.duMembre(membreId);
+      const destination =
+        transaction.epargne != null
+          ? `votre projet « ${transaction.epargne.nom} »`
+          : 'votre solde de cotisation';
+      await manager.transaction((m) =>
+        m.getRepository(Notification).insert({
+          membre: { id: membreId },
+          type: TypeNotification.DEPOT_CONFIRME,
+          message: `Votre paiement de ${transaction.montant} ${symboleDevise} a finalement été reçu. Il est pris en compte dans ${destination}.`,
+        }),
+      );
+    } catch (err: unknown) {
+      this.logger.warn(
+        `Notification de paiement tardif impossible pour la transaction ${transaction.id} : ${(err as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * Passe une transaction en attente à `echoue`. Sans effet sur une
+   * transaction déjà réussie ou annulée.
    */
   async echouer(transactionId: number, manager: EntityManager): Promise<void> {
     await manager
       .getRepository(Transaction)
-      .update(transactionId, { statut: StatutTransaction.ECHOUE });
+      .update(
+        { id: transactionId, statut: StatutTransaction.EN_ATTENTE },
+        { statut: StatutTransaction.ECHOUE },
+      );
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -398,14 +719,10 @@ export class TransactionService {
       //                   - SUM(liberation_fonds debit) [= fondsCaisseRetenu]
       //                   = 0  ✓
       // Aucune ligne dans CaisseApplication : les fonds y sont déjà acquis.
-      const fondsCaisseResult = await manager
-        .getRepository(EcritureComptable)
-        .createQueryBuilder('e')
-        .select('COALESCE(SUM(e.montant), 0)', 'total')
-        .where('e.membre_id = :membreId', { membreId })
-        .andWhere('e.type = :type', { type: TypeEcriture.FONDS_CAISSE })
-        .getRawOne<{ total: string }>();
-      const fondsCaisseRetenu = Number(fondsCaisseResult?.total ?? 0);
+      const fondsCaisseRetenu = await fondsCaisseVerrouilles(
+        manager.getRepository(EcritureComptable),
+        membreId,
+      );
       if (fondsCaisseRetenu > 0) {
         await EcritureComptable.enregistrer(manager, {
           type: TypeEcriture.LIBERATION_FONDS,
@@ -560,6 +877,11 @@ export class TransactionService {
         });
         if (epargne) {
           epargne.montant += montantEpargne;
+          // Projet retiré en entier avant l'arrivée du paiement : on le rouvre,
+          // sinon l'argent crédité ne pourrait plus être retiré.
+          if (epargne.statut !== StatutEpargne.ACTIVE) {
+            epargne.statut = StatutEpargne.ACTIVE;
+          }
           // Renseigner objectifAtteintLe la première fois que le montant
           // atteint ou dépasse l'objectif. Ce champ ne se vide jamais.
           if (

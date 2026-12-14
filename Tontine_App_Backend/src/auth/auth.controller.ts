@@ -73,7 +73,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Renvoie le membre connecté, avec son pays (indicatif, devise, moyens de paiement actifs) et `documentsAAccepter` (textes légaux dont la version en cours n’est pas encore acceptée).',
+      'Renvoie le membre connecté, avec son pays (indicatif, devise, moyens de paiement actifs) `documentsAAccepter` (textes légaux dont la version en cours n’est pas encore acceptée) et `codeRetraitDefini`.',
   })
   moi(@UtilisateurCourant() membre: Membre): Promise<ProfilMembre> {
     return this.authService.profil(membre.id);
@@ -93,11 +93,13 @@ export class AuthController {
     return this.authService.accepterDocuments(membre.id, dto);
   }
 
+  @Throttle(THROTTLE_AUTH)
   @Post('changer-password')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Change le mot de passe. Révoque tous les refresh tokens.',
+    summary:
+      'Change le mot de passe et ferme toutes les sessions. Renvoie un nouveau couple de jetons pour cet appareil. 403 si l’ancien mot de passe est faux.',
   })
   changerPassword(
     @UtilisateurCourant() membre: Membre,
@@ -106,11 +108,25 @@ export class AuthController {
     return this.authService.changerPassword(membre.id, dto);
   }
 
+  @Throttle(THROTTLE_AUTH)
+  @Post('deconnecter-autres-appareils')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Ferme toutes les sessions du membre et renvoie un nouveau couple de jetons pour cet appareil.',
+  })
+  deconnecterAutresAppareils(@UtilisateurCourant() membre: Membre) {
+    return this.authService.deconnecterAutresAppareils(membre);
+  }
+
+  @Throttle(THROTTLE_AUTH)
   @Post('code-retrait')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Définit ou change le code de retrait (4 à 6 chiffres).',
+    summary:
+      'Définit ou change le code de retrait (4 à 6 chiffres). 400 si trop simple, 403 si le mot de passe est faux.',
   })
   definirCodeRetrait(
     @UtilisateurCourant() membre: Membre,

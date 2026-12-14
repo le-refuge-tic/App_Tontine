@@ -15,6 +15,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +24,7 @@ import { TransactionService } from '../transaction/transaction.service';
 import { CycleService } from '../cycle/cycle.service';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { FedapayClientFaux } from '../fedapay/fedapay-client.faux';
+import { PaiementRefuseError } from '../fedapay/paiement-direct';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { NotificationService } from '../notification/notification.service';
 import { WebhookFedapayService } from '../webhook-fedapay/webhook-fedapay.service';
@@ -30,6 +32,7 @@ import { WebhookFedapay } from '../webhook-fedapay/entities/webhook-fedapay.enti
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { verrouPortefeuilleFaux } from '../portefeuille/verrou-portefeuille.faux';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 import { JourCotisation } from '../jour-cotisation/entities/jour-cotisation.entity';
@@ -127,6 +130,8 @@ describe('DepotService', () => {
     manager: { transaction: jest.fn() },
   };
 
+  const jourRepoMock = { findBy: jest.fn() };
+
   const membreRepoMock = {
     findOneBy: jest.fn(),
   };
@@ -148,6 +153,22 @@ describe('DepotService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    txRepoMock.findOne.mockResolvedValue(null);
+    txRepoMock.update.mockResolvedValue({ affected: 1 });
+    jourRepoMock.findBy.mockResolvedValue([]);
+    txRepoMock.manager.transaction.mockImplementation(
+      (f: (m: unknown) => unknown) =>
+        f({
+          getRepository: (entite: { name: string }) =>
+            (
+              ({
+                Transaction: txRepoMock,
+                Portefeuille: verrouPortefeuilleFaux,
+                JourCotisation: jourRepoMock,
+              }) as Record<string, unknown>
+            )[entite.name],
+        }),
+    );
     fedapayFaux = new FedapayClientFaux();
     fedapayFaux.definirStatut('pending');
     fedapayFaux.definirFees(0);
@@ -218,6 +239,68 @@ describe('DepotService', () => {
       );
     });
 
+    describe('paiement direct (moyenPaiementId)', () => {
+      const membre = fabriqueMembre();
+
+      beforeEach(() => {
+        const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
+        (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
+          jours: [{ ...jour, statut: StatutJourCotisation.A_PAYER }],
+        });
+        txRepoMock.find.mockResolvedValue([]);
+        membreRepoMock.findOneBy.mockResolvedValue(membre);
+        txRepoMock.create.mockReturnValue(fabriqueTransaction());
+        txRepoMock.save.mockImplementation((t: Transaction) =>
+          Promise.resolve(t),
+        );
+      });
+
+      it('envoie la demande sur le numero choisi, sans page de paiement', async () => {
+        const demande = jest.spyOn(fedapayFaux, 'envoyerDemandePaiement');
+        const lien = jest.spyOn(fedapayFaux, 'genererLienPaiement');
+        const resultat = await service.creer(membre.id, {
+          moyenPaiementId: 1,
+          telephonePaiement: '0197000001',
+        });
+        expect(resultat.urlPaiement).toBeNull();
+        expect(resultat.transaction.statut).toBe(StatutTransaction.EN_ATTENTE);
+        expect(demande.mock.calls[0][0]).toMatchObject({
+          mode: 'mtn_open',
+          telephone: '2290197000001',
+        });
+        expect(lien).not.toHaveBeenCalled();
+        expect(txRepoMock.create).toHaveBeenCalledWith(
+          expect.objectContaining({ moyenPaiement: { id: 1 } }),
+        );
+      });
+
+      it('422 et transaction ECHOUE si FedaPay refuse la demande', async () => {
+        jest
+          .spyOn(fedapayFaux, 'envoyerDemandePaiement')
+          .mockRejectedValue(new PaiementRefuseError());
+        await expect(
+          service.creer(membre.id, {
+            moyenPaiementId: 1,
+            telephonePaiement: '0197000001',
+          }),
+        ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        expect(txRepoMock.update).toHaveBeenLastCalledWith(
+          { id: 1, statut: StatutTransaction.EN_ATTENTE },
+          { statut: StatutTransaction.ECHOUE },
+        );
+      });
+
+      it('400 avant toute ecriture si le numero est invalide', async () => {
+        await expect(
+          service.creer(membre.id, {
+            moyenPaiementId: 1,
+            telephonePaiement: '123',
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(txRepoMock.save).not.toHaveBeenCalled();
+      });
+    });
+
     it("400 si aucun jour a payer aujourd'hui", async () => {
       (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
         jours: [fabriqueJour({ datePrevue: '1970-01-01' })],
@@ -229,7 +312,7 @@ describe('DepotService', () => {
   });
 
   describe('creer - double-clic', () => {
-    it('renvoie la transaction existante si meme jourIds dans les 10 min', async () => {
+    it('renvoie la transaction existante si meme jourIds', async () => {
       const membre = fabriqueMembre();
       const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
       const txExistante = fabriqueTransaction({
@@ -249,11 +332,73 @@ describe('DepotService', () => {
       expect(resultat.urlPaiement).toBeNull();
     });
 
+    it('renvoie aussi un depot en attente plus ancien : le membre pourra l’annuler', async () => {
+      const membre = fabriqueMembre();
+      const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
+      const ancienne = fabriqueTransaction({
+        joursCibles: [jour.id],
+        dateOperation: new Date(Date.now() - 3 * 60 * 60 * 1000),
+      });
+      (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
+        jours: [{ ...jour, statut: StatutJourCotisation.A_PAYER }],
+      });
+      txRepoMock.find.mockResolvedValue([ancienne]);
+
+      const resultat = await service.creer(membre.id, {});
+
+      expect(resultat.transaction.id).toBe(ancienne.id);
+    });
+
+    it('meme cle : renvoie le depot deja cree, meme si le jour est paye depuis', async () => {
+      txRepoMock.findOne.mockResolvedValue(
+        fabriqueTransaction({ id: 42, statut: StatutTransaction.REUSSI }),
+      );
+      const { transaction } = await service.creer(1, {
+        cleIdempotence: 'cle-12345',
+      });
+      expect(transaction).toMatchObject({
+        id: 42,
+        statut: StatutTransaction.REUSSI,
+      });
+      expect(cycleServiceMock.enCours).not.toHaveBeenCalled();
+      expect(txRepoMock.save).not.toHaveBeenCalled();
+    });
+
+    it('409 si le jour vient d’etre paye par un autre depot', async () => {
+      const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
+      (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
+        jours: [jour],
+      });
+      membreRepoMock.findOneBy.mockResolvedValue(fabriqueMembre());
+      txRepoMock.find.mockResolvedValue([]);
+      jourRepoMock.findBy.mockResolvedValue([{ ...jour, montantPaye: 500 }]);
+      await expect(service.creer(1, {})).rejects.toThrow(ConflictException);
+      expect(txRepoMock.save).not.toHaveBeenCalled();
+    });
+
+    it('depot annule pendant sa creation : paiement non lance', async () => {
+      const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
+      (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
+        jours: [jour],
+      });
+      membreRepoMock.findOneBy.mockResolvedValue(fabriqueMembre());
+      txRepoMock.find.mockResolvedValue([]);
+      txRepoMock.create.mockReturnValue(fabriqueTransaction());
+      txRepoMock.save.mockImplementation((t: Transaction) =>
+        Promise.resolve(t),
+      );
+      txRepoMock.update.mockResolvedValue({ affected: 0 });
+      const lien = jest.spyOn(fedapayFaux, 'genererLienPaiement');
+      const { transaction } = await service.creer(1, {});
+      expect(transaction.statut).toBe(StatutTransaction.ANNULE);
+      expect(lien).not.toHaveBeenCalled();
+    });
+
     it('409 si un jour est deja dans une autre transaction en_attente', async () => {
       const membre = fabriqueMembre();
       const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
       const vieilleTx = fabriqueTransaction({
-        joursCibles: [jour.id],
+        joursCibles: [jour.id, jour.id + 1],
         dateOperation: new Date(Date.now() - 20 * 60 * 1000),
       });
 
@@ -329,10 +474,10 @@ describe('DepotService', () => {
         ServiceUnavailableException,
       );
 
-      const dernierSave = (txRepoMock.save.mock.calls as Transaction[][]).at(
-        -1,
-      )?.[0];
-      expect(dernierSave?.statut).toBe(StatutTransaction.ECHOUE);
+      expect(txRepoMock.update).toHaveBeenLastCalledWith(
+        { id: 1, statut: StatutTransaction.EN_ATTENTE },
+        { statut: StatutTransaction.ECHOUE },
+      );
     });
   });
 
@@ -458,6 +603,7 @@ describe('TransactionService - confirmer()', () => {
       update: jest.fn(),
     };
     const portefeuilleRepoMock = {
+      ...verrouPortefeuilleFaux,
       update: jest
         .fn()
         .mockImplementation((_where: unknown, vals: Partial<Portefeuille>) => {
@@ -571,7 +717,7 @@ describe('TransactionService - confirmer()', () => {
             create: jest.fn().mockImplementation((v: unknown) => v),
             save: jest.fn(),
           },
-          [Portefeuille.name]: { update: jest.fn() },
+          [Portefeuille.name]: { ...verrouPortefeuilleFaux, update: jest.fn() },
         };
         return map[entity.name] ?? {};
       }),
@@ -644,7 +790,7 @@ describe('TransactionService - confirmer()', () => {
             create: jest.fn().mockImplementation((v: unknown) => v),
             save: jest.fn(),
           },
-          [Portefeuille.name]: { update: jest.fn() },
+          [Portefeuille.name]: { ...verrouPortefeuilleFaux, update: jest.fn() },
         };
         return map[entity.name] ?? {};
       }),
@@ -706,6 +852,7 @@ describe('TransactionService - confirmer()', () => {
             save: jest.fn(),
           },
           [Portefeuille.name]: {
+            ...verrouPortefeuilleFaux,
             update: jest
               .fn()
               .mockImplementation(

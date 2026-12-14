@@ -128,7 +128,10 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - **Paiement en avance** : `POST /depots` avec `jourIds` accepte tout jour
   `a_payer` **du cycle en cours** (retard dans le cycle, aujourd'hui, ou à venir).
 - **Fonds de caisse** = la mise, prélevée **au premier dépôt de chaque cycle**,
-  jamais rendue. Sans rapport avec la pénalité.
+  jamais rendue. Sans rapport avec la pénalité. Lié à **un seul cycle** (confirmé
+  par Pédro le 14/12/2026) : un retrait partiel n'y touche pas, un retrait total
+  solde ceux des cycles passés. Toujours le calculer avec `fondsCaisseVerrouilles`
+  (`ecriture-comptable/fonds-caisse.util.ts`).
 - **Cycle bouclé** = ses 31 jours payés (`estCycleBoucle`, `cycle.util.ts`).
 - **Retrait de cotisation** (décisions du 14/12/2026, remplacent la règle
   « avant le dernier jour » et l'option A du 03/12) : l'argent des cycles
@@ -198,8 +201,10 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 1. Amélioration de l'interface (liste précise à obtenir).
 2. Acceptation des **CGU** et de la **politique de confidentialité** à l'inscription
    (textes à fournir par M. Roland ; version + date d'acceptation à garder).
-3. Choisir un fournisseur d'**OTP** : WhatsApp ou Wirepick (étude à faire ;
-   répond aussi à la question « récupération de compte »).
+3. Choisir un fournisseur d'**OTP** : étude faite le 14/12/2026, voir
+   `ETUDE_OTP.md` (avis : WhatsApp via Meta, SMS en secours, code géré par notre
+   serveur ; devis Wirepick à demander). **Pédro veut WhatsApp** (14/12) et
+   commencer avec le numéro de test de Meta. Accord de M. Roland à obtenir.
 4. **Mise de départ ≥ 500 F** (aujourd'hui `mise_minimale` = 200 dans
    `ParametreSysteme` : changer la valeur, pas le code).
 5. **Cycle « du jour au jour »** (ex. du 15 au 15 du mois suivant), toujours
@@ -245,7 +250,7 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 - **Ordre proposé validé par Pédro** (voir `PASSATION.md`) : on commence par
   mise ≥ 500 + CGU/PC.
 
-### Mise ≥ 500 et textes légaux — CODÉ (12/12/2026, non commité)
+### Mise ≥ 500 et textes légaux — CODÉ (12/12/2026, commité `2d03837`)
 - `mise_minimale` = 500 (seed) ; plus aucun secours `200` dans le code.
   `GET /souscriptions/regles` → `{ miseMinimale }` ; le mobile n'a plus de
   minimum en dur (`MISE_MINIMALE` supprimée, `MISE_INITIALE` = valeur proposée).
@@ -280,12 +285,51 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 - Code : `src/score/` (`calcul-score.ts` pur, `ScoreService`,
   `GET /membres/moi/score`, `GET /admin/membres/:id/score` avec historique,
   tâche de nuit `30 1 * * *` → table `scores_fiabilite`, une ligne par membre
-  et par jour). Mobile : `CarteScoreFiabilite` dans le Profil (pas pour
-  l'admin), `useMonScore`, `api/score.ts`.
+  et par jour). Mobile : `CarteScoreFiabilite` dans les Paramètres (pas
+  pour l'admin), `useMonScore`, `api/score.ts`.
 
-### Annuler un dépôt en attente — ABANDONNÉ (décision de Pédro, 14/12/2026)
-Le bouton « Annuler le dépôt » ne sera pas fait. Plan d'origine gardé pour
-mémoire dans `PASSATION.md`, session du 12/12/2026 « suite 4 ».
+### Intégrité des dépôts et annulation — CODÉ (14/12/2026, commité `5741020`, migré sur Neon, déployé)
+Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
+- **Règle : argent encaissé par FedaPay = argent crédité, une seule fois.**
+  `confirmer` crédite aussi un **dépôt** `echoue` ou `annule` (2e essai,
+  validation tardive) + notification `depot_confirme`. Jamais un retrait.
+- **Verrou sur le portefeuille** dans `confirmer`, après celui de la transaction :
+  une seule opération à la fois par membre. Ne pas l'enlever, garder cet ordre.
+- Un statut ne se change qu'avec la condition « encore `en_attente` » **dans la
+  requête** (`fermerDepot`, `echouer`), jamais lire puis écrire.
+- Statut `annule` ; `POST /transactions/:id/annuler` (propriétaire, dépôt
+  seulement) : relit FedaPay, renvoie l'**état réel**, rejouable sans danger.
+  FedaPay injoignable → 503, rien n'est annulé (le membre a peut-être payé).
+- **Création d'un dépôt** : vérifier puis enregistrer se fait sous
+  `avecVerrouMembre` (`transaction/creation-depot.util.ts`), sans appel FedaPay
+  dedans, avec le seul `manager`. Et une **clé d'idempotence** (`cleIdempotence`,
+  choisie par l'app, unique par membre en base) : même demande = même dépôt.
+  Mobile : `usePaiementDepot` (`preparerDemande`, `demandeAcceptee`, `demandeEchouee`).
+- Tâches : dépôts en attente (5 min), refusés/annulés de moins de 7 jours (15 min).
+  `expired` → `echoue`. Dépôt jamais transmis à FedaPay → `echoue` après 15 min.
+- Dépôt tardif sur un projet retiré → le projet redevient `active`.
+- Même jour de cotisation relancé alors qu'un dépôt est en attente : ce dépôt est
+  renvoyé, quel que soit son âge (avant : 409 après 10 min) ; l'app permet de l'annuler.
+- Mobile : `hooks/useSuiviPaiement.ts`, commun aux 3 écrans de dépôt.
+- **`npm run test:integrite`** : tests sur un vrai PostgreSQL jetable (Docker,
+  port 55432, commande en tête de `test/depots.integrite-spec.ts`). À lancer
+  après tout changement de `transaction.service.ts`.
+
+### Code de retrait à l'inscription et page Paramètres — CODÉ (14/12/2026, non commité)
+- `codeRetrait` **obligatoire** à `POST /auth/inscription` (étape après le
+  formulaire, saisi deux fois). Codes trop simples refusés : même règle dans
+  `code-retrait.util.ts` (serveur) et `utils/codeRetrait.ts` (mobile).
+- `GET /auth/moi` → `codeRetraitDefini`. `false` (ancien membre, code effacé par
+  l'admin) → écran `definir-code-retrait` imposé par `GateNavigation`.
+- **Mot de passe ou code faux sur une route connectée = 403, jamais 401** : pour
+  l'app, 401 = session expirée, elle renouvelle le jeton et **renvoie** la requête.
+- `POST /auth/changer-password` et `/auth/deconnecter-autres-appareils` renvoient de
+  **nouveaux jetons** à enregistrer. Les anciens sont **supprimés**, pas révoqués
+  (un jeton révoqué présenté = vol supposé = tout est fermé).
+- `PATCH /membres/:id` : le numéro est réservé à l'administrateur.
+- Mobile : `parametres.tsx` remplace `profil.tsx` (`GroupeReglages`). Réglages du
+  téléphone : `utils/preferencesAffichage.ts` (soldes masqués, vibrations).
+- Remis à plus tard par Pédro : contact d'aide, verrouillage par empreinte.
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
@@ -314,12 +358,12 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **405 tests**, 22 suites (`npm test`, 14/12/2026).
-- Dernière migration : `1796500000000-ScoreFiabilite`. Les migrations
-  `PlusieursPays` à `ScoreFiabilite` sont exécutées sur la base **locale**
-  `tontine_dev` du PC de Refuge TIC (14/12/2026) ; sur **Neon** :
-  `CyclesJourAuJour` et `ScoreFiabilite` **pas encore** exécutées.
-  Précédente sur Neon : `1796300000000-AcceptationsDocuments`
+- Dernier compte : voir `PASSATION.md` (session de fusion du 14/12/2026).
+- Dernières migrations : `1796400000000-AnnulationDepot` et
+  `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
+  puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
+  (renumérotées le 14/12 pour passer après celles de Pédro), **pas encore
+  exécutées sur Neon**.
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -351,12 +395,15 @@ Plus tard : épargne obligatoire (détails) et prêts.
    exécutée sur Neon ;
    (1 bis) sécurisation des paramètres système → **commité** (`2d03837`) ;
    (1 ter) retour automatique dans l'app après paiement → **commité**
-   (`2d03837`, `f5fca8d`) ; (1 quater) bouton « Annuler le dépôt » →
-   **abandonné** ; (2) refonte des cycles : **commitée** (`ff7cfdb`), pas
-   encore testée sur téléphone ; (2 bis) push serveur (Firebase + push
-   Expo) : plus tard, lot à part ; (3) étude OTP ; (4) score de fiabilité :
-   **codé** (PR `feat/score-fiabilite`), puis groupes ; (5) épargne
-   obligatoire, prêts.
+   (`2d03837`, `f5fca8d`) ; (1 quater) intégrité des dépôts + bouton
+   « Annuler le dépôt » → **CODÉ le 14/12 (commité, migré, déployé ; à tester
+   sur téléphone)** ; (2) étude OTP → **FAITE** (`ETUDE_OTP.md`) ;
+   (2 bis) code de retrait à l'inscription + page Paramètres → **commité**
+   (`f97c498`) ; (2 ter) OTP par WhatsApp : plan à présenter ;
+   (3) refonte des cycles → **codée** (`ff7cfdb`, PR #1), pas encore testée sur
+   téléphone ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
+   (4) score de fiabilité → **codé** (PR #1), puis groupes ;
+   (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
    À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et
    format du numéro pour CI et TG.
@@ -380,8 +427,24 @@ Plus tard : épargne obligatoire (détails) et prêts.
 
 - Le HTTP 400 à la création de dépôt est **réglé par Pédro** (décembre 2026) :
   les dépôts fonctionnent. Code : `src/fedapay/fedapay-client.impl.ts`.
+- **Filet sans webhook (14/12/2026, commité `44d4720`)** : `GET /transactions/:id`
+  (`findOneAJour`) vérifie chez FedaPay un dépôt `en_attente` et le confirme s'il
+  est payé. Tâche `verifierDepotsEnAttente` (toutes les 5 min et au démarrage ;
+  commité `5f65770`) : même vérification pour tous les dépôts en attente de moins de
+  7 jours. FedaPay **désactive le webhook** après 10 échecs : si les dépôts ne
+  se confirment plus, regarder d'abord s'il est actif (cas du 14/12).
+- ⚠️ Retour dans l'app : ne marche pas dans Expo Go (14/12), cause non confirmée.
+  Laissé de côté par Pédro : il préfère un **formulaire de paiement dans l'app**
+  (plan accepté, voir ci-dessous).
+- **Paiement direct (14/12/2026, commité `16b9858`, testé par Pédro en
+  sandbox)** : les 3 routes de dépôt acceptent `moyenPaiementId` et
+  `telephonePaiement` → demande envoyée sur le téléphone (`urlPaiement` null).
+  Sans moyen : page FedaPay comme avant. Sandbox : mode `momo_test`, numéro
+  64000001 ou 66000001 = réussite. Code : `src/fedapay/paiement-direct.ts`.
+  Mobile : `FormulairePaiement` + `usePaiementDepot` dans les 3 écrans de dépôt.
+  Reste : nouvelle APK. Détail : `PASSATION.md`.
 - Retour de paiement : route `paiement-retour` (commit `ec87a53`).
-- **Retour automatique dans l'app (12/12/2026, non commité)** : le mobile
+- **Retour automatique dans l'app (12/12/2026, commité)** : le mobile
   envoie `urlRetour` (`Linking.createURL("paiement-retour")` : `tontinemobile://…`
   dans l'APK, `exp://…/--/…` dans Expo Go) avec chaque dépôt (`POST /depots`,
   `POST /epargnes`, `POST /epargnes/:id/depots`, champ commun `AvecUrlRetourDto`).

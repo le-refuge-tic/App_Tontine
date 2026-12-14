@@ -61,6 +61,9 @@ export const paysServiceFaux: Partial<PaysService> = {
   async moyenDeRetrait(): Promise<MoyenPaiement> {
     return MOYEN_RETRAIT_TEST;
   },
+  async moyenDeCollecte(): Promise<MoyenPaiement> {
+    return MOYEN_RETRAIT_TEST;
+  },
 };
 /* eslint-enable @typescript-eslint/require-await */
 

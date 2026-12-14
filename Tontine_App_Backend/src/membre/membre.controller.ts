@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -48,7 +49,10 @@ export class MembreController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Met à jour nom/phone. Soi-même ou admin.' })
+  @ApiOperation({
+    summary:
+      'Met à jour le nom (soi-même ou admin) ou le numéro (admin seulement).',
+  })
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateMembreDto,
@@ -57,6 +61,13 @@ export class MembreController {
     // 404 si le membre tente de modifier le compte d'un autre (ne pas révéler l'existence)
     if (courant.role !== Role.ADMIN && courant.id !== id) {
       throw new NotFoundException(`Membre introuvable : ${id}.`);
+    }
+    // Le numéro est l'identifiant de connexion : un membre ne pourra le changer
+    // lui-même qu'après vérification du nouveau numéro (OTP, pas encore fait).
+    if (courant.role !== Role.ADMIN && dto.phone !== undefined) {
+      throw new ForbiddenException(
+        "Le numéro de téléphone ne peut être changé que par l'administration.",
+      );
     }
     return this.service.update(id, dto);
   }

@@ -6,4 +6,6 @@ export enum StatutTransaction {
   EN_ATTENTE = 'en_attente',
   REUSSI = 'reussi',
   ECHOUE = 'echoue',
+  /** Dépôt annulé par le membre. Un paiement tardif le fait passer à `reussi`. */
+  ANNULE = 'annule',
 }

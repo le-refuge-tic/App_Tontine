@@ -7,7 +7,25 @@ interface TransactionInstance {
   status: string;
   fees?: number;
   generateToken: () => Promise<{ token: string; url: string }>;
+  sendNowWithToken: (
+    mode: string,
+    token: string,
+    params: { phone_number: { number: string; country: string } },
+  ) => Promise<unknown>;
 }
+
+/** Erreur HTTP levée par le SDK FedaPay. */
+interface ErreurHttpFedapay {
+  httpStatus?: number | null;
+  errorMessage?: unknown;
+  errors?: unknown;
+}
+
+/**
+ * Seul « opérateur » accepté par FedaPay en sandbox, d'après sa doc.
+ * TODO(verifier) : à confirmer par un paiement de test.
+ */
+const MODE_SANDBOX = 'momo_test';
 
 /** Instance d'un payout FedaPay (retournée par create/retrieve). */
 interface PayoutInstance {
@@ -54,6 +72,7 @@ const FedaPay = require('fedapay') as {
 import type {
   CreerPayoutParams,
   CreerTransactionParams,
+  DemandePaiementParams,
   IFedapayClient,
   PayoutFedapay,
   ResultatCreerPayout,
@@ -62,6 +81,7 @@ import type {
   TransactionFedapay,
 } from './fedapay-client.interface';
 import { FedapayConfig } from '../config/configuration';
+import { PaiementRefuseError } from './paiement-direct';
 
 /** Timeout des appels HTTP vers FedaPay (ms). */
 const TIMEOUT_MS = 15_000;
@@ -74,10 +94,12 @@ const TIMEOUT_MS = 15_000;
 export class FedapayClientImpl implements IFedapayClient {
   private readonly logger = new Logger(FedapayClientImpl.name);
   private readonly webhookSecret: string;
+  private readonly estSandbox: boolean;
 
   constructor(config: ConfigService) {
     const fedapayConfig = config.get<FedapayConfig>('fedapay')!;
     this.webhookSecret = fedapayConfig.webhookSecret;
+    this.estSandbox = fedapayConfig.env !== 'live';
 
     FedaPay.FedaPay.setApiKey(fedapayConfig.secretKey);
     FedaPay.FedaPay.setEnvironment(fedapayConfig.env);
@@ -162,6 +184,54 @@ export class FedapayClientImpl implements IFedapayClient {
     }
 
     return { token: token.token, urlPaiement: token.url };
+  }
+
+  async envoyerDemandePaiement(params: DemandePaiementParams): Promise<void> {
+    // Deux étapes séparées : tant que la demande n'est pas partie, une erreur
+    // est un échec certain ; ensuite, seul un refus explicite en est un.
+    const timeoutSignal = AbortSignal.timeout(TIMEOUT_MS);
+    const delaiDepasse = new Promise<never>((_, reject) =>
+      timeoutSignal.addEventListener('abort', () =>
+        reject(new Error('Timeout FedaPay envoyerDemandePaiement')),
+      ),
+    );
+
+    const instance = await Promise.race([
+      FedaPay.Transaction.retrieve(Number(params.idFedapay)),
+      delaiDepasse,
+    ]);
+    const { token } = await Promise.race([
+      instance.generateToken(),
+      delaiDepasse,
+    ]);
+
+    const mode = this.estSandbox ? MODE_SANDBOX : params.mode;
+    try {
+      await Promise.race([
+        instance.sendNowWithToken(mode, token, {
+          phone_number: {
+            number: numeroLocal(params.telephone, params.pays.indicatif),
+            country: params.pays.code,
+          },
+        }),
+        delaiDepasse,
+      ]);
+    } catch (err: unknown) {
+      const { httpStatus, errorMessage, errors } = err as ErreurHttpFedapay;
+      // Détail utile au diagnostic, sans numéro de téléphone.
+      const detail = JSON.stringify({ errorMessage, errors })
+        .replace(/\d{8,}/g, '[numéro]')
+        .slice(0, 500);
+      this.logger.error(
+        `FedaPay sendNow échoué (id=${params.idFedapay}, mode=${mode}, HTTP ${httpStatus ?? 'aucun'}) : ${(err as Error).message} ${detail}`,
+      );
+      if (httpStatus === 400 || httpStatus === 422) {
+        throw new PaiementRefuseError();
+      }
+      if (httpStatus && httpStatus < 500) throw err;
+      // Délai dépassé, réseau ou 5xx : la demande est peut-être partie. Le
+      // dépôt reste en attente, le webhook ou la relecture du statut trancheront.
+    }
   }
 
   async lireTransaction(idFedapay: string): Promise<TransactionFedapay> {

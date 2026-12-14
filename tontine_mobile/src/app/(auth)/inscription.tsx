@@ -1,18 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { BackHandler, StyleSheet, Text, View } from "react-native";
 import { Ecran } from "@/components/Ecran";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Champ } from "@/components/Champ";
 import { Bouton } from "@/components/Bouton";
 import { Icone } from "@/components/Icone";
 import { AcceptationConditions } from "@/components/AcceptationConditions";
+import { ChoixCodeRetrait } from "@/components/ChoixCodeRetrait";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
 import {
   LIB_AU_MOINS_8,
   LIB_BIENVENUE_PARMI_NOUS,
+  LIB_CODE_RETRAIT_TITRE,
+  LIB_CONTINUER,
   LIB_CREER_MON_COMPTE,
   LIB_CRITERE_8,
   LIB_CRITERE_CHIFFRE,
@@ -44,6 +47,10 @@ export default function Inscription() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [etape, setEtape] = useState<"formulaire" | "code">("formulaire");
+  // Gardé après un échec (numéro déjà pris, réseau) : le membre corrige le
+  // formulaire et renvoie, sans ressaisir deux fois son code.
+  const [codeChoisi, setCodeChoisi] = useState<string | null>(null);
   const [conditionsAcceptees, setConditionsAcceptees] = useState(false);
   const [erreurConditions, setErreurConditions] = useState(false);
   // Versions des textes affichés : envoyées au serveur avec l'inscription.
@@ -58,7 +65,17 @@ export default function Inscription() {
   const okChiffre = /\d/.test(password);
   const robuste = okLong && okLettre && okChiffre;
 
-  const soumettre = async () => {
+  // Bouton retour d'Android : du code vers le formulaire, sans le perdre.
+  useEffect(() => {
+    if (etape !== "code") return;
+    const abonnement = BackHandler.addEventListener("hardwareBackPress", () => {
+      setEtape("formulaire");
+      return true;
+    });
+    return () => abonnement.remove();
+  }, [etape]);
+
+  const soumettre = async (codeRetrait: string | null) => {
     setErreurNom(null);
     setErreurPhone(null);
     setErreurPassword(null);
@@ -71,13 +88,17 @@ export default function Inscription() {
     if (!robuste) { setErreurPassword(LIB_ERREUR_MOT_DE_PASSE); hapticErreur(); return; }
     if (!conditionsAcceptees) { setErreurConditions(true); hapticErreur(); return; }
     if (!versions) { afficher(LIB_ERREUR_DOCUMENTS_LEGAUX, "erreur"); void documents.refetch(); return; }
+    if (codeRetrait === null) { setEtape("code"); return; }
 
+    setCodeChoisi(codeRetrait);
     setEnvoi(true);
     try {
-      await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password, pays, versions });
+      await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password, codeRetrait, pays, versions });
       router.push("/choisir-mise");
     } catch (e) {
       const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_INSCRIPTION;
+      setEtape("formulaire");
+      if (e instanceof ErreurApi && e.statut === 400) setCodeChoisi(null);
       // 400 sur les conditions : les textes ont changé entre-temps → on recharge les nouveaux.
       if (e instanceof ErreurApi && e.statut === 400 && /conditions/i.test(e.message)) {
         void documents.refetch();
@@ -90,6 +111,19 @@ export default function Inscription() {
       setEnvoi(false);
     }
   };
+
+  if (etape === "code") {
+    return (
+      <Ecran>
+        <View style={styles.contenu}>
+          <BandeauRetour titre={LIB_CODE_RETRAIT_TITRE} onRetour={() => setEtape("formulaire")} />
+          <View style={styles.formulaire}>
+            <ChoixCodeRetrait onValide={(code) => void soumettre(code)} enCours={envoi} />
+          </View>
+        </View>
+      </Ecran>
+    );
+  }
 
   return (
     <Ecran>
@@ -113,7 +147,7 @@ export default function Inscription() {
 
           <AcceptationConditions coche={conditionsAcceptees} onChange={setConditionsAcceptees} enErreur={erreurConditions} />
 
-          <Bouton libelle={LIB_CREER_MON_COMPTE} chargement={envoi} desactive={!pays} onPress={soumettre} style={styles.bouton} />
+          <Bouton libelle={codeChoisi ? LIB_CREER_MON_COMPTE : LIB_CONTINUER} chargement={envoi} desactive={!pays} onPress={() => void soumettre(codeChoisi)} style={styles.bouton} />
         </View>
       </View>
     </Ecran>

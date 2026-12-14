@@ -14,7 +14,7 @@ import {
   rapport,
   transactions,
 } from "@/api";
-import type { DemandeRetraitEpargne, Regularite, VersionsAcceptees } from "@/api/types";
+import type { PaiementDemande, DemandeRetraitEpargne, Regularite, VersionsAcceptees } from "@/api/types";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
@@ -248,14 +248,31 @@ export function useMarquerLue() {
 }
 
 export function useDefinirCodeRetrait() {
+  const { modifierMembreLocal } = useAuth();
   return useMutation({
     mutationFn: (params: { password: string; codeRetrait: string }) => auth.definirCodeRetrait(params),
+    onSuccess: () => modifierMembreLocal({ codeRetraitDefini: true }),
   });
 }
 
 export function useChangerPassword() {
   return useMutation({
     mutationFn: (params: { ancienPassword: string; nouveauPassword: string }) => auth.changerPassword(params),
+  });
+}
+
+export function useDeconnecterAutresAppareils() {
+  return useMutation({ mutationFn: () => auth.deconnecterAutresAppareils() });
+}
+
+export function useModifierNom() {
+  const { membre, modifierMembreLocal } = useAuth();
+  return useMutation({
+    mutationFn: (nom: string) => {
+      if (!membre) throw new Error("Membre pas encore chargé.");
+      return auth.modifierNom(membre.id, nom);
+    },
+    onSuccess: (nom) => modifierMembreLocal({ nom }),
   });
 }
 
@@ -268,7 +285,8 @@ export function useVerifierCodeRetrait() {
 export function useLancerDepot() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: (jourIds: number[]) => depots.lancerDepot(jourIds),
+    mutationFn: ({ jourIds, paiement }: { jourIds: number[]; paiement?: PaiementDemande }) =>
+      depots.lancerDepot(jourIds, paiement),
     onSuccess: () => invalider(),
   });
 }
@@ -304,11 +322,15 @@ export function useEpargne(id: number | null) {
 export function useCreerEpargne() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: (params: {
+    mutationFn: ({
+      paiement,
+      ...params
+    }: {
       nom: string;
       montantInitial: number;
       objectifMontant: number;
-    }) => epargnes.creerEpargne(params),
+      paiement?: PaiementDemande;
+    }) => epargnes.creerEpargne(params, paiement),
     onSuccess: () => invalider(),
   });
 }
@@ -316,8 +338,8 @@ export function useCreerEpargne() {
 export function useAjouterDepotEpargne() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: ({ id, montant }: { id: number; montant: number }) =>
-      epargnes.ajouterDepotEpargne(id, montant),
+    mutationFn: ({ id, montant, paiement }: { id: number; montant: number; paiement?: PaiementDemande }) =>
+      epargnes.ajouterDepotEpargne(id, montant, paiement),
     onSuccess: () => invalider(),
   });
 }

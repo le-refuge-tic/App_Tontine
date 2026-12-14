@@ -8,8 +8,10 @@ import { EtatErreur } from "@/components/EtatErreur";
 import { Icone } from "@/components/Icone";
 import { theme } from "@/theme";
 import {
+  LIB_ANNULER_DEPOT,
   LIB_FERMER,
   LIB_PAIEMENT_ATTENTE_OPERATEUR,
+  LIB_PAIEMENT_DEMANDE_SUR,
   LIB_PAIEMENT_ECHEC_DEFAUT,
   LIB_PAIEMENT_REUSSI,
   LIB_PAIEMENT_REVENIR,
@@ -31,21 +33,42 @@ function EcranCentre({ children }: { children: ReactNode }) {
   );
 }
 
+function BoutonAnnulerDepot({ onAnnuler, enCours }: { onAnnuler: () => void; enCours: boolean }) {
+  return (
+    <Bouton
+      libelle={LIB_ANNULER_DEPOT}
+      variante="secondaire"
+      iconeGauche="close-outline"
+      onPress={onAnnuler}
+      chargement={enCours}
+      style={styles.boutonFin}
+    />
+  );
+}
+
 /** Attente : paiement à valider sur le téléphone, puis confirmation de l'opérateur. */
 export function EcranAttentePaiement({
   enAttentePaiement,
   transaction,
+  numeroPaiement = null,
+  onAnnuler,
+  annulationEnCours = false,
 }: {
   enAttentePaiement: boolean;
+  /** Paiement direct : numéro affiché qui a reçu la demande à valider. */
+  numeroPaiement?: string | null;
   transaction: Transaction | null;
+  onAnnuler: () => void;
+  annulationEnCours?: boolean;
 }) {
+  const surTelephone = enAttentePaiement || numeroPaiement !== null;
   return (
     <EcranCentre>
       <View style={styles.rondeAttente}>
-        <Icone nom={enAttentePaiement ? "phone-portrait-outline" : "time-outline"} taille={36} couleur={theme.couleurs.primaire} />
+        <Icone nom={surTelephone ? "phone-portrait-outline" : "time-outline"} taille={36} couleur={theme.couleurs.primaire} />
       </View>
       <Text style={[theme.typographie.titre2, styles.titre]} accessibilityLiveRegion="polite">
-        {enAttentePaiement ? LIB_PAIEMENT_VALIDER_TELEPHONE : LIB_PAIEMENT_VERIFICATION}
+        {surTelephone ? LIB_PAIEMENT_VALIDER_TELEPHONE : LIB_PAIEMENT_VERIFICATION}
       </Text>
       {transaction ? (
         <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
@@ -53,8 +76,13 @@ export function EcranAttentePaiement({
         </Text>
       ) : null}
       <Text style={[theme.typographie.corps2, styles.message]}>
-        {enAttentePaiement ? LIB_PAIEMENT_REVENIR : LIB_PAIEMENT_ATTENTE_OPERATEUR}
+        {numeroPaiement !== null
+          ? LIB_PAIEMENT_DEMANDE_SUR(numeroPaiement)
+          : enAttentePaiement
+            ? LIB_PAIEMENT_REVENIR
+            : LIB_PAIEMENT_ATTENTE_OPERATEUR}
       </Text>
+      <BoutonAnnulerDepot onAnnuler={onAnnuler} enCours={annulationEnCours} />
     </EcranCentre>
   );
 }
@@ -95,12 +123,15 @@ export function EcranSuccesPaiement({
 export function EcranDelaiPaiement({
   onVerifier,
   onRetour,
+  onAnnuler,
+  annulationEnCours = false,
   message = LIB_PAIEMENT_TIMEOUT_MSG,
   libelleRetour = LIB_RETOUR,
 }: {
-  /** Absent : pas de bouton « Vérifier à nouveau ». */
-  onVerifier?: () => void;
+  onVerifier: () => void;
   onRetour: () => void;
+  onAnnuler: () => void;
+  annulationEnCours?: boolean;
   message?: string;
   libelleRetour?: string;
 }) {
@@ -111,10 +142,9 @@ export function EcranDelaiPaiement({
       </View>
       <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_PAIEMENT_TIMEOUT}</Text>
       <Text style={[theme.typographie.corps2, styles.message]}>{message}</Text>
-      {onVerifier ? (
-        <Bouton libelle={LIB_VERIFIER_A_NOUVEAU} onPress={onVerifier} iconeGauche="refresh-outline" style={styles.boutonFin} />
-      ) : null}
-      <Bouton libelle={libelleRetour} variante={onVerifier ? "secondaire" : "primaire"} onPress={onRetour} />
+      <Bouton libelle={LIB_VERIFIER_A_NOUVEAU} onPress={onVerifier} iconeGauche="refresh-outline" style={styles.boutonFin} />
+      <Bouton libelle={libelleRetour} variante="secondaire" onPress={onRetour} />
+      <BoutonAnnulerDepot onAnnuler={onAnnuler} enCours={annulationEnCours} />
     </EcranCentre>
   );
 }

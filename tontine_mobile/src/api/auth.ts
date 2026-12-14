@@ -5,7 +5,7 @@ import { setJetons, effacerJetons } from "./jetons";
 import type { Membre, ResultatAuth, VersionsAcceptees } from "./types";
 
 /**
- * POST /auth/inscription — crée le membre dans le pays choisi, enregistre
+ * POST /auth/inscription — crée le membre et son code de retrait, enregistre
  * l'acceptation des textes légaux (versions lues), émet la paire de jetons.
  */
 export async function inscrire(
@@ -13,6 +13,7 @@ export async function inscrire(
     nom: string;
     phone: string;
     password: string;
+    codeRetrait: string;
     codePays: string;
   } & VersionsAcceptees,
 ): Promise<ResultatAuth> {
@@ -78,13 +79,36 @@ export async function accepterDocuments(versions: VersionsAcceptees): Promise<vo
   await requete<never>("/auth/accepter-documents", { method: "POST", body: versions });
 }
 
-/** POST /auth/changer-password — révoque tous les refresh tokens. */
+/** Nouveaux jetons renvoyés quand le serveur vient de fermer toutes les sessions. */
+type JetonsRenouveles = Pick<ResultatAuth, "accessToken" | "refreshToken">;
+
+/** POST /auth/changer-password — ferme les autres sessions, celle-ci reste ouverte. */
 export async function changerPassword(params: { ancienPassword: string; nouveauPassword: string }): Promise<void> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     return;
   }
-  await requete<never>("/auth/changer-password", { method: "POST", body: params });
+  const jetons = await requete<JetonsRenouveles>("/auth/changer-password", { method: "POST", body: params });
+  await setJetons(jetons.accessToken, jetons.refreshToken);
+}
+
+/** POST /auth/deconnecter-autres-appareils — ferme toutes les sessions sauf celle-ci. */
+export async function deconnecterAutresAppareils(): Promise<void> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return;
+  }
+  const jetons = await requete<JetonsRenouveles>("/auth/deconnecter-autres-appareils", { method: "POST" });
+  await setJetons(jetons.accessToken, jetons.refreshToken);
+}
+
+/** PATCH /membres/:id — change le nom, renvoie le nom enregistré. */
+export async function modifierNom(membreId: number, nom: string): Promise<string> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return nom;
+  }
+  return (await requete<Membre>(`/membres/${membreId}`, { method: "PATCH", body: { nom } })).nom;
 }
 
 /** POST /auth/code-retrait — définit ou change le code de retrait. */

@@ -37,6 +37,7 @@ import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { verrouPortefeuilleFaux } from '../portefeuille/verrou-portefeuille.faux';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 import {
@@ -595,6 +596,7 @@ describe('TransactionService.confirmerRetraitEpargne', () => {
       }),
     };
     const portefeuilleRepoMock = {
+      ...verrouPortefeuilleFaux,
       update: jest
         .fn()
         .mockImplementation((_w: unknown, v: Partial<Portefeuille>) => {

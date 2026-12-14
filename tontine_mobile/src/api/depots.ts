@@ -3,11 +3,11 @@ import { delaiDemo, cycleDemo } from "./fixtures";
 import { requete } from "./client";
 import { preparerTransactionDemo } from "./transactions";
 import { urlRetourPaiement } from "@/utils/paiement";
-import type { Transaction } from "./types";
+import type { PaiementDemande, Transaction } from "./types";
 
 export interface ResultatDepot {
   transaction: Transaction;
-  /** URL de paiement FedaPay à ouvrir dans le navigateur intégré. Null en démo ou double-clic. */
+  /** URL de paiement FedaPay à ouvrir dans le navigateur intégré. Null en paiement direct, en démo ou double-clic. */
   urlPaiement: string | null;
 }
 
@@ -21,7 +21,7 @@ export interface ResultatDepot {
  * Le serveur renvoie { transaction, urlPaiement }. `urlPaiement` peut être null
  * si une transaction en_attente identique a été réutilisée (anti-double-clic).
  */
-export async function lancerDepot(jourIds: number[] = []): Promise<ResultatDepot> {
+export async function lancerDepot(jourIds: number[] = [], paiement?: PaiementDemande): Promise<ResultatDepot> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     const montant = jourIds.length > 0
@@ -34,7 +34,10 @@ export async function lancerDepot(jourIds: number[] = []): Promise<ResultatDepot
   }
 
   // urlRetour : adresse de l'app à rouvrir après le paiement (retour automatique).
-  const body: { jourIds?: number[]; urlRetour: string } = { urlRetour: urlRetourPaiement() };
+  const body: { jourIds?: number[]; urlRetour: string } & Partial<PaiementDemande> = {
+    urlRetour: urlRetourPaiement(),
+    ...paiement,
+  };
   if (jourIds.length > 0) body.jourIds = jourIds;
 
   return requete<ResultatDepot>("/depots", {

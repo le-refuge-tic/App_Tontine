@@ -23,6 +23,7 @@ const ICONES_NOTIFICATION: Record<TypeNotification, NomIcone> = {
   rappel_paiement: "notifications-outline",
   retrait_effectue: "arrow-up-circle-outline",
   fin_cycle: "refresh-outline",
+  depot_confirme: "arrow-down-circle-outline",
 };
 
 export default function NotificationsEcran() {

@@ -124,7 +124,7 @@ export const LIB_ERREUR_OPERATIONS = "Impossible de charger les opérations.";
 export const LIB_NOTIFICATIONS = "Notifications";
 export const LIB_NOTIFICATIONS_NON_LUES = (n: number) =>
   n > 0 ? `Notifications, ${n} non lue${n > 1 ? "s" : ""}` : "Notifications";
-export const LIB_MON_PROFIL = "Mon profil";
+export const LIB_PARAMETRES = "Paramètres";
 
 // ── Retrait de cotisation ────────────────────────────────────────────────
 export const LIB_RETIRER = "Retirer";
@@ -183,10 +183,27 @@ export const LIB_PAIEMENT_VALIDER_TELEPHONE = "Validez le paiement sur votre té
 export const LIB_PAIEMENT_VERIFICATION = "Vérification en cours…";
 export const LIB_PAIEMENT_REVENIR = "Revenez dans l'app après avoir confirmé le paiement.";
 export const LIB_PAIEMENT_ATTENTE_OPERATEUR = "Nous attendons la confirmation de votre opérateur…";
+export const LIB_PAYER_AVEC = "Payer avec";
+export const LIB_CHOISIR_MOYEN_DEPOT = "Avec quel moyen voulez-vous payer ?";
+export const LIB_NUMERO_PAIEMENT = "Numéro qui paie";
+export const LIB_NUMERO_PAIEMENT_AIDE =
+  "Vous recevrez une demande de paiement sur ce numéro. Validez-la avec votre code Mobile Money.";
+export const LIB_ERREUR_NUMERO_PAIEMENT = "Saisissez le numéro Mobile Money qui paie.";
+export const LIB_PAIEMENT_DEMANDE_SUR = (numero: string) =>
+  `Confirmez la demande de paiement reçue au ${numero} avec votre code Mobile Money.`;
 export const LIB_PAIEMENT_REUSSI = "Paiement réussi";
 export const LIB_PAIEMENT_TIMEOUT = "Paiement en attente de confirmation";
 export const LIB_PAIEMENT_TIMEOUT_MSG =
   "Votre opérateur n'a pas encore confirmé le paiement. Réessayez dans quelques instants.";
+export const LIB_ANNULER_DEPOT = "Annuler le dépôt";
+export const LIB_ANNULER_DEPOT_TITRE = "Annuler ce dépôt ?";
+export const LIB_ANNULER_DEPOT_MESSAGE =
+  "Si vous avez déjà validé le paiement sur votre téléphone, votre argent sera quand même ajouté à votre compte.";
+export const LIB_CONTINUER_ATTENDRE = "Continuer d'attendre";
+export const LIB_DEPOT_ANNULE = "Dépôt annulé.";
+export const LIB_ANNULATION_DEJA_PAYE = "Votre paiement était déjà passé : il est bien pris en compte.";
+export const LIB_ANNULATION_PAIEMENT_RECU = "Votre paiement a été reçu, il est en cours d'enregistrement.";
+export const LIB_ERREUR_ANNULATION = "Impossible d'annuler pour le moment. Réessayez.";
 export const LIB_VERIFIER_A_NOUVEAU = "Vérifier à nouveau";
 export const LIB_PAIEMENT_ECHEC_DEFAUT = "Le paiement a échoué ou n'a pas été validé.";
 
@@ -321,7 +338,7 @@ export const LIB_ERREUR_NOM_PROJET = "Le nom doit comporter entre 2 et 100 carac
 export const LIB_ERREUR_OBJECTIF_OBLIGATOIRE = "L'objectif est obligatoire.";
 export const LIB_ERREUR_OBJECTIF_ENTIER = "L'objectif doit être un entier ≥ 1.";
 
-// ── Modifier / profil / notifications / démarrage ───────────────────────
+// ── Modifier / paramètres / notifications / démarrage ───────────────────────
 export const LIB_ENREGISTRER = "Enregistrer";
 export const LIB_ANNULER = "Annuler";
 export const LIB_DECONNEXION = "Déconnexion";
@@ -329,9 +346,9 @@ export const LIB_CONFIRMER_DECONNEXION = "Voulez-vous vraiment vous déconnecter
 export const LIB_SE_DECONNECTER = "Se déconnecter";
 export const LIB_MDP_MODIFIE = "Mot de passe modifié avec succès.";
 export const LIB_ERREUR_CHANGER_MDP = "Impossible de changer le mot de passe.";
-export const LIB_CODE_DEFINI = "Code de retrait défini.";
+export const LIB_CODE_DEFINI = "Code de retrait enregistré.";
 export const LIB_ERREUR_DEFINIR_CODE = "Impossible de définir le code.";
-export const LIB_DEFINIR_CODE_RETRAIT = "Définir / changer mon code de retrait";
+export const LIB_DEFINIR_CODE_RETRAIT = "Changer mon code de retrait";
 export const LIB_CHANGER_MON_MDP = "Changer mon mot de passe";
 export const LIB_VERSION = (version: string) => `Version ${version}`;
 export const LIB_CHANGER_LE_MDP = "Changer le mot de passe";
@@ -342,6 +359,36 @@ export const LIB_CONTINUER = "Continuer";
 export const LIB_CONFIRMER_MDP_CONTINUER = "Confirmez votre mot de passe pour continuer.";
 export const LIB_CHOISIR_CODE = "Choisissez un code à 4 chiffres";
 export const LIB_CODE_DEMANDE_RETRAIT = "Ce code sera demandé à chaque retrait.";
+export const LIB_CONFIRMER_CODE = "Confirmez votre code";
+export const LIB_CONFIRMER_CODE_SOUS_TITRE = "Saisissez le même code une deuxième fois.";
+export const LIB_CODE_TROP_SIMPLE = "Code trop facile à deviner. Évitez 1111 ou 1234.";
+export const LIB_CODES_DIFFERENTS = "Les deux codes sont différents. Recommencez.";
+export const LIB_CODE_MANQUANT_TITRE = "Créez votre code de retrait";
+export const LIB_CODE_MANQUANT_TEXTE = "Il protège votre argent : il sera demandé à chaque retrait.";
+export const LIB_SECTION_COMPTE = "Compte";
+export const LIB_MODIFIER_MON_NOM = "Modifier mon nom";
+export const LIB_NOM_MODIFIE = "Nom modifié.";
+export const LIB_ERREUR_CHANGER_NOM = "Impossible de modifier le nom.";
+export const LIB_NUMERO = "Numéro";
+export const LIB_MEMBRE_DEPUIS = "Membre depuis";
+export const LIB_SECTION_SECURITE = "Sécurité";
+export const LIB_AUTRES_APPAREILS = "Déconnecter mes autres appareils";
+export const LIB_AUTRES_APPAREILS_DESCRIPTION = "Utile si vous avez perdu un téléphone.";
+export const LIB_AUTRES_APPAREILS_CONFIRMER =
+  "Ce téléphone reste connecté. Les autres devront se reconnecter, au plus tard dans 15 minutes environ.";
+export const LIB_AUTRES_APPAREILS_FAIT = "Vos autres appareils vont être déconnectés.";
+export const LIB_ERREUR_AUTRES_APPAREILS = "Impossible de déconnecter les autres appareils.";
+export const LIB_DECONNECTER = "Déconnecter";
+export const LIB_SECTION_PREFERENCES = "Préférences";
+export const LIB_MASQUER_SOLDES_DESCRIPTION = "À l'ouverture de l'application. Touchez l'œil pour les voir.";
+export const LIB_VIBRATIONS = "Vibrations";
+export const LIB_VIBRATIONS_DESCRIPTION = "Légère vibration quand vous touchez un bouton.";
+export const LIB_MOYENS_PREFERES = "Moyens de paiement";
+export const LIB_MOYENS_PREFERES_NOTE =
+  "Proposés en premier. Si vous en utilisez un autre, c'est lui qui sera proposé la fois suivante.";
+export const LIB_MOYEN_PREFERE_DEPOT = "Pour les dépôts";
+export const LIB_MOYEN_PREFERE_RETRAIT = "Pour les retraits";
+export const LIB_SECTION_AIDE = "Aide et informations";
 export const LIB_ERREUR_NOTIFICATIONS = "Impossible de charger les notifications.";
 export const LIB_AUCUNE_NOTIFICATION = "Aucune notification";
 export const LIB_AUCUNE_NOTIFICATION_MSG = "Vos rappels et confirmations apparaîtront ici.";

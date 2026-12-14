@@ -25,6 +25,7 @@ import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { verrouPortefeuilleFaux } from '../portefeuille/verrou-portefeuille.faux';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import {
@@ -168,10 +169,17 @@ function fabriqueManager(
     ),
   };
   const ecritureRepoInternal = {
-    // Fonds de caisse du membre, ou argent des cycles non bouclés (CASE).
+    // Fonds de caisse verrouillés (`fondsCaisseVerrouilles`, CASE avec
+    // liberation_fonds) ou argent des cycles non bouclés (autre CASE).
     createQueryBuilder: jest.fn((): QbLecture =>
       fabriqueQbLecture((expr) => ({
-        total: String(expr.includes('CASE') ? penalisableTest : fondsCaisse),
+        total: String(
+          expr.includes('liberation_fonds')
+            ? fondsCaisse
+            : expr.includes('CASE')
+              ? penalisableTest
+              : fondsCaisse,
+        ),
       })),
     ),
   };
@@ -1049,6 +1057,7 @@ describe('TransactionService.confirmerRetrait', () => {
       createQueryBuilder: jest.fn().mockReturnValue(jourUpdateBuilder),
     };
     const portefeuilleRepoMock = {
+      ...verrouPortefeuilleFaux,
       update: jest.fn().mockResolvedValue(undefined),
     };
     const txInternalRepo = {

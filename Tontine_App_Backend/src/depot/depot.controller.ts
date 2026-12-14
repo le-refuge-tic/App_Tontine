@@ -15,7 +15,8 @@ export class DepotController {
     summary: 'Initier un dépôt Mobile Money via FedaPay',
     description:
       "Sans `jourIds` : paie le jour de cotisation d'aujourd'hui. " +
-      'Avec `jourIds` : rattrapage des jours fournis.',
+      'Avec `jourIds` : rattrapage des jours fournis. ' +
+      'Avec `moyenPaiementId` : demande de paiement envoyée sur le téléphone, sans page FedaPay.',
   })
   @Post()
   @HttpCode(HttpStatus.OK)

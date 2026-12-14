@@ -11,7 +11,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Note : `ALTER TYPE ... ADD VALUE` est irréversible dans PostgreSQL — le
  * `down` ne retire donc pas les valeurs ajoutées aux types enum.
  */
-export class CyclesJourAuJour1796400000000 implements MigrationInterface {
+export class CyclesJourAuJour1796600000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `ALTER TYPE "public"."cycles_statut_enum" ADD VALUE IF NOT EXISTS 'a_venir'`,

@@ -1,6 +1,7 @@
 import type {
   CreerPayoutParams,
   CreerTransactionParams,
+  DemandePaiementParams,
   IFedapayClient,
   PayoutFedapay,
   ResultatCreerPayout,
@@ -57,6 +58,8 @@ export class FedapayClientFaux implements IFedapayClient {
   ): Promise<ResultatCreerTransaction> {
     return { idFedapay: this._idFedapay, statut: 'pending' };
   }
+
+  async envoyerDemandePaiement(_p: DemandePaiementParams): Promise<void> {}
 
   // eslint-disable-next-line @typescript-eslint/require-await
   async genererLienPaiement(id: string): Promise<ResultatGenererLien> {

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import type { MoyenPaiement } from "@/api/types";
 import { LIB_MOBILE_MONEY } from "@/constants/libelles";
-import { enregistrerDernierMoyenRetrait, lireDernierMoyenRetrait } from "@/utils/preferencesLocales";
+import { enregistrerDernierMoyen, lireDernierMoyen, type UsageMoyen } from "@/utils/preferencesLocales";
 import { useAuth } from "./useAuth";
 
 /**
@@ -21,41 +22,63 @@ export function useMoyensPaiement() {
 }
 
 /**
- * Moyen de paiement choisi pour un retrait. Présélection : le dernier utilisé
- * sur ce téléphone par ce membre, sinon le premier de la liste.
- * Sans moyen connu, `moyenChoisi` est null : le serveur laisse alors FedaPay
- * détecter l'opérateur.
+ * Moyen de paiement choisi pour un retrait. Sans moyen connu, `moyenChoisi`
+ * est null : le serveur laisse alors FedaPay détecter l'opérateur.
  */
 export function useMoyenRetrait() {
+  return useMoyenMemorise("retrait", useMoyensPaiement().retrait);
+}
+
+/** Moyen de paiement choisi pour un dépôt. */
+export function useMoyenDepot() {
+  return useMoyenMemorise("depot", useMoyensPaiement().collecte);
+}
+
+/**
+ * Choix d'un moyen parmi `moyens`. Présélection : le dernier utilisé sur ce
+ * téléphone par ce membre pour cette opération, sinon le premier de la liste.
+ */
+function useMoyenMemorise(usage: UsageMoyen, moyens: MoyenPaiement[]) {
   const { membre } = useAuth();
-  const { retrait } = useMoyensPaiement();
   const [idChoisi, setIdChoisi] = useState<number | null>(null);
   const [dernierId, setDernierId] = useState<number | null>(null);
   const membreId = membre?.id ?? null;
 
-  useEffect(() => {
-    if (membreId === null) return;
-    let actif = true;
-    void lireDernierMoyenRetrait(membreId).then((id) => {
-      if (actif) setDernierId(id);
-    });
-    return () => {
-      actif = false;
-    };
-  }, [membreId]);
+  // Relu à chaque retour sur l'écran : les onglets restent montés, et le moyen a
+  // pu changer ailleurs (Paramètres, dépôt sur un projet). Il remplace alors un
+  // choix fait plus tôt sur cet écran.
+  useFocusEffect(
+    useCallback(() => {
+      if (membreId === null) return;
+      let actif = true;
+      void lireDernierMoyen(usage, membreId).then((id) => {
+        if (!actif || id === dernierId) return;
+        setDernierId(id);
+        setIdChoisi(null);
+      });
+      return () => {
+        actif = false;
+      };
+    }, [usage, membreId, dernierId]),
+  );
 
   const moyenChoisi: MoyenPaiement | null =
-    retrait.find((m) => m.id === idChoisi) ?? retrait.find((m) => m.id === dernierId) ?? retrait[0] ?? null;
+    moyens.find((m) => m.id === idChoisi) ?? moyens.find((m) => m.id === dernierId) ?? moyens[0] ?? null;
 
   return {
-    moyens: retrait,
+    moyens,
     moyenChoisi,
     choisir: setIdChoisi,
+    /** Page Paramètres : choisit et retient le moyen sans attendre une opération. */
+    choisirParDefaut: (id: number) => {
+      setIdChoisi(id);
+      if (membreId !== null) enregistrerDernierMoyen(usage, membreId, id);
+    },
     /** Nom affiché dans les textes (« Retirer vers … »). */
     nomMoyen: moyenChoisi?.libelle ?? LIB_MOBILE_MONEY,
-    /** À appeler quand le retrait est envoyé : retient le moyen pour la prochaine fois. */
+    /** À appeler quand l'opération est envoyée : retient le moyen pour la prochaine fois. */
     memoriser: () => {
-      if (membreId !== null && moyenChoisi) enregistrerDernierMoyenRetrait(membreId, moyenChoisi.id);
+      if (membreId !== null && moyenChoisi) enregistrerDernierMoyen(usage, membreId, moyenChoisi.id);
     },
   };
 }

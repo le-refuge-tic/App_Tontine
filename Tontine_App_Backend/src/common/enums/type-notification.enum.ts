@@ -9,4 +9,6 @@ export enum TypeNotification {
   RETRAIT_EFFECTUE = 'retrait_effectue',
   /** Rappel avant la fin du cycle : commencer un nouveau cycle ? */
   FIN_CYCLE = 'fin_cycle',
+  /** Dépôt payé après avoir été refusé ou annulé dans l'application. */
+  DEPOT_CONFIRME = 'depot_confirme',
 }

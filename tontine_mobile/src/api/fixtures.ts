@@ -18,6 +18,7 @@ import type {
   Portefeuille,
   Souscription,
   StatutJourCotisation,
+  StatutTransaction,
   TableauDeBord,
   Transaction,
 } from "./types";
@@ -96,6 +97,7 @@ export const membreDemo: Membre = {
   dateInscription: "2025-09-03T08:15:00Z",
   codePays: "BJ",
   pays: paysDemo[0],
+  codeRetraitDefini: true,
 };
 
 // ── Règles de la mise (GET /souscriptions/regles) ──────────────────────────
@@ -268,7 +270,7 @@ export const notificationsDemo: Notification[] = [
   {
     id: 2,
     type: "rappel_paiement",
-    message: "Vous avez 9 jours de cotisation en retard. Rattrapez-les quand vous voulez.",
+    message: "Vous avez 9 jours de cotisation en retard dans ce cycle. Payez-les avant la fin du cycle.",
     lue: false,
     date: "2026-11-10T18:00:00Z",
   },
@@ -285,14 +287,14 @@ export const notificationsDemo: Notification[] = [
 // Magasin d'état simple pour simuler la transition en_attente -> reussi.
 const etatsTransactions = new Map<
   number,
-  { tentatives: number; montant: number; type: "depot" | "retrait" }
+  { tentatives: number; montant: number; type: "depot" | "retrait"; annulee?: boolean }
 >();
 
 function fabriqueTransaction(
   id: number,
   montant: number,
   type: "depot" | "retrait",
-  statut: "en_attente" | "reussi" | "echoue",
+  statut: StatutTransaction,
 ): Transaction {
   return {
     id,
@@ -316,10 +318,19 @@ export function enregistrerTransactionDemo(
   return fabriqueTransaction(id, montant, type, "en_attente");
 }
 
+/** Annule une transaction démo encore en attente ; renvoie son état réel. */
+export function annulerTransactionDemo(id: number): Transaction | null {
+  const etat = etatsTransactions.get(id);
+  if (!etat) return null;
+  if (etat.tentatives < 2) etat.annulee = true;
+  return fabriqueTransaction(id, etat.montant, etat.type, etat.annulee ? "annule" : "reussi");
+}
+
 /** Renvoie le prochain état de la transaction démo (en_attente puis reussi). */
 export function prochaineTransactionDemo(id: number): Transaction | null {
   const etat = etatsTransactions.get(id);
   if (!etat) return null;
+  if (etat.annulee) return fabriqueTransaction(id, etat.montant, etat.type, "annule");
   etat.tentatives += 1;
   etatsTransactions.set(id, etat);
   return fabriqueTransaction(id, etat.montant, etat.type, etat.tentatives >= 2 ? "reussi" : "en_attente");

@@ -25,6 +25,7 @@ import { ConfigService } from '@nestjs/config';
 import { EpargneService } from './epargne.service';
 import { TransactionService } from '../transaction/transaction.service';
 import { FedapayClientFaux } from '../fedapay/fedapay-client.faux';
+import { PaiementRefuseError } from '../fedapay/paiement-direct';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { NotificationService } from '../notification/notification.service';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
@@ -32,6 +33,7 @@ import { Epargne } from './entities/epargne.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { verrouPortefeuilleFaux } from '../portefeuille/verrou-portefeuille.faux';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { WebhookFedapayService } from '../webhook-fedapay/webhook-fedapay.service';
 import { WebhookFedapay } from '../webhook-fedapay/entities/webhook-fedapay.entity';
@@ -92,6 +94,9 @@ describe('EpargneService', () => {
     create: jest.Mock;
     save: jest.Mock;
     find: jest.Mock;
+    findOne: jest.Mock;
+    update: jest.Mock;
+    manager: { transaction: (f: (m: unknown) => unknown) => unknown };
   };
   let membreRepoMock: { findOneBy: jest.Mock };
   let parametresMock: { getNumber: jest.Mock };
@@ -120,6 +125,21 @@ describe('EpargneService', () => {
         }),
       ),
       find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      manager: {
+        transaction: (f) =>
+          f({
+            getRepository: (entite: { name: string }) =>
+              (
+                ({
+                  Transaction: txRepoMock,
+                  Portefeuille: verrouPortefeuilleFaux,
+                  Epargne: epargneRepoMock,
+                }) as Record<string, unknown>
+              )[entite.name],
+          }),
+      },
     };
     membreRepoMock = {
       findOneBy: jest.fn().mockResolvedValue(fabriqueMembre()),
@@ -158,6 +178,61 @@ describe('EpargneService', () => {
   });
 
   // ─── Création + dépôt initial ─────────────────────────────────────────────
+
+  it('création avec moyen de paiement : demande directe, sans page', async () => {
+    const demande = jest.spyOn(fedapayFaux, 'envoyerDemandePaiement');
+    const { urlPaiement } = await service.creer(1, {
+      montantInitial: 5000,
+      nom: 'Achat moto',
+      objectifMontant: 50000,
+      moyenPaiementId: 1,
+      telephonePaiement: '0197000001',
+    });
+    expect(urlPaiement).toBeNull();
+    expect(demande.mock.calls[0][0].telephone).toBe('2290197000001');
+  });
+
+  it('demande refusée à la création : projet renvoyé à 0, transaction ECHOUE', async () => {
+    jest
+      .spyOn(fedapayFaux, 'envoyerDemandePaiement')
+      .mockRejectedValue(new PaiementRefuseError());
+    const { epargne, transaction } = await service.creer(1, {
+      montantInitial: 5000,
+      nom: 'Achat moto',
+      objectifMontant: 50000,
+      moyenPaiementId: 1,
+    });
+    expect(epargne.montant).toBe(0);
+    expect(transaction.statut).toBe(StatutTransaction.ECHOUE);
+  });
+
+  it('demande refusée sur un dépôt additionnel : 422', async () => {
+    epargneRepoMock.findOne.mockResolvedValue({
+      id: 1,
+      montant: 0,
+      statut: StatutEpargne.ACTIVE,
+      membre: { id: 1 },
+    });
+    jest
+      .spyOn(fedapayFaux, 'envoyerDemandePaiement')
+      .mockRejectedValue(new PaiementRefuseError());
+    await expect(
+      service.ajouterDepot(1, 1, { montant: 600, moyenPaiementId: 1 }),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  it('création avec numéro de paiement invalide : 400, aucun projet créé', async () => {
+    await expect(
+      service.creer(1, {
+        montantInitial: 5000,
+        nom: 'Achat moto',
+        objectifMontant: 50000,
+        moyenPaiementId: 1,
+        telephonePaiement: '123',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(epargneRepoMock.save).not.toHaveBeenCalled();
+  });
 
   it('création sans dateEcheance : OK (ignorée silencieusement)', async () => {
     const { epargne, transaction, urlPaiement } = await service.creer(1, {
@@ -254,12 +329,6 @@ describe('EpargneService', () => {
     jest
       .spyOn(fedapayFaux, 'creerTransaction')
       .mockRejectedValue(new Error('Réseau KO'));
-    const saved: Transaction[] = [];
-    txRepoMock.save = jest.fn().mockImplementation((t: Transaction) => {
-      const out = { ...t, id: 100 };
-      saved.push(out);
-      return Promise.resolve(out);
-    });
     await expect(
       service.creer(1, {
         montantInitial: 5000,
@@ -267,7 +336,10 @@ describe('EpargneService', () => {
         objectifMontant: 10000,
       }),
     ).rejects.toThrow(ServiceUnavailableException);
-    expect(saved.some((t) => t.statut === StatutTransaction.ECHOUE)).toBe(true);
+    expect(txRepoMock.update).toHaveBeenLastCalledWith(
+      { id: 100, statut: StatutTransaction.EN_ATTENTE },
+      { statut: StatutTransaction.ECHOUE },
+    );
   });
 
   it('anti double-clic : renvoie la transaction existante (< 10 min, même objectif)', async () => {
@@ -927,6 +999,7 @@ describe('TransactionService.confirmerDepotEpargne', () => {
       }),
     };
     const portefeuilleRepoMock = {
+      ...verrouPortefeuilleFaux,
       update: jest
         .fn()
         .mockImplementation((_w: unknown, v: Partial<Portefeuille>) => {

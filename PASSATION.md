@@ -4,6 +4,41 @@
 
 ---
 
+## Session du 14/12/2026 (suite 7) — fusion de `main` dans la PR #1
+
+Pédro avait poussé 5 commits sur `main` (paiement intégré, intégrité et
+annulation des dépôts, clé d'idempotence, code de retrait à l'inscription,
+page Paramètres, `ETUDE_OTP.md`) pendant que la PR #1 (cycles + score) était
+ouverte. Fusion de `origin/main` dans `feat/score-fiabilite` (accord de Pédro).
+
+### Décisions de fusion
+- **Le travail de Pédro est gardé partout** : annulation de dépôt (la note
+  « abandonné » de `CLAUDE.md` est retirée), formulaire de paiement,
+  `useSuiviPaiement`, `usePaiementDepot`, page Paramètres.
+- **Migrations renumérotées** (même numéros que celles de Pédro) :
+  `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
+  (avant : 1796400000000 et 1796500000000). Base locale du PC : lignes de la
+  table `migrations` renommées, puis `AnnulationDepot` et `CleIdempotenceDepot`
+  exécutées.
+- `cotiser.tsx` : version de Pédro (formulaire de paiement, suivi) + paiement
+  en avance, « tout le reste du cycle », cycle bouclé, pas de cycle.
+- `profil.tsx` supprimé (Pédro) : la carte du score est dans `parametres.tsx`.
+- Notifications : `fin_cycle` (cycles) et `depot_confirme` (Pédro) ensemble.
+- Fonds de caisse : la règle de Pédro (`fondsCaisseVerrouilles`, lié à un seul
+  cycle) est gardée ; le faux QueryBuilder des tests de retrait a été adapté.
+
+### Vérifications (sorties réelles)
+- Backend : `tsc` → exit 0 ; `eslint src test` → exit 0 ; `npx jest` →
+  **27 suites, 492 tests passés**. `npm run test:integrite` **non lancé** :
+  Docker n'est pas disponible sur ce PC.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+
+### Sur Neon (à faire)
+`npm run migration:run` exécutera `CyclesJourAuJour` puis `ScoreFiabilite`
+(celles de Pédro y sont déjà), puis `npm run seed`.
+
+---
+
 ## Session du 14/12/2026 (suite) — score de fiabilité (CODÉ, PR)
 
 ### Contexte
@@ -202,6 +237,304 @@ le lot 2 mobile casserait l'écran Cotiser de l'APK. Déployer les deux ensemble
    après un retrait sur cycle bouclé), rappels (autorisation demandée, puis
    notification à 9 h à J-5 / J-2 ; toucher → écran Nouveau cycle).
 5. Déployer backend + nouvelle APK **ensemble**, puis commit par Pédro.
+## Session du 14/12/2026 (suite 6) — étude OTP, code de retrait, Paramètres (CODÉ, non commité)
+
+- Étude OTP : `ETUDE_OTP.md`. Pédro veut WhatsApp, en commençant par le mode test.
+- Dépôt 5 (FedaPay 561620) toujours `en_attente` sur Neon ; dépôt 2 passé à `echoue`.
+- Règles à respecter : `CLAUDE.md`, section « Code de retrait à l'inscription ».
+
+### Bugs corrigés
+1. Mauvais code de retrait compté **deux fois** (401 → l'app renvoyait la requête)
+   → 403.
+2. Changer son mot de passe fermait aussi la session du téléphone utilisé.
+3. Un membre pouvait changer son numéro par l'API, sans contrôle → admin seulement,
+   format et unicité vérifiés.
+4. Essais de mot de passe non limités sur « changer le code » et « changer le mot
+   de passe » → même compteur que la connexion.
+5. Inscription avec un numéro déjà pris : aucun message prévu → 409 clair.
+Vus à la lecture ; les corrections sont vérifiées, les bugs d'origine n'ont pas été rejoués.
+
+### Mobile
+- Moyen de paiement préféré relu à chaque retour sur l'écran (`useFocusEffect`).
+- « Masquer les soldes » règle l'état à l'ouverture ; l'œil reste disponible.
+- `LigneMenu` supprimé (remplacé par `GroupeReglages`).
+
+### Vérifications (sorties réelles)
+- `npm test` → 25 suites, **449 passés** ; `npm run test:integrite` → **21 passés** ;
+  eslint, tsc → OK. Mobile : tsc, lint, `expo export` Android → OK.
+- 21 appels réels sur un serveur local et une base jetable : OK.
+- Parcours dans un navigateur (base jetable) : inscription, code trop simple, codes
+  différents, Paramètres, changement de nom et de code, membre sans code : OK.
+- **Pas testé** : sur téléphone (vibrations, bouton retour d'Android).
+- Pendant ces essais, une inscription fictive est partie par erreur vers Render
+  (adresse du `.env`) : refusée (400), aucun compte créé.
+
+### Par où reprendre
+1. Commit + push, attendre Render, **puis** l'app : l'ancien serveur refuse
+   `codeRetrait` (400), et l'ancienne APK ne peut plus inscrire de membre. Pas de migration.
+2. Tester sur téléphone, puis nouvelle APK.
+3. Pédro crée l'application Meta de test ; Claude présente le plan OTP.
+
+---
+
+## Session du 14/12/2026 (suite 5) — doublons à la création et fonds de caisse (CODÉ, commité `5741020`, déployé)
+
+Pédro : « tous les cas sont-ils gérés ? ». Vérification → **non**, 2 bugs reproduits.
+
+### 1. Dépôts en double à la création (réveil de Render, double appui)
+- L'app abandonne après 20 s, Render met ~50 s à se réveiller : le membre
+  réappuie, les demandes arrivent ensemble. Résultat reproduit : 3 demandes → 3
+  dépôts, 3 demandes de paiement, 3 projets.
+- Correction : création sous le verrou du membre + clé d'idempotence (migration
+  `1796500000000-CleIdempotenceDepot`). La clé couvre aussi « payé, mais réponse
+  perdue, puis réessai ». Elle est gardée sur erreur réseau ou 5xx, abandonnée sur
+  réponse ou 4xx, au bout de 10 min, ou si la saisie change.
+- **Changement** : annuler alors que FedaPay est injoignable est refusé (503).
+- Vérifications automatiques élargies : 30 jours (en attente), 7 jours (fermés).
+
+### 2. Fonds de caisse compté deux fois après un retrait total
+- Mise 500, 3 jours payés, retrait total, 3 jours repayés : retirable 500 au lieu
+  de 1 000. Corrigé par `fondsCaisseVerrouilles` (3 calculs remplacés par un).
+- Retrait partiel : vérifié, était déjà juste.
+
+### Vérifications (sorties réelles)
+- `npm test` → 23 suites, **422 passés** ; `npm run test:integrite` → **21 passés**
+  (4 fois de suite) ; eslint, tsc → exit 0. Mobile : tsc, lint, export → OK.
+- **Pas testé** : vrai FedaPay, téléphone, migrations sur Neon.
+
+### Reste possible (accepté)
+- Le membre annule, relance, puis valide **les deux** demandes sur son téléphone :
+  deux débits, tous deux crédités. Piste : `DELETE` chez FedaPay, à tester en sandbox.
+- Projet : relancer un autre montant, ou le même après 10 min, crée un 2e dépôt.
+
+### Par où reprendre
+Vérifié le 14/12 à 12 h : commité et poussé, 2 migrations exécutées sur Neon,
+Render fait tourner le nouveau code (route `annuler` et `cleIdempotence` présentes).
+`npm test` → 422 passés ; eslint, tsc, lint mobile → OK.
+**Reste : les tests sur téléphone** (voir suite 4, « Par où reprendre », point 2).
+
+---
+
+## Session du 14/12/2026 (suite 4) — intégrité des dépôts et annulation (CODÉ, commité `5741020`, déployé)
+
+Pédro a laissé Claude décider (« fais ce que tu penses être juste », en
+garantissant l'intégrité des dépôts).
+
+### Bugs reproduits sur un vrai PostgreSQL 18, puis corrigés
+1. Dépôt refusé puis payé au 2e essai : jamais crédité.
+2. 3 dépôts de 500 confirmés en même temps : solde 1 000 au lieu de 1 500.
+3. Projet, 1 000 + 2 000 + 3 000 en même temps : 1 000 au lieu de 6 000.
+Cause de 2 et 3 : le verrou portait sur la transaction, pas sur le membre. Le
+fonds de caisse pouvait aussi être prélevé deux fois.
+
+### Backend
+- `transaction.service.ts` : `confirmer` (dépôts `echoue`/`annule` acceptés,
+  verrou du portefeuille, notification tardive dans un point de sauvegarde),
+  `annuler`, `synchroniserAvecFedapay` (remplace `confirmerSiPaye`),
+  `fermerDepot`, `verifierDepotsFermes`, `echouer` conditionnel, projet rouvert.
+- Webhook : `transaction.expired` (refus) et `transaction.transferred` (payé).
+- `depot.service.ts` : dépôt en attente sur les mêmes jours toujours renvoyé.
+- Migration `1796400000000-AnnulationDepot` : `annule` et `depot_confirme`.
+- Tests : `test/depots.integrite-spec.ts`, `test/jest-integrite.json`,
+  `portefeuille/verrou-portefeuille.faux.ts`.
+
+### Mobile
+- `useSuiviPaiement` remplace le suivi copié dans `cotiser`, `projets/nouveau`,
+  `projets/[id]/deposer`. Bouton « Annuler le dépôt » (avec confirmation) pendant
+  l'attente et après le délai ; « Vérifier à nouveau » sur les 3 écrans.
+- Nouveau projet annulé → écran « projet créé à 0 » + Déposer.
+- Pas d'affichage « Annulé » dans un historique : aucun écran ne liste les
+  transactions (le rapport lit le grand livre, sans les dépôts annulés).
+
+### Vérifications (sorties réelles)
+- `npm test` → 23 suites, **418 tests passés** ; `npm run test:integrite` →
+  **13 passés** ; `npx eslint src test` et `tsc` → exit 0.
+- Mobile : `npx tsc --noEmit`, `npm run lint` → exit 0 ; `npx expo export` OK.
+- Serveur lancé sur la base jetable, route d'annulation : sans jeton 401, autre
+  membre 404, propriétaire → `annule`, 2e appel → `annule`, retrait 409.
+- **Pas testé** : avec le vrai FedaPay, ni sur téléphone. Migration pas lancée sur Neon.
+
+### Par où reprendre
+1. `npm run migration:run` (Neon), **puis** commit + push, Render, puis Expo.
+2. Tests : annuler pendant l'attente ; annuler puis relancer ; dépôt refusé puis réussi.
+3. Regarder le dépôt 5 (voir suite 3).
+
+### Limites et points trouvés, non traités
+- Dépôt en attente sur le jour A, puis sélection A + B : toujours 409. Il faut
+  relancer A seul pour pouvoir l'annuler.
+
+---
+
+## Session du 14/12/2026 (suite 3) — vérification automatique des dépôts (CODÉ, commité `5f65770`)
+
+- **Paiement direct testé par Pédro dans Expo Go : ça marche** (dépôts 9 à 12
+  `reussi`, dépôt 8 refusé → `echoue`). `momo_test` est le bon mode en sandbox.
+  Commité : `16b9858`.
+- Problème : dépôts 4, 5 et 6 (faits pendant la panne du webhook) payés chez
+  FedaPay d'après Pédro, mais toujours `en_attente`. `findOneAJour` ne joue que
+  si l'app demande ce dépôt précis ; l'écran d'attente quitté, plus personne ne
+  le demande.
+- Correction : `TransactionService.verifierDepotsEnAttente`, toutes les
+  5 minutes **et au démarrage du serveur** (Render s'endort : la tâche ne tourne
+  pas pendant ce temps). Dépôts `en_attente` de 2 min à 7 jours, 100 au plus.
+  Pas de migration.
+- `npm test` → 23 suites, **402 tests passés** (3 nouveaux) ;
+  `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- Vérifié en base le 14/12 : 4 et 6 sont `reussi` ; **5 (FedaPay 561620) est
+  toujours `en_attente`**, cause inconnue : regarder son statut chez FedaPay et
+  les logs Render (« Vérification FedaPay impossible pour la transaction 5 »).
+- Reste : dépôt expiré chez FedaPay (`expired`, ex. dépôt 2) → toujours
+  `en_attente` ; à traiter avec « Annuler le dépôt ».
+
+---
+
+## Session du 14/12/2026 (suite 2) — paiement direct, serveur + app (CODÉ, commité `16b9858`, testé)
+
+Plan accepté par Pédro : formulaire de paiement dans l'app, sans page FedaPay,
+numéro modifiable (choix A). Serveur d'abord, essai sur Render, écrans ensuite.
+Les secrets FedaPay ne sont que sur Render : tout essai réel passe par Render.
+
+### Fonctionnement
+- `POST /depots`, `POST /epargnes`, `POST /epargnes/:id/depots` acceptent
+  `moyenPaiementId` et `telephonePaiement` (`common/dto/paiement-depot.dto.ts`).
+  Avec un moyen : demande envoyée sur le téléphone, `urlPaiement` null,
+  `transactions.moyen_paiement_id` rempli. Sans moyen : page FedaPay, inchangé.
+- `src/fedapay/paiement-direct.ts` (vérifications, choix du mode de paiement) ;
+  `envoyerDemandePaiement` dans le client FedaPay ; `PaysService.moyenDeCollecte`.
+- Refus FedaPay (HTTP 400/422) → dépôt `echoue`, réponse 422. Réponse inconnue
+  (délai, réseau, 5xx) → le dépôt **reste `en_attente`** : la demande est
+  peut-être partie ; webhook ou `findOneAJour` trancheront.
+- Sandbox : mode `momo_test` à la place de l'opérateur ; numéros de test de
+  8 chiffres acceptés (refusés en réel).
+- `normaliserPhone`/`estPhoneValide` déplacées dans `common/utils/telephone.util.ts`.
+- Création de projet dont le paiement ne peut pas être lancé : le serveur
+  renvoie le projet (à 0) et la transaction `echoue` au lieu d'une erreur, pour
+  éviter un projet créé en double. (`creerTransaction` KO → toujours 503.)
+- Pas de migration.
+
+### App (ajoutée le même jour : Pédro préfère tester dans Expo, pas Swagger)
+- `components/FormulairePaiement.tsx` (opérateur + numéro) et
+  `hooks/usePaiementDepot.ts`, utilisés par `cotiser`, `projets/nouveau` et
+  `projets/[id]/deposer`, au-dessus du bouton de paiement.
+- Numéro du compte prérempli, modifiable. Contrôle local : 8 chiffres minimum
+  (numéros de test FedaPay) ; le format exact est contrôlé par le serveur.
+- Dernier moyen de dépôt gardé sur le téléphone (`tontine_moyen_depot_<id>`).
+- Attente : « Validez le paiement sur votre téléphone », avec le numéro.
+- Pays pas encore chargé → page FedaPay, comme avant.
+- Nouveau projet : paiement échoué → écran « projet créé à 0 » avec bouton
+  Déposer (avant : le formulaire revenait, risque de 2e projet).
+
+### Vérifications (sorties réelles)
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+- `npm test` → 23 suites, **399 tests passés** (25 nouveaux) ; `npx eslint src test`
+  → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- **Pas encore essayé avec FedaPay** (à faire sur Render).
+
+### Limites connues
+- Anti double-clic : même dépôt relancé avant 10 min alors que le premier est
+  `en_attente` → pas de nouvelle demande, même avec un autre numéro. Réglé par
+  le futur bouton « Annuler ».
+- Le bug de `confirmer` sur une transaction `echoue` n'est toujours pas corrigé.
+
+### Par où reprendre
+1. Commit + push, **Render déployé d'abord** (l'ancien serveur refuse les
+   nouveaux champs avec une erreur 400), puis essai dans Expo Go : 64000001
+   (réussite), puis un autre numéro (échec). En cas d'erreur : logs Render
+   `FedaPay sendNow échoué`.
+2. Si c'est bon : nouvelle APK, puis « Annuler le dépôt ».
+
+---
+
+## Session du 14/12/2026 (suite) — « vérification en cours » sans fin (CODÉ, commité `44d4720`, déployé)
+
+Signalé par Pédro : après un paiement, l'app reste sur « vérification », et le
+retour dans l'app ne marche pas, même avec le bouton.
+
+### 1. Confirmation bloquée : cause trouvée, filet codé
+- Base Neon : les dépôts 4 et 5 (FedaPay 561618 et 561620, 14/12 vers 9 h 40)
+  sont `en_attente` et **aucun webhook** n'est enregistré pour eux, même pas
+  `transaction.created`. Dernier webhook enregistré : 13/12 à 12 h 44.
+- **Confirmé par Pédro** : le webhook était désactivé chez FedaPay (sa doc :
+  désactivation automatique après 10 échecs). Réactivé, les paiements sont de
+  nouveau confirmés.
+- Correction : `TransactionService.findOneAJour`, utilisé par
+  `GET /transactions/:id`. Dépôt `en_attente` → lecture du statut FedaPay ;
+  `approved`/`transferred` → `confirmer`. Refus non traité (le client peut
+  retenter). FedaPay injoignable → reste en attente. Pas de migration.
+- Limite : ne joue que si quelqu'un demande le statut. Le webhook reste à réparer.
+- `transaction.expired` est bien envoyé par FedaPay (reçu 2 fois) mais le
+  serveur l'ignore : le dépôt reste `en_attente` (dépôt 2). À traiter avec
+  l'annulation.
+- `npm test` → 21 suites, **374 tests passés** (12 nouveaux) ;
+  `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+
+### 2. Retour dans l'app : cause PAS encore confirmée
+- La page de retour de Render est à jour et son lien est correct.
+- Pédro teste dans Expo Go, APK supprimée : toucher « Revenir dans
+  l'application » ne fait **rien**.
+- Piste `exps://` **écartée** : le manifeste Android d'Expo Go (branche sdk-58)
+  déclare bien `exp` et `exps`. Trace `[RETOUR PAIEMENT]` toujours pas reçue.
+- **Proposition (changement de plan, accord de Pédro attendu)** : ouvrir la page
+  FedaPay dans l'app (`react-native-webview`) et fermer l'écran dès que la page
+  `/api/v1/paiement/retour` s'ouvre. Plus aucun lien profond ; même
+  comportement dans Expo Go et l'APK. Nouveau module → nouvelle build EAS.
+
+### 3. Idée de Pédro : payer par un formulaire dans l'app (PLAN, accord attendu)
+Remplace la proposition WebView ; la redirection est laissée de côté.
+- Possible d'après la doc FedaPay (« No-Redirect », lue le 14/12/2026) : créer
+  la transaction, puis SDK `sendNow(mode, { phone_number })`. Le membre valide
+  sur son téléphone ; statut par webhook + `findOneAJour`.
+- Modes : BJ `mtn_open`, `moov`, `sbin` ; TG `moov_tg`, `togocel` ; CI `mtn_ci`
+  seulement. Ce sont les codes déjà dans `moyens_paiement`. Pas de carte bancaire.
+- Sandbox : mode unique `momo_test` ; réussite avec 64000001 ou 66000001, échec
+  avec les autres numéros.
+- Flou dans la doc : format du numéro, activation du compte, validation
+  USSD/OTP, délai → **essai sandbox avant de coder les écrans**.
+- À vérifier un jour : la doc liste maintenant des payouts `moov_ci`, `wave_ci`,
+  `orange_ci`, `wave_sn`, `orange_sn` (notre note du 11/12 disait non).
+
+### Par où reprendre
+1. Commit + push, redéploiement Render, puis `GET /transactions/4` et
+   `/transactions/5` dans Swagger (admin) : doivent passer à `reussi` si payés.
+2. Vérifier le webhook dans le tableau de bord FedaPay sandbox + logs Render.
+3. Trace de l'adresse de retour → corriger le lien.
+
+---
+
+## Session du 14/12/2026 — annulation d'un dépôt : vérifications (rien codé)
+
+### État
+- Tout ce qui est marqué « non commité » dans les sessions du 12/12 est
+  **commité** (`2d03837`, `f5fca8d`).
+- Backend : `npm test` → 20 suites, **362 tests passés** ; `npx eslint src test`
+  → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+
+### ⚠️ Bug existant trouvé (lecture du code, pas reproduit)
+Le « filet » décrit plus bas (suite 4, backend point 3) **n'existe pas** :
+`traiterEvenement` laisse bien passer une transaction `echoue`, mais
+`TransactionService.confirmer` s'arrête si le statut n'est pas `en_attente`.
+Le webhook est ensuite marqué traité : le paiement est ignoré sans erreur.
+Or, d'après la doc FedaPay, `declined` et `canceled` **ne sont pas définitifs**
+(le client peut retenter). Donc aujourd'hui : 1er essai refusé → `echoue` →
+2e essai payé → **argent encaissé mais jamais crédité**.
+Correction proposée : pour un **dépôt** seulement, `confirmer` accepte aussi
+`echoue` (et `annule`) ; jamais pour un retrait. À faire avant l'annulation.
+
+### Doc FedaPay (lue le 14/12/2026)
+- `PUT /transactions/{id}` accepte un `status`, mais `canceled` n'empêche pas
+  de payer ensuite → piste écartée.
+- `DELETE /transactions/{id}` existe ; le tableau de bord ne permet la
+  suppression que d'une collecte `pending`. La doc ne dit pas si le lien ou une
+  demande Mobile Money déjà envoyée restent payables → à tester en sandbox.
+- Une collecte `pending` expire après 24 h (statut `expired`) ; aucun événement
+  webhook documenté pour cela.
+
+### Point 2 : avis de Claude → b, puis a en complément
+Jours déjà payés : `confirmerDepot` ne les marque pas deux fois et crédite
+quand même le montant au solde. Pour b, il reste donc la correction ci-dessus,
+une notification au membre et des tests. `a` (DELETE) seulement si le test
+sandbox est bon. **En attente de l'accord de Pédro** (b, hook `useSuiviPaiement`).
 
 ---
 
@@ -236,7 +569,7 @@ D'où une annulation **côté serveur**, pas seulement dans l'app.
    `confirmer` (l'app affiche le succès) ; `declined`/`canceled` → `echoue` ;
    `pending` → `annule` ; FedaPay injoignable → `annule`. Dans une transaction
    base avec verrou `pessimistic_write`, comme le webhook.
-3. Filet existant : un webhook `approved` arrivé après coup confirme quand
+3. ⚠️ FAUX, voir session du 14/12 (`confirmer` bloque) — Filet existant : un webhook `approved` arrivé après coup confirme quand
    même la transaction (`webhook-fedapay.service.ts`, `traiterEvenement` ne
    s'arrête que sur `reussi`). L'argent n'est jamais perdu.
 4. Tests (service, droits).

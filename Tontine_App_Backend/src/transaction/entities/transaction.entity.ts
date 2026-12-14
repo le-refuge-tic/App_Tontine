@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -22,6 +23,10 @@ import { MoyenPaiement } from '../../pays/entities/moyen-paiement.entity';
  */
 @Entity({ name: 'transactions' })
 @Check('"montant" > 0')
+@Index('idx_transaction_membre_cle', ['membre', 'cleIdempotence'], {
+  unique: true,
+  where: 'cle_idempotence IS NOT NULL',
+})
 export class Transaction {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -49,13 +54,20 @@ export class Transaction {
   statut!: StatutTransaction;
 
   /**
+   * Dépôt : clé choisie par l'application pour cette demande. La même clé
+   * renvoyée deux fois donne le même dépôt. Null pour les anciennes versions.
+   */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  cleIdempotence?: string | null;
+
+  /**
    * Identifiants des jours de cotisation ciblés par ce dépôt (jsonb).
    * Triés à l'écriture pour permettre la comparaison JSON anti-double-clic.
    */
   @Column({ type: 'jsonb', nullable: true })
   joursCibles!: number[] | null;
 
-  /** Moyen de paiement choisi par le membre (retrait). Null si non précisé. */
+  /** Moyen de paiement choisi par le membre (retrait, dépôt direct). Null si non précisé. */
   @ManyToOne(() => MoyenPaiement, { nullable: true })
   @JoinColumn({ name: 'moyen_paiement_id' })
   moyenPaiement?: MoyenPaiement | null;

@@ -22,7 +22,7 @@ export type StatutSouscription = "active" | "cloturee";
 export type StatutCycle = "a_venir" | "en_cours" | "termine";
 export type StatutJourCotisation = "a_payer" | "paye" | "perdu" | "rattrape";
 export type TypeTransaction = "depot" | "retrait";
-export type StatutTransaction = "en_attente" | "reussi" | "echoue";
+export type StatutTransaction = "en_attente" | "reussi" | "echoue" | "annule";
 export type SensEcriture = "credit" | "debit";
 export type TypeEcriture =
   | "cotisation"
@@ -40,7 +40,7 @@ export type TypeEcriture =
   | "gage_preleve"
   | "pret_octroye"
   | "remboursement";
-export type TypeNotification = "rappel_paiement" | "retrait_effectue" | "fin_cycle";
+export type TypeNotification = "rappel_paiement" | "retrait_effectue" | "fin_cycle" | "depot_confirme";
 export type Role = "membre" | "admin";
 export type StatutMembre = "actif" | "suspendu" | "cloture";
 
@@ -97,6 +97,11 @@ export interface Membre {
    * (renvoyé par GET /auth/moi). Non vide → écran « accepter les conditions ».
    */
   documentsAAccepter?: TypeDocumentLegal[];
+  /**
+   * Le membre a-t-il un code de retrait (renvoyé par GET /auth/moi) ?
+   * `false` → écran « définir le code » ; absent = pas encore su.
+   */
+  codeRetraitDefini?: boolean;
 }
 
 /** Textes légaux à accepter pour utiliser l'application. */
@@ -293,6 +298,22 @@ export interface EpargneVue {
   progressionPourcent: number;
   apercu: ApercuEpargne;
 }
+
+/**
+ * Paiement direct d'un dépôt : la demande arrive sur le téléphone du membre,
+ * sans page web. Absent : page de paiement, comme avant.
+ */
+export interface ChoixPaiement {
+  moyenPaiementId: number;
+  /** Numéro qui paie (chiffres locaux), pas forcément celui du compte. */
+  telephonePaiement: string;
+}
+
+/**
+ * Ce qui accompagne toute demande de dépôt. `cleIdempotence` : la même demande
+ * renvoyée avec la même clé redonne le même dépôt, jamais un deuxième.
+ */
+export type PaiementDemande = Partial<ChoixPaiement> & { cleIdempotence: string };
 
 /** Résultat de POST /epargnes. */
 export interface ResultatCreationEpargne {

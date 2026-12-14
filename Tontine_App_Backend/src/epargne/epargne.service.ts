@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -14,6 +15,12 @@ import { randomUUID } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { Epargne } from './entities/epargne.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
+import {
+  avecVerrouMembre,
+  depotDeLaCle,
+  marquerEchoue,
+  rattacherFedapay,
+} from '../transaction/creation-depot.util';
 import { Membre } from '../membre/entities/membre.entity';
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
@@ -28,6 +35,13 @@ import {
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
 import { construireUrlCallback } from '../common/utils/retour-paiement.util';
+import { AvecPaiementDto } from '../common/dto/paiement-depot.dto';
+import {
+  erreurLancementPaiement,
+  lancerPaiement,
+  PaiementDirect,
+  preparerPaiementDirect,
+} from '../fedapay/paiement-direct';
 import { PaysService } from '../pays/pays.service';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { AjouterDepotEpargneDto } from './dto/ajouter-depot-epargne.dto';
@@ -281,48 +295,75 @@ export class EpargneService {
     const frais = calculerFrais(dto.montantInitial, pourcentageFrais);
     const montantTotal = dto.montantInitial + frais;
 
-    // 3. Anti double-clic : une transaction en_attente identique
-    //    (même montant total + même objectif) dans les 10 dernières minutes
-    //    est réutilisée.
-    const existante = await this.chercherDoublonCreation(
+    // Moyen et numéro vérifiés avant de créer le projet.
+    const paiement = await this.preparerPaiement(membreId, dto);
+
+    // 3. Sous le verrou du membre : réutiliser le dépôt de même clé ou en
+    //    attente identique (même montant total + même objectif, < 10 min), sinon
+    //    créer le projet (montant 0, actif) et sa transaction ensemble.
+    const reference = await this.nouvelleReference(membreId);
+    const { tx, epargne, existant } = await avecVerrouMembre(
+      this.txRepo,
       membreId,
-      montantTotal,
-      dto.objectifMontant,
+      async (manager) => {
+        const repo = manager.getRepository(Transaction);
+        const memeCle = await depotDeLaCle(repo, membreId, dto.cleIdempotence);
+        const trouve = memeCle?.epargne
+          ? { tx: memeCle, epargne: memeCle.epargne }
+          : await this.chercherDoublonCreation(
+              repo,
+              membreId,
+              montantTotal,
+              dto.objectifMontant,
+            );
+        if (trouve) return { ...trouve, existant: true };
+
+        const epargneRepo = manager.getRepository(Epargne);
+        const epargne = await epargneRepo.save(
+          epargneRepo.create({
+            montant: 0,
+            dateEcheance: null,
+            statut: StatutEpargne.ACTIVE,
+            nom: dto.nom,
+            objectifMontant: dto.objectifMontant,
+            objectifAtteintLe: null,
+            membre: { id: membreId },
+          }),
+        );
+        const tx = await this.enregistrerDepot(
+          repo,
+          membreId,
+          epargne.id,
+          montantTotal,
+          frais,
+          reference,
+          paiement,
+          dto.cleIdempotence,
+        );
+        return { tx, epargne, existant: false };
+      },
     );
-    if (existante) {
-      const taux = await this.lireTaux();
+
+    const taux = await this.lireTaux();
+    if (existant) {
       return {
-        epargne: this.versVue(existante.epargne, taux),
-        transaction: existante.tx,
+        epargne: this.versVue(epargne, taux),
+        transaction: tx,
         urlPaiement: null,
       };
     }
 
-    // 4. Créer l'épargne (montant 0, active, sans date d'échéance).
-    const epargne = this.epargneRepo.create({
-      montant: 0,
-      dateEcheance: null,
-      statut: StatutEpargne.ACTIVE,
-      nom: dto.nom,
-      objectifMontant: dto.objectifMontant,
-      objectifAtteintLe: null,
-      membre: { id: membreId },
-    });
-    const savedEpargne = await this.epargneRepo.save(epargne);
-
-    // 5. Créer la transaction de dépôt initial.
-    const { transaction, urlPaiement } = await this.creerDepotFedaPay(
+    // 4. Lancer le paiement. Impossible : le projet existe quand même, à 0. On le
+    //    renvoie avec sa transaction `echoue`, pour que le membre redépose sur
+    //    ce projet au lieu d'en créer un deuxième.
+    const { transaction, urlPaiement } = await this.lancerDepot(
       membreId,
-      montantTotal,
-      frais,
-      savedEpargne.id,
-      'Dépôt épargne Le Refuge',
+      tx,
+      paiement,
       dto.urlRetour,
     );
-
-    const taux = await this.lireTaux();
     return {
-      epargne: this.versVue({ ...savedEpargne, montant: 0 }, taux),
+      epargne: this.versVue({ ...epargne, montant: 0 }, taux),
       transaction,
       urlPaiement,
     };
@@ -422,63 +463,121 @@ export class EpargneService {
     const frais = calculerFrais(dto.montant, pourcentageFrais);
     const montantTotal = dto.montant + frais;
 
-    // Anti double-clic : même épargne + même montant total en attente < 10 min.
-    const existante = await this.chercherDoublonDepot(
-      membreId,
-      epargneId,
-      montantTotal,
-    );
-    if (existante) {
-      return { transaction: existante, urlPaiement: null };
-    }
+    const paiement = await this.preparerPaiement(membreId, dto);
+    const reference = await this.nouvelleReference(membreId);
 
-    return this.creerDepotFedaPay(
+    // Sous le verrou du membre : même clé, ou même épargne + même montant total
+    // en attente < 10 min → dépôt réutilisé.
+    const { tx, existant } = await avecVerrouMembre(
+      this.txRepo,
       membreId,
-      montantTotal,
-      frais,
-      epargneId,
-      'Dépôt épargne Le Refuge',
+      async (manager) => {
+        const repo = manager.getRepository(Transaction);
+        const trouve =
+          (await depotDeLaCle(repo, membreId, dto.cleIdempotence)) ??
+          (await this.chercherDoublonDepot(
+            repo,
+            membreId,
+            epargneId,
+            montantTotal,
+          ));
+        if (trouve) return { tx: trouve, existant: true };
+        const tx = await this.enregistrerDepot(
+          repo,
+          membreId,
+          epargneId,
+          montantTotal,
+          frais,
+          reference,
+          paiement,
+          dto.cleIdempotence,
+        );
+        return { tx, existant: false };
+      },
+    );
+    if (existant) return { transaction: tx, urlPaiement: null };
+
+    const { erreur, ...resultat } = await this.lancerDepot(
+      membreId,
+      tx,
+      paiement,
       dto.urlRetour,
     );
+    if (erreur) throw erreur;
+    return resultat;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
   //  Helpers privés
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Crée la Transaction de dépôt FedaPay liée à une épargne, appelle FedaPay
-   * et génère le lien de paiement.
-   */
-  private async creerDepotFedaPay(
+  /** Moyen et numéro choisis par le membre (null = page FedaPay). */
+  private async preparerPaiement(
     membreId: number,
-    montantTotal: number,
-    fraisFedapay: number,
-    epargneId: number,
-    description: string,
-    urlRetour?: string,
-  ): Promise<ResultatDepotEpargne> {
+    dto: AvecPaiementDto,
+  ): Promise<PaiementDirect | null> {
     const membre = await this.membreRepo.findOneBy({ id: membreId });
     if (!membre) {
       throw new BadRequestException('Membre introuvable.');
     }
+    return preparerPaiementDirect(
+      dto,
+      await this.paysService.duMembre(membreId),
+      membre.phone,
+      this.paysService,
+      this.config.get<FedapayConfig>('fedapay')?.env === 'sandbox',
+    );
+  }
 
+  private async nouvelleReference(membreId: number): Promise<string> {
     const pays = await this.paysService.duMembre(membreId);
     const dateStr = dateLocaleISO(pays.fuseau).replace(/-/g, '');
-    const referenceUnique = `TX-${membreId}-${dateStr}-${randomUUID().slice(0, 8)}`;
+    return `TX-${membreId}-${dateStr}-${randomUUID().slice(0, 8)}`;
+  }
 
-    const transaction = this.txRepo.create({
-      type: TypeTransaction.DEPOT,
-      montant: montantTotal,
-      fraisFedapay,
-      referenceUnique,
-      idFedapay: null,
-      statut: StatutTransaction.EN_ATTENTE,
-      joursCibles: null,
-      epargne: { id: epargneId },
-      membre: { id: membreId },
-    });
-    const savedTx = await this.txRepo.save(transaction);
+  /** Enregistre un dépôt d'épargne en attente (sous le verrou du membre). */
+  private enregistrerDepot(
+    repo: Repository<Transaction>,
+    membreId: number,
+    epargneId: number,
+    montantTotal: number,
+    fraisFedapay: number,
+    referenceUnique: string,
+    paiement: PaiementDirect | null,
+    cle: string | undefined,
+  ): Promise<Transaction> {
+    return repo.save(
+      repo.create({
+        type: TypeTransaction.DEPOT,
+        montant: montantTotal,
+        fraisFedapay,
+        referenceUnique,
+        idFedapay: null,
+        statut: StatutTransaction.EN_ATTENTE,
+        cleIdempotence: cle ?? null,
+        joursCibles: null,
+        epargne: { id: epargneId },
+        membre: { id: membreId },
+        moyenPaiement: paiement ? { id: paiement.moyen.id } : null,
+      }),
+    );
+  }
+
+  /**
+   * Crée chez FedaPay un dépôt déjà enregistré, puis envoie la demande sur le
+   * téléphone ou génère le lien de paiement.
+   */
+  private async lancerDepot(
+    membreId: number,
+    savedTx: Transaction,
+    paiement: PaiementDirect | null,
+    urlRetour?: string,
+  ): Promise<ResultatDepotEpargne & { erreur?: HttpException }> {
+    const membre = await this.membreRepo.findOneBy({ id: membreId });
+    if (!membre) {
+      throw new BadRequestException('Membre introuvable.');
+    }
+    const pays = await this.paysService.duMembre(membreId);
 
     const appPublicUrl =
       this.config.get<FedapayConfig>('fedapay')?.appPublicUrl ?? '';
@@ -487,8 +586,8 @@ export class EpargneService {
     let idFedapay: string;
     try {
       const resultat = await this.fedapayClient.creerTransaction({
-        description,
-        montant: montantTotal,
+        description: 'Dépôt épargne Le Refuge',
+        montant: savedTx.montant,
         callbackUrl,
         client: { nom: membre.nom, phone: membre.phone, pays },
       });
@@ -497,33 +596,38 @@ export class EpargneService {
       this.logger.error(
         `Erreur FedaPay creerTransaction (épargne) pour tx ${savedTx.id} : ${(err as Error).message}`,
       );
-      savedTx.statut = StatutTransaction.ECHOUE;
-      await this.txRepo.save(savedTx);
+      await marquerEchoue(this.txRepo, savedTx);
       throw new ServiceUnavailableException(
         'Service de paiement indisponible.',
       );
     }
 
-    savedTx.idFedapay = idFedapay;
-    await this.txRepo.save(savedTx);
+    if (!(await rattacherFedapay(this.txRepo, savedTx, idFedapay))) {
+      return { transaction: savedTx, urlPaiement: null };
+    }
 
     this.logger.log(
-      `Dépôt épargne créé : transaction interne id=${savedTx.id}, idFedaPay=${idFedapay}, montant=${montantTotal} F`,
+      `Dépôt épargne créé : transaction interne id=${savedTx.id}, idFedaPay=${idFedapay}, montant=${savedTx.montant} F`,
     );
 
-    let urlPaiement: string;
+    let urlPaiement: string | null;
     try {
-      const lien = await this.fedapayClient.genererLienPaiement(idFedapay);
-      urlPaiement = lien.urlPaiement;
+      urlPaiement = await lancerPaiement(
+        this.fedapayClient,
+        idFedapay,
+        paiement,
+        pays,
+      );
     } catch (err: unknown) {
       this.logger.error(
-        `Erreur FedaPay genererLienPaiement (épargne) pour tx ${savedTx.id} : ${(err as Error).message}`,
+        `Erreur FedaPay lancement du paiement (épargne) pour tx ${savedTx.id} : ${(err as Error).message}`,
       );
-      savedTx.statut = StatutTransaction.ECHOUE;
-      await this.txRepo.save(savedTx);
-      throw new ServiceUnavailableException(
-        'Service de paiement indisponible.',
-      );
+      await marquerEchoue(this.txRepo, savedTx);
+      return {
+        transaction: savedTx,
+        urlPaiement: null,
+        erreur: erreurLancementPaiement(err),
+      };
     }
 
     return { transaction: savedTx, urlPaiement };
@@ -531,12 +635,13 @@ export class EpargneService {
 
   /** Recherche un dépôt d'épargne en attente identique (création). */
   private async chercherDoublonCreation(
+    repo: Repository<Transaction>,
     membreId: number,
     montantTotal: number,
     objectifMontant: number,
   ): Promise<{ tx: Transaction; epargne: Epargne } | null> {
     const dixMinutesAvant = new Date(Date.now() - 10 * 60 * 1000);
-    const candidates = await this.txRepo.find({
+    const candidates = await repo.find({
       where: {
         membre: { id: membreId },
         type: TypeTransaction.DEPOT,
@@ -559,12 +664,13 @@ export class EpargneService {
 
   /** Recherche un dépôt en attente identique (dépôt additionnel). */
   private async chercherDoublonDepot(
+    repo: Repository<Transaction>,
     membreId: number,
     epargneId: number,
     montantTotal: number,
   ): Promise<Transaction | null> {
     const dixMinutesAvant = new Date(Date.now() - 10 * 60 * 1000);
-    const candidates = await this.txRepo.find({
+    const candidates = await repo.find({
       where: {
         membre: { id: membreId },
         type: TypeTransaction.DEPOT,

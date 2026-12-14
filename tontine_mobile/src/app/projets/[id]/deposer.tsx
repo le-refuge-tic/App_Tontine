@@ -1,5 +1,5 @@
 import { symboleDeviseCourant } from "@/utils/paysCourant";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ecran } from "@/components/Ecran";
@@ -7,6 +7,7 @@ import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatErreur } from "@/components/EtatErreur";
+import { FormulairePaiement } from "@/components/FormulairePaiement";
 import { ChampMontant } from "@/components/ChampMontant";
 import { MentionFrais } from "@/components/ElementsRetrait";
 import {
@@ -16,10 +17,6 @@ import {
   EcranSuccesPaiement,
 } from "@/components/EtatsPaiement";
 import { theme } from "@/theme";
-import {
-  POLLING_TRANSACTION_INTERVAL_MS,
-  POLLING_TRANSACTION_DUREE_MAX_MS,
-} from "@/constants/app";
 import {
   LIB_DEPOSER,
   LIB_DEPOSER_ARGENT_MONTANT,
@@ -31,20 +28,12 @@ import {
   LIB_MONTANT_DEPOT,
   LIB_RETOUR_PROJET,
 } from "@/constants/libelles";
-import { useAjouterDepotEpargne, useInvaliderDonnees } from "@/hooks/useRequetes";
-import { transactions, ErreurApi } from "@/api";
+import { useAjouterDepotEpargne } from "@/hooks/useRequetes";
+import { usePaiementDepot } from "@/hooks/usePaiementDepot";
+import { useSuiviPaiement } from "@/hooks/useSuiviPaiement";
+import { ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { hapticSucces, hapticErreur } from "@/utils/haptics";
-import { ouvrirPagePaiement } from "@/utils/paiement";
-import type { Transaction } from "@/api/types";
-
-type EtatFlux =
-  | "formulaire"
-  | "attente_paiement"
-  | "attente_confirmation"
-  | "succes"
-  | "echec"
-  | "timeout";
+import { hapticErreur } from "@/utils/haptics";
 
 export default function DeposerProjet() {
   // Route `/projets/42/deposer` → id = "42".
@@ -56,49 +45,9 @@ export default function DeposerProjet() {
   const [montant, setMontant] = useState("");
   const montantNombre = Number(montant) || 0;
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
-  const [etat, setEtat] = useState<EtatFlux>("formulaire");
-  const [transactionEnCours, setTransactionEnCours] = useState<Transaction | null>(null);
-  const [messageEchec, setMessageEchec] = useState("");
   const enCoursRef = useRef(false);
-
-  // Recharge projets et soldes quand le paiement est terminé : à la création
-  // du dépôt, le serveur renvoyait encore l'ancien montant (paiement en attente).
-  const invalider = useInvaliderDonnees();
-
-  const pollStatut = useCallback(
-    async (transactionId: number): Promise<void> => {
-      return new Promise((resolve) => {
-        const debut = Date.now();
-        const intervalle = setInterval(async () => {
-          try {
-            const t = await transactions.obtenirTransaction(transactionId);
-            setTransactionEnCours(t);
-            if (t.statut === "reussi") {
-              clearInterval(intervalle);
-              invalider();
-              setEtat("succes");
-              hapticSucces();
-              resolve();
-            } else if (t.statut === "echoue") {
-              clearInterval(intervalle);
-              invalider();
-              setEtat("echec");
-              hapticErreur();
-              resolve();
-            } else if (Date.now() - debut > POLLING_TRANSACTION_DUREE_MAX_MS) {
-              clearInterval(intervalle);
-              invalider();
-              setEtat("timeout");
-              resolve();
-            }
-          } catch {
-            /* erreurs réseau transitoires ignorées */
-          }
-        }, POLLING_TRANSACTION_INTERVAL_MS);
-      });
-    },
-    [invalider],
-  );
+  const paiement = usePaiementDepot();
+  const suivi = useSuiviPaiement();
 
   const soumettre = async () => {
     const montantN = Number(montant);
@@ -111,31 +60,20 @@ export default function DeposerProjet() {
       return;
     }
     setErreurs({});
-    if (enCoursRef.current) return;
+    if (enCoursRef.current || !paiement.verifier()) return;
     enCoursRef.current = true;
     try {
-      const res = await ajouterDepot.mutateAsync({ id: idNum, montant: montantN });
-      setTransactionEnCours(res.transaction);
-
-      if (res.transaction.statut === "reussi") {
-        setEtat("succes");
-        hapticSucces();
-        return;
-      }
-      if (res.urlPaiement) {
-        setEtat("attente_paiement");
-        await ouvrirPagePaiement(res.urlPaiement);
-      }
-      setEtat("attente_confirmation");
-      await pollStatut(res.transaction.id);
+      const res = await ajouterDepot.mutateAsync({ id: idNum, montant: montantN, paiement: paiement.preparerDemande([idNum, montantN]) });
+      paiement.demandeAcceptee();
+      void suivi.suivre(res.transaction, res.urlPaiement);
     } catch (e) {
+      paiement.demandeEchouee(e);
       const msg =
         e instanceof ErreurApi
           ? e.message
           : e instanceof Error
             ? e.message
             : String(e);
-      setMessageEchec(msg);
       setErreurs({ _serveur: msg });
       hapticErreur();
     } finally {
@@ -143,30 +81,41 @@ export default function DeposerProjet() {
     }
   };
 
-  if (etat === "attente_paiement" || etat === "attente_confirmation") {
-    return <EcranAttentePaiement enAttentePaiement={etat === "attente_paiement"} transaction={transactionEnCours} />;
+  if (suivi.etat === "attente_paiement" || suivi.etat === "attente_confirmation") {
+    return (
+      <EcranAttentePaiement
+        enAttentePaiement={suivi.etat === "attente_paiement"}
+        transaction={suivi.transaction}
+        numeroPaiement={paiement.numeroAffiche}
+        onAnnuler={suivi.demanderAnnulation}
+        annulationEnCours={suivi.annulationEnCours}
+      />
+    );
   }
-  if (etat === "timeout") {
+  if (suivi.etat === "timeout") {
     return (
       <EcranDelaiPaiement
         message={LIB_DEPOT_TIMEOUT_MSG}
         onRetour={() => router.back()}
         libelleRetour={LIB_RETOUR_PROJET}
+        onVerifier={suivi.verifierANouveau}
+        onAnnuler={suivi.demanderAnnulation}
+        annulationEnCours={suivi.annulationEnCours}
       />
     );
   }
-  if (etat === "succes" && transactionEnCours) {
+  if (suivi.etat === "succes" && suivi.transaction) {
     return (
       <EcranSuccesPaiement
-        transaction={transactionEnCours}
+        transaction={suivi.transaction}
         titre={LIB_DEPOT_REUSSI}
         libelleBouton={LIB_RETOUR_PROJET}
         onTerminer={() => router.back()}
       />
     );
   }
-  if (etat === "echec") {
-    return <EcranEchecPaiement message={messageEchec} onReessayer={() => setEtat("formulaire")} />;
+  if (suivi.etat === "echec") {
+    return <EcranEchecPaiement message="" onReessayer={suivi.reinitialiser} />;
   }
 
   return (
@@ -183,6 +132,8 @@ export default function DeposerProjet() {
             erreur={erreurs.montant}
           />
         </Carte>
+
+        <FormulairePaiement paiement={paiement} />
 
         {erreurs._serveur ? (
           <Carte>

@@ -1,5 +1,5 @@
 import { MentionFrais } from "@/components/ElementsRetrait";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { router } from "expo-router";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -9,6 +9,7 @@ import { CarnetDuMois } from "@/components/CarnetDuMois";
 import { Bouton } from "@/components/Bouton";
 import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { EtatErreur } from "@/components/EtatErreur";
+import { FormulairePaiement } from "@/components/FormulairePaiement";
 import { Icone } from "@/components/Icone";
 import { EtatVide } from "@/components/EtatVide";
 import { SqueletteCarnet, SqueletteMontantJour } from "@/components/SquelettesContenu";
@@ -19,7 +20,6 @@ import {
   EcranSuccesPaiement,
 } from "@/components/EtatsPaiement";
 import { theme } from "@/theme";
-import { POLLING_TRANSACTION_INTERVAL_MS, POLLING_TRANSACTION_DUREE_MAX_MS } from "@/constants/app";
 import {
   LIB_COMMENCER_NOUVEAU_CYCLE,
   LIB_COTISER,
@@ -38,38 +38,27 @@ import {
   LIB_TOUCHER_JOURS_A_PAYER,
   LIB_TOUT_DESELECTIONNER,
 } from "@/constants/libelles";
-import { useCycleEnCours, useLancerDepot, useInvaliderDonnees, useProchainCycle } from "@/hooks/useRequetes";
-import { transactions, ErreurApi } from "@/api";
+import { useCycleEnCours, useLancerDepot, useProchainCycle } from "@/hooks/useRequetes";
+import { usePaiementDepot } from "@/hooks/usePaiementDepot";
+import { useSuiviPaiement } from "@/hooks/useSuiviPaiement";
+import { ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { dateJourLocalISO, formaterDateCourte } from "@/utils/dates";
-import { hapticSucces, hapticErreur } from "@/utils/haptics";
-import { ouvrirPagePaiement } from "@/utils/paiement";
-import type { Transaction } from "@/api/types";
-
-type EtatPaiement = "selection" | "attente_paiement" | "attente_confirmation" | "succes" | "echec" | "timeout";
+import { hapticErreur } from "@/utils/haptics";
 
 export default function Cotiser() {
   const cycle = useCycleEnCours();
   const prochainCycle = useProchainCycle();
   const lancerDepot = useLancerDepot();
-  const invalider = useInvaliderDonnees();
+  const paiement = usePaiementDepot();
+  const suivi = useSuiviPaiement();
 
   const [joursSelectionnes, setJoursSelectionnes] = useState<number[]>([]);
-  const [etatPaiement, setEtatPaiement] = useState<EtatPaiement>("selection");
-  const [transactionEnCours, setTransactionEnCours] = useState<Transaction | null>(null);
-  const [messageEchec, setMessageEchec] = useState<string>("");
+  /** Dépôt refusé avant d'être suivi (message du serveur). */
+  const [messageEchec, setMessageEchec] = useState<string | null>(null);
   const [rafraichit, setRafraichit] = useState(false);
 
   const enCoursRef = useRef(false);
-  const intervalleRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Arrête le suivi du statut si l'écran est quitté.
-  useEffect(
-    () => () => {
-      if (intervalleRef.current) clearInterval(intervalleRef.current);
-    },
-    [],
-  );
 
   const aujourdhui = dateJourLocalISO();
   const jours = cycle.data?.jours ?? [];
@@ -93,85 +82,29 @@ export default function Cotiser() {
   const basculerTout = () => setJoursSelectionnes(toutSelectionne ? [] : idsAPayer);
 
   const recommencer = () => {
-    setEtatPaiement("selection");
+    suivi.reinitialiser();
+    setMessageEchec(null);
     setJoursSelectionnes([]);
   };
 
-  // Polling du statut de la transaction.
-  const pollStatut = useCallback(
-    (transactionId: number): Promise<void> =>
-      new Promise((resolve) => {
-        const debut = Date.now();
-        const arreter = () => {
-          if (intervalleRef.current) clearInterval(intervalleRef.current);
-          intervalleRef.current = null;
-          resolve();
-        };
-        intervalleRef.current = setInterval(async () => {
-          try {
-            const t = await transactions.obtenirTransaction(transactionId);
-            setTransactionEnCours(t);
-            if (t.statut === "reussi") {
-              arreter();
-              invalider();
-              setEtatPaiement("succes");
-              hapticSucces();
-            } else if (t.statut === "echoue") {
-              arreter();
-              setEtatPaiement("echec");
-              hapticErreur();
-            } else if (Date.now() - debut > POLLING_TRANSACTION_DUREE_MAX_MS) {
-              arreter();
-              setEtatPaiement("timeout");
-            }
-          } catch {
-            // Erreurs réseau transitoires ignorées pendant le polling.
-          }
-        }, POLLING_TRANSACTION_INTERVAL_MS);
-      }),
-    [invalider],
-  );
-
   const payer = async () => {
-    if (enCoursRef.current) return;
+    if (enCoursRef.current || !paiement.verifier()) return;
     enCoursRef.current = true;
     try {
       // Sans sélection manuelle : tableau vide → le backend choisit le jour
       // a_payer d'aujourd'hui. Avec sélection : ces jours (retard ou avance).
-      const res = await lancerDepot.mutateAsync(joursSelectionnes);
-      setTransactionEnCours(res.transaction);
-
-      // Si la transaction est déjà réussie (démo ou anti-double-clic).
-      if (res.transaction.statut === "reussi") {
-        setEtatPaiement("succes");
-        hapticSucces();
-        return;
-      }
-
-      // Ouvrir le navigateur pour le paiement FedaPay.
-      if (res.urlPaiement) {
-        setEtatPaiement("attente_paiement");
-        await ouvrirPagePaiement(res.urlPaiement);
-      }
-
-      // Une fois le navigateur fermé (ou si pas d'URL), passer en polling.
-      setEtatPaiement("attente_confirmation");
-      await pollStatut(res.transaction.id);
+      const res = await lancerDepot.mutateAsync({ jourIds: joursSelectionnes, paiement: paiement.preparerDemande([aujourdhui, joursSelectionnes]) });
+      paiement.demandeAcceptee();
+      void suivi.suivre(res.transaction, res.urlPaiement);
     } catch (e) {
+      paiement.demandeEchouee(e);
       const msg = e instanceof Error ? e.message : String(e);
       if (!(e instanceof ErreurApi)) console.error("[COTISER] Erreur payer():", msg, e);
       setMessageEchec(msg);
-      setEtatPaiement("echec");
       hapticErreur();
     } finally {
       enCoursRef.current = false;
     }
-  };
-
-  const verifierANouveau = async () => {
-    if (!transactionEnCours) return;
-    setEtatPaiement("attente_confirmation");
-    await pollStatut(transactionEnCours.id);
   };
 
   const rafraichir = async () => {
@@ -181,19 +114,37 @@ export default function Cotiser() {
     recommencer();
   };
 
-  if (etatPaiement === "attente_paiement" || etatPaiement === "attente_confirmation") {
+  if (suivi.etat === "attente_paiement" || suivi.etat === "attente_confirmation") {
     return (
-      <EcranAttentePaiement enAttentePaiement={etatPaiement === "attente_paiement"} transaction={transactionEnCours} />
+      <EcranAttentePaiement
+        enAttentePaiement={suivi.etat === "attente_paiement"}
+        transaction={suivi.transaction}
+        numeroPaiement={paiement.numeroAffiche}
+        onAnnuler={suivi.demanderAnnulation}
+        annulationEnCours={suivi.annulationEnCours}
+      />
     );
   }
-  if (etatPaiement === "timeout") {
-    return <EcranDelaiPaiement onVerifier={verifierANouveau} onRetour={recommencer} />;
+  if (suivi.etat === "timeout") {
+    return (
+      <EcranDelaiPaiement
+        onVerifier={suivi.verifierANouveau}
+        onRetour={recommencer}
+        onAnnuler={suivi.demanderAnnulation}
+        annulationEnCours={suivi.annulationEnCours}
+      />
+    );
   }
-  if (etatPaiement === "succes" && transactionEnCours) {
-    return <EcranSuccesPaiement transaction={transactionEnCours} onTerminer={recommencer} />;
+  if (suivi.etat === "succes" && suivi.transaction) {
+    return <EcranSuccesPaiement transaction={suivi.transaction} onTerminer={recommencer} />;
   }
-  if (etatPaiement === "echec") {
-    return <EcranEchecPaiement message={messageEchec} onReessayer={() => setEtatPaiement("selection")} />;
+  if (suivi.etat === "echec" || messageEchec !== null) {
+    // La sélection des jours est gardée pour réessayer.
+    const reessayer = () => {
+      suivi.reinitialiser();
+      setMessageEchec(null);
+    };
+    return <EcranEchecPaiement message={messageEchec ?? ""} onReessayer={reessayer} />;
   }
 
   return (
@@ -316,6 +267,7 @@ export default function Cotiser() {
               </Carte>
             ) : (
               <>
+                <FormulairePaiement paiement={paiement} />
                 <Bouton
                   libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterMontant(montantAPayer)) : LIB_PAYER}
                   onPress={payer}

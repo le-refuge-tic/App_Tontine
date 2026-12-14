@@ -6,7 +6,7 @@ import { ParametreSysteme } from '../../parametre-systeme/entities/parametre-sys
 import { Membre } from '../../membre/entities/membre.entity';
 import { Portefeuille } from '../../portefeuille/entities/portefeuille.entity';
 import { Role, StatutMembre } from '../../common/enums';
-import { normaliserPhone } from '../../auth/auth.service';
+import { normaliserPhone } from '../../common/utils/telephone.util';
 import { Pays } from '../../pays/entities/pays.entity';
 import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
 

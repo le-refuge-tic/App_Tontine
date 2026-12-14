@@ -2,8 +2,10 @@ import {
   Controller,
   DefaultValuePipe,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
@@ -37,13 +39,29 @@ export class TransactionController {
     return this.service.findAll(membreId, { skip, take: limite });
   }
 
-  @ApiOperation({ summary: 'Detail transaction' })
+  @ApiOperation({
+    summary:
+      'Detail transaction (depot en attente : statut verifie chez FedaPay)',
+  })
   @Get(':id')
   findOne(
     @Param('id', ParseIntPipe) id: number,
     @UtilisateurCourant() courant: Membre,
   ) {
     const membreId = courant.role === Role.ADMIN ? undefined : courant.id;
-    return this.service.findOne(id, membreId);
+    return this.service.findOneAJour(id, membreId);
+  }
+
+  @ApiOperation({
+    summary:
+      'Annuler un de ses depots en attente (renvoie son etat reel : annule, ou reussi si deja paye)',
+  })
+  @HttpCode(200)
+  @Post(':id/annuler')
+  annuler(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.service.annuler(id, courant.id);
   }
 }

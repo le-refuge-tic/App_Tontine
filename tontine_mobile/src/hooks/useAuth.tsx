@@ -27,6 +27,7 @@ export interface ParamsConnexion {
 /** Inscription : identifiants, nom et versions des textes légaux acceptés. */
 export interface ParamsInscription extends ParamsConnexion {
   nom: string;
+  codeRetrait: string;
   versions: VersionsAcceptees;
 }
 
@@ -52,6 +53,8 @@ interface AuthContextType {
   sInscrire: (params: ParamsInscription) => Promise<void>;
   seDeconnecter: () => Promise<void>;
   rafraichirMembre: () => Promise<void>;
+  /** Reporte tout de suite à l'écran un changement que le serveur vient d'accepter. */
+  modifierMembreLocal: (champs: Partial<Membre>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -194,8 +197,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const sInscrire = useCallback(
-    async ({ nom, phone, password, pays, versions }: ParamsInscription) => {
-      const res = await auth.inscrire({ nom, phone, password, codePays: pays.code, ...versions });
+    async ({ nom, phone, password, codeRetrait, pays, versions }: ParamsInscription) => {
+      const res = await auth.inscrire({ nom, phone, password, codeRetrait, codePays: pays.code, ...versions });
       ouvrirSession(res.membre, pays);
     },
     [ouvrirSession],
@@ -220,6 +223,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     appliquerMembre(moi);
   }, [appliquerMembre]);
 
+  const modifierMembreLocal = useCallback((champs: Partial<Membre>) => {
+    setMembre((m) => (m ? { ...m, ...champs } : m));
+  }, []);
+
   const value = useMemo<AuthContextType>(
     () => ({
       membre,
@@ -230,8 +237,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sInscrire,
       seDeconnecter,
       rafraichirMembre,
+      modifierMembreLocal,
     }),
-    [membre, etatSession, seConnecter, sInscrire, seDeconnecter, rafraichirMembre],
+    [membre, etatSession, seConnecter, sInscrire, seDeconnecter, rafraichirMembre, modifierMembreLocal],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

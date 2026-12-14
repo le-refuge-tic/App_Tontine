@@ -4,7 +4,6 @@ import { PortefeuilleService } from './portefeuille.service';
 import { Portefeuille } from './entities/portefeuille.entity';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
-import { TypeEcriture } from '../common/enums';
 
 const PORTEFEUILLE_REPO_TOKEN = `${Portefeuille.name}Repository`;
 const ECRITURE_REPO_TOKEN = `${EcritureComptable.name}Repository`;
@@ -110,7 +109,7 @@ describe('PortefeuilleService', () => {
     await expect(service.trouverMoi(7)).rejects.toThrow(NotFoundException);
   });
 
-  it('filtre les écritures sur le type fonds_caisse du membre', async () => {
+  it('ôte les fonds de caisse déjà soldés par un retrait total', async () => {
     portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(1000, 0));
     ecQb.getRawOne.mockResolvedValueOnce({ total: '0' });
 
@@ -119,9 +118,10 @@ describe('PortefeuilleService', () => {
     expect(ecQb.where).toHaveBeenCalledWith('e.membre_id = :membreId', {
       membreId: 7,
     });
-    expect(ecQb.andWhere).toHaveBeenCalledWith('e.type = :type', {
-      type: TypeEcriture.FONDS_CAISSE,
-    });
+    expect(ecQb.select).toHaveBeenCalledWith(
+      expect.stringContaining("'liberation_fonds' THEN -e.montant"),
+      'total',
+    );
   });
 
   it('retirableDuMois renvoie le retirable', async () => {

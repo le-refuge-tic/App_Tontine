@@ -5,7 +5,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * 1. Table `scores_fiabilite` : historique quotidien (vu par l'admin).
  * 2. Paramètres du score (poids, période, seuils), modifiables par l'admin.
  */
-export class ScoreFiabilite1796500000000 implements MigrationInterface {
+export class ScoreFiabilite1796700000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE "scores_fiabilite" (

@@ -82,9 +82,20 @@ export interface ResultatGenererLien {
   urlPaiement: string;
 }
 
+/** Demande de paiement envoyée directement sur le téléphone du membre. */
+export interface DemandePaiementParams {
+  /** Transaction FedaPay déjà créée. */
+  idFedapay: string;
+  /** Code FedaPay de l'opérateur (ex. « mtn_open »). */
+  mode: string;
+  /** Numéro qui paie : indicatif + numéro local. */
+  telephone: string;
+  pays: PaysFedapay;
+}
+
 export interface TransactionFedapay {
   idFedapay: string;
-  /** 'pending' | 'approved' | 'declined' | 'canceled' | 'transferred' */
+  /** 'pending' | 'approved' | 'declined' | 'canceled' | 'expired' | 'transferred' */
   statut: string;
   /** Frais réels FedaPay (devise du pays). */
   fees: number;
@@ -99,6 +110,13 @@ export interface IFedapayClient {
     params: CreerTransactionParams,
   ): Promise<ResultatCreerTransaction>;
   genererLienPaiement(idFedapay: string): Promise<ResultatGenererLien>;
+  /**
+   * Envoie la demande de paiement sur le téléphone (sans page FedaPay).
+   * Lève `PaiementRefuseError` si FedaPay refuse la demande, une autre erreur si
+   * elle n'a pas pu partir. Si on ne sait pas si elle est partie (délai dépassé,
+   * erreur 5xx), ne lève rien : le statut dira si le membre a payé.
+   */
+  envoyerDemandePaiement(params: DemandePaiementParams): Promise<void>;
   lireTransaction(idFedapay: string): Promise<TransactionFedapay>;
   /**
    * Crée un payout FedaPay et l'envoie immédiatement (`sendNow()`).

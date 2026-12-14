@@ -28,7 +28,7 @@ export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur,
   }
 
   // Pas de vibration d'erreur ici : l'écran qui fournit `erreur` vibre déjà
-  // (useFluxRetrait, profil). Sinon l'erreur vibrait deux fois.
+  // (useFluxRetrait, ChoixCodeRetrait). Sinon l'erreur vibrait deux fois.
 
   const taper = (t: string) => {
     if (code.length >= longueur) return;
