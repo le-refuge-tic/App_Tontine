@@ -4,7 +4,64 @@
 
 ---
 
-## Session du 14/12/2026 (suite) — « vérification en cours » sans fin (CODÉ, non commité)
+## Session du 14/12/2026 (suite 2) — paiement direct, serveur + app (CODÉ, non commité)
+
+Plan accepté par Pédro : formulaire de paiement dans l'app, sans page FedaPay,
+numéro modifiable (choix A). Serveur d'abord, essai sur Render, écrans ensuite.
+Les secrets FedaPay ne sont que sur Render : tout essai réel passe par Render.
+
+### Fonctionnement
+- `POST /depots`, `POST /epargnes`, `POST /epargnes/:id/depots` acceptent
+  `moyenPaiementId` et `telephonePaiement` (`common/dto/paiement-depot.dto.ts`).
+  Avec un moyen : demande envoyée sur le téléphone, `urlPaiement` null,
+  `transactions.moyen_paiement_id` rempli. Sans moyen : page FedaPay, inchangé.
+- `src/fedapay/paiement-direct.ts` (vérifications, choix du mode de paiement) ;
+  `envoyerDemandePaiement` dans le client FedaPay ; `PaysService.moyenDeCollecte`.
+- Refus FedaPay (HTTP 400/422) → dépôt `echoue`, réponse 422. Réponse inconnue
+  (délai, réseau, 5xx) → le dépôt **reste `en_attente`** : la demande est
+  peut-être partie ; webhook ou `findOneAJour` trancheront.
+- Sandbox : mode `momo_test` à la place de l'opérateur ; numéros de test de
+  8 chiffres acceptés (refusés en réel).
+- `normaliserPhone`/`estPhoneValide` déplacées dans `common/utils/telephone.util.ts`.
+- Création de projet dont le paiement ne peut pas être lancé : le serveur
+  renvoie le projet (à 0) et la transaction `echoue` au lieu d'une erreur, pour
+  éviter un projet créé en double. (`creerTransaction` KO → toujours 503.)
+- Pas de migration.
+
+### App (ajoutée le même jour : Pédro préfère tester dans Expo, pas Swagger)
+- `components/FormulairePaiement.tsx` (opérateur + numéro) et
+  `hooks/usePaiementDepot.ts`, utilisés par `cotiser`, `projets/nouveau` et
+  `projets/[id]/deposer`, au-dessus du bouton de paiement.
+- Numéro du compte prérempli, modifiable. Contrôle local : 8 chiffres minimum
+  (numéros de test FedaPay) ; le format exact est contrôlé par le serveur.
+- Dernier moyen de dépôt gardé sur le téléphone (`tontine_moyen_depot_<id>`).
+- Attente : « Validez le paiement sur votre téléphone », avec le numéro.
+- Pays pas encore chargé → page FedaPay, comme avant.
+- Nouveau projet : paiement échoué → écran « projet créé à 0 » avec bouton
+  Déposer (avant : le formulaire revenait, risque de 2e projet).
+
+### Vérifications (sorties réelles)
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+- `npm test` → 23 suites, **399 tests passés** (25 nouveaux) ; `npx eslint src test`
+  → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- **Pas encore essayé avec FedaPay** (à faire sur Render).
+
+### Limites connues
+- Anti double-clic : même dépôt relancé avant 10 min alors que le premier est
+  `en_attente` → pas de nouvelle demande, même avec un autre numéro. Réglé par
+  le futur bouton « Annuler ».
+- Le bug de `confirmer` sur une transaction `echoue` n'est toujours pas corrigé.
+
+### Par où reprendre
+1. Commit + push, **Render déployé d'abord** (l'ancien serveur refuse les
+   nouveaux champs avec une erreur 400), puis essai dans Expo Go : 64000001
+   (réussite), puis un autre numéro (échec). En cas d'erreur : logs Render
+   `FedaPay sendNow échoué`.
+2. Si c'est bon : nouvelle APK, puis « Annuler le dépôt ».
+
+---
+
+## Session du 14/12/2026 (suite) — « vérification en cours » sans fin (CODÉ, commité `44d4720`, déployé)
 
 Signalé par Pédro : après un paiement, l'app reste sur « vérification », et le
 retour dans l'app ne marche pas, même avec le bouton.

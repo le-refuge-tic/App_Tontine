@@ -8,6 +8,7 @@ import { CarnetDuMois } from "@/components/CarnetDuMois";
 import { Bouton } from "@/components/Bouton";
 import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { EtatErreur } from "@/components/EtatErreur";
+import { FormulairePaiement } from "@/components/FormulairePaiement";
 import { Icone } from "@/components/Icone";
 import { SectionJoursRattrapables } from "@/components/cotiser/SectionJoursRattrapables";
 import { SqueletteCarnet, SqueletteMontantJour } from "@/components/SquelettesContenu";
@@ -31,6 +32,7 @@ import {
   LIB_TOUCHER_JOUR_PERDU,
 } from "@/constants/libelles";
 import { useCycleEnCours, useJoursRattrapables, useLancerDepot, useInvaliderDonnees } from "@/hooks/useRequetes";
+import { usePaiementDepot } from "@/hooks/usePaiementDepot";
 import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { dateJourLocalISO } from "@/utils/dates";
@@ -45,6 +47,7 @@ export default function Cotiser() {
   const joursRattrapablesQuery = useJoursRattrapables();
   const lancerDepot = useLancerDepot();
   const invalider = useInvaliderDonnees();
+  const paiement = usePaiementDepot();
 
   const [joursSelectionnes, setJoursSelectionnes] = useState<number[]>([]);
   const [etatPaiement, setEtatPaiement] = useState<EtatPaiement>("selection");
@@ -120,13 +123,14 @@ export default function Cotiser() {
   );
 
   const payer = async () => {
-    if (enCoursRef.current) return;
+    if (enCoursRef.current || !paiement.verifier()) return;
     enCoursRef.current = true;
     try {
       // Sans sélection manuelle : tableau vide → le backend choisit le jour
       // a_payer d'aujourd'hui. Avec sélection : rattrapage des jours fournis.
-      const res = await lancerDepot.mutateAsync(joursSelectionnes);
+      const res = await lancerDepot.mutateAsync({ jourIds: joursSelectionnes, paiement: paiement.choix });
       setTransactionEnCours(res.transaction);
+      paiement.memoriser();
 
       // Si la transaction est déjà réussie (démo ou anti-double-clic).
       if (res.transaction.statut === "reussi") {
@@ -170,7 +174,11 @@ export default function Cotiser() {
 
   if (etatPaiement === "attente_paiement" || etatPaiement === "attente_confirmation") {
     return (
-      <EcranAttentePaiement enAttentePaiement={etatPaiement === "attente_paiement"} transaction={transactionEnCours} />
+      <EcranAttentePaiement
+        enAttentePaiement={etatPaiement === "attente_paiement"}
+        transaction={transactionEnCours}
+        numeroPaiement={paiement.numeroAffiche}
+      />
     );
   }
   if (etatPaiement === "timeout") {
@@ -253,6 +261,8 @@ export default function Cotiser() {
             </Carte>
           </Animated.View>
         ) : null}
+
+        <FormulairePaiement paiement={paiement} />
 
         <Bouton
           libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterMontant(montantAPayer)) : LIB_PAYER}

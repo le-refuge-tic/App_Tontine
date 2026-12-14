@@ -13,6 +13,7 @@ import type { ResultatRetrait } from "./retraits";
 import { preparerTransactionDemo } from "./transactions";
 import type {
   ApercuRetraitEpargne,
+  ChoixPaiement,
   DemandeRetraitEpargne,
   EpargneVue,
   ResultatCreationEpargne,
@@ -45,11 +46,14 @@ export async function obtenirEpargne(id: number): Promise<EpargneVue> {
 // ── Création ───────────────────────────────────────────────────────────────
 
 /** POST /epargnes — crée un projet et initie le premier dépôt. */
-export async function creerEpargne(params: {
-  nom: string;
-  montantInitial: number;
-  objectifMontant: number;
-}): Promise<ResultatCreationEpargne> {
+export async function creerEpargne(
+  params: {
+    nom: string;
+    montantInitial: number;
+    objectifMontant: number;
+  },
+  paiement?: ChoixPaiement,
+): Promise<ResultatCreationEpargne> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     const id = prochainIdEpargneDemo();
@@ -80,7 +84,7 @@ export async function creerEpargne(params: {
   }
   return requete<ResultatCreationEpargne>("/epargnes", {
     method: "POST",
-    body: { ...params, urlRetour: urlRetourPaiement() },
+    body: { ...params, urlRetour: urlRetourPaiement(), ...paiement },
   });
 }
 
@@ -90,6 +94,7 @@ export async function creerEpargne(params: {
 export async function ajouterDepotEpargne(
   id: number,
   montant: number,
+  paiement?: ChoixPaiement,
 ): Promise<ResultatDepotEpargne> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
@@ -98,7 +103,7 @@ export async function ajouterDepotEpargne(
   }
   return requete<ResultatDepotEpargne>(`/epargnes/${id}/depots`, {
     method: "POST",
-    body: { montant, urlRetour: urlRetourPaiement() },
+    body: { montant, urlRetour: urlRetourPaiement(), ...paiement },
   });
 }
 

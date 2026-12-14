@@ -25,6 +25,7 @@ import { ConfigService } from '@nestjs/config';
 import { EpargneService } from './epargne.service';
 import { TransactionService } from '../transaction/transaction.service';
 import { FedapayClientFaux } from '../fedapay/fedapay-client.faux';
+import { PaiementRefuseError } from '../fedapay/paiement-direct';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { NotificationService } from '../notification/notification.service';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
@@ -158,6 +159,61 @@ describe('EpargneService', () => {
   });
 
   // ─── Création + dépôt initial ─────────────────────────────────────────────
+
+  it('création avec moyen de paiement : demande directe, sans page', async () => {
+    const demande = jest.spyOn(fedapayFaux, 'envoyerDemandePaiement');
+    const { urlPaiement } = await service.creer(1, {
+      montantInitial: 5000,
+      nom: 'Achat moto',
+      objectifMontant: 50000,
+      moyenPaiementId: 1,
+      telephonePaiement: '0197000001',
+    });
+    expect(urlPaiement).toBeNull();
+    expect(demande.mock.calls[0][0].telephone).toBe('2290197000001');
+  });
+
+  it('demande refusée à la création : projet renvoyé à 0, transaction ECHOUE', async () => {
+    jest
+      .spyOn(fedapayFaux, 'envoyerDemandePaiement')
+      .mockRejectedValue(new PaiementRefuseError());
+    const { epargne, transaction } = await service.creer(1, {
+      montantInitial: 5000,
+      nom: 'Achat moto',
+      objectifMontant: 50000,
+      moyenPaiementId: 1,
+    });
+    expect(epargne.montant).toBe(0);
+    expect(transaction.statut).toBe(StatutTransaction.ECHOUE);
+  });
+
+  it('demande refusée sur un dépôt additionnel : 422', async () => {
+    epargneRepoMock.findOne.mockResolvedValue({
+      id: 1,
+      montant: 0,
+      statut: StatutEpargne.ACTIVE,
+      membre: { id: 1 },
+    });
+    jest
+      .spyOn(fedapayFaux, 'envoyerDemandePaiement')
+      .mockRejectedValue(new PaiementRefuseError());
+    await expect(
+      service.ajouterDepot(1, 1, { montant: 600, moyenPaiementId: 1 }),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  it('création avec numéro de paiement invalide : 400, aucun projet créé', async () => {
+    await expect(
+      service.creer(1, {
+        montantInitial: 5000,
+        nom: 'Achat moto',
+        objectifMontant: 50000,
+        moyenPaiementId: 1,
+        telephonePaiement: '123',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(epargneRepoMock.save).not.toHaveBeenCalled();
+  });
 
   it('création sans dateEcheance : OK (ignorée silencieusement)', async () => {
     const { epargne, transaction, urlPaiement } = await service.creer(1, {

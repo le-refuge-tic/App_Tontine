@@ -123,6 +123,28 @@ export class PaysService {
     return moyen;
   }
 
+  /**
+   * Moyen de paiement choisi pour un dépôt. Il doit appartenir au pays du
+   * membre, être actif et permettre la collecte.
+   */
+  async moyenDeCollecte(
+    codePays: string,
+    moyenPaiementId: number,
+  ): Promise<MoyenPaiement> {
+    const moyen = await this.moyenRepo.findOneBy({
+      id: moyenPaiementId,
+      codePays,
+      actif: true,
+      collecte: true,
+    });
+    if (!moyen) {
+      throw new BadRequestException(
+        "Ce moyen de paiement n'est pas disponible pour un dépôt dans votre pays.",
+      );
+    }
+    return moyen;
+  }
+
   // ─────────────────────────────────────────────
   //  Administration (journalisée dans actions_admin)
   // ─────────────────────────────────────────────

@@ -185,6 +185,14 @@ export const LIB_PAIEMENT_VALIDER_TELEPHONE = "Validez le paiement sur votre té
 export const LIB_PAIEMENT_VERIFICATION = "Vérification en cours…";
 export const LIB_PAIEMENT_REVENIR = "Revenez dans l'app après avoir confirmé le paiement.";
 export const LIB_PAIEMENT_ATTENTE_OPERATEUR = "Nous attendons la confirmation de votre opérateur…";
+export const LIB_PAYER_AVEC = "Payer avec";
+export const LIB_CHOISIR_MOYEN_DEPOT = "Avec quel moyen voulez-vous payer ?";
+export const LIB_NUMERO_PAIEMENT = "Numéro qui paie";
+export const LIB_NUMERO_PAIEMENT_AIDE =
+  "Vous recevrez une demande de paiement sur ce numéro. Validez-la avec votre code Mobile Money.";
+export const LIB_ERREUR_NUMERO_PAIEMENT = "Saisissez le numéro Mobile Money qui paie.";
+export const LIB_PAIEMENT_DEMANDE_SUR = (numero: string) =>
+  `Confirmez la demande de paiement reçue au ${numero} avec votre code Mobile Money.`;
 export const LIB_PAIEMENT_REUSSI = "Paiement réussi";
 export const LIB_PAIEMENT_TIMEOUT = "Paiement en attente de confirmation";
 export const LIB_PAIEMENT_TIMEOUT_MSG =

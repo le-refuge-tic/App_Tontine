@@ -9,6 +9,7 @@ import { Bouton } from "@/components/Bouton";
 import { Icone } from "@/components/Icone";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatErreur } from "@/components/EtatErreur";
+import { FormulairePaiement } from "@/components/FormulairePaiement";
 import { ChampMontant } from "@/components/ChampMontant";
 import { MentionFrais } from "@/components/ElementsRetrait";
 import { EcranAttentePaiement, EcranDelaiPaiement, EcranSuccesPaiement } from "@/components/EtatsPaiement";
@@ -41,6 +42,7 @@ import {
   LIB_VOIR_MES_PROJETS,
 } from "@/constants/libelles";
 import { useCreerEpargne, useInvaliderDonnees } from "@/hooks/useRequetes";
+import { usePaiementDepot } from "@/hooks/usePaiementDepot";
 import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
@@ -53,7 +55,6 @@ type EtatFlux =
   | "attente_confirmation"
   | "succes"
   | "succes_zero"
-  | "echec"
   | "timeout";
 
 function valider(
@@ -95,6 +96,7 @@ export default function NouveauProjet() {
   const [epargneCreee, setEpargneCreee] = useState<EpargneVue | null>(null);
 
   const enCoursRef = useRef(false);
+  const paiement = usePaiementDepot();
 
   // Recharge projets et soldes quand le paiement est terminé : à la création
   // du dépôt, le serveur renvoyait encore l'ancien montant (paiement en attente).
@@ -117,7 +119,8 @@ export default function NouveauProjet() {
             } else if (t.statut === "echoue") {
               clearInterval(intervalle);
               invalider();
-              setEtat("echec");
+              // Le projet existe déjà, à 0 : on propose d'y déposer, sans le recréer.
+              setEtat("succes_zero");
               hapticErreur();
               resolve();
             } else if (Date.now() - debut > POLLING_TRANSACTION_DUREE_MAX_MS) {
@@ -142,16 +145,18 @@ export default function NouveauProjet() {
       return;
     }
     setErreurs({});
-    if (enCoursRef.current) return;
+    if (enCoursRef.current || !paiement.verifier()) return;
     enCoursRef.current = true;
     try {
       const res = await creerEpargne.mutateAsync({
         nom: nom.trim(),
         montantInitial: Number(montant),
         objectifMontant: Number(objectif),
+        paiement: paiement.choix,
       });
       setEpargneCreee(res.epargne);
       setTransactionEnCours(res.transaction);
+      paiement.memoriser();
 
       // Si le paiement FedaPay a échoué côté serveur, le projet existe à 0.
       if (res.transaction.statut === "echoue") {
@@ -192,7 +197,13 @@ export default function NouveauProjet() {
   const allerAuxProjets = () => router.replace("/(tabs)/projets");
 
   if (etat === "attente_paiement" || etat === "attente_confirmation") {
-    return <EcranAttentePaiement enAttentePaiement={etat === "attente_paiement"} transaction={transactionEnCours} />;
+    return (
+      <EcranAttentePaiement
+        enAttentePaiement={etat === "attente_paiement"}
+        transaction={transactionEnCours}
+        numeroPaiement={paiement.numeroAffiche}
+      />
+    );
   }
   if (etat === "timeout") {
     return (
@@ -275,6 +286,8 @@ export default function NouveauProjet() {
             erreur={erreurs.montant}
           />
         </Carte>
+
+        <FormulairePaiement paiement={paiement} />
 
         {erreurs._serveur ? (
           <Carte>

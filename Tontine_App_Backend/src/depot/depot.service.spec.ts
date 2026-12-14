@@ -15,6 +15,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +24,7 @@ import { TransactionService } from '../transaction/transaction.service';
 import { CycleService } from '../cycle/cycle.service';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { FedapayClientFaux } from '../fedapay/fedapay-client.faux';
+import { PaiementRefuseError } from '../fedapay/paiement-direct';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
 import { NotificationService } from '../notification/notification.service';
 import { WebhookFedapayService } from '../webhook-fedapay/webhook-fedapay.service';
@@ -216,6 +218,67 @@ describe('DepotService', () => {
         'https://example.com/api/v1/paiement/retour?app=' +
           encodeURIComponent('exp://abcd.exp.direct/--/paiement-retour'),
       );
+    });
+
+    describe('paiement direct (moyenPaiementId)', () => {
+      const membre = fabriqueMembre();
+
+      beforeEach(() => {
+        const jour = fabriqueJour({ datePrevue: getCurrentDateStr() });
+        (cycleServiceMock.enCours as jest.Mock).mockResolvedValue({
+          jours: [{ ...jour, statut: StatutJourCotisation.A_PAYER }],
+        });
+        txRepoMock.find.mockResolvedValue([]);
+        membreRepoMock.findOneBy.mockResolvedValue(membre);
+        txRepoMock.create.mockReturnValue(fabriqueTransaction());
+        txRepoMock.save.mockImplementation((t: Transaction) =>
+          Promise.resolve(t),
+        );
+      });
+
+      it('envoie la demande sur le numero choisi, sans page de paiement', async () => {
+        const demande = jest.spyOn(fedapayFaux, 'envoyerDemandePaiement');
+        const lien = jest.spyOn(fedapayFaux, 'genererLienPaiement');
+        const resultat = await service.creer(membre.id, {
+          moyenPaiementId: 1,
+          telephonePaiement: '0197000001',
+        });
+        expect(resultat.urlPaiement).toBeNull();
+        expect(resultat.transaction.statut).toBe(StatutTransaction.EN_ATTENTE);
+        expect(demande.mock.calls[0][0]).toMatchObject({
+          mode: 'mtn_open',
+          telephone: '2290197000001',
+        });
+        expect(lien).not.toHaveBeenCalled();
+        expect(txRepoMock.create).toHaveBeenCalledWith(
+          expect.objectContaining({ moyenPaiement: { id: 1 } }),
+        );
+      });
+
+      it('422 et transaction ECHOUE si FedaPay refuse la demande', async () => {
+        jest
+          .spyOn(fedapayFaux, 'envoyerDemandePaiement')
+          .mockRejectedValue(new PaiementRefuseError());
+        await expect(
+          service.creer(membre.id, {
+            moyenPaiementId: 1,
+            telephonePaiement: '0197000001',
+          }),
+        ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        expect(txRepoMock.save).toHaveBeenLastCalledWith(
+          expect.objectContaining({ statut: StatutTransaction.ECHOUE }),
+        );
+      });
+
+      it('400 avant toute ecriture si le numero est invalide', async () => {
+        await expect(
+          service.creer(membre.id, {
+            moyenPaiementId: 1,
+            telephonePaiement: '123',
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(txRepoMock.save).not.toHaveBeenCalled();
+      });
     });
 
     it("400 si aucun jour a payer aujourd'hui", async () => {

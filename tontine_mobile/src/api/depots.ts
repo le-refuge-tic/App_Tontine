@@ -3,11 +3,11 @@ import { delaiDemo, cycleDemo, fabriquerJoursRattrapablesDemo } from "./fixtures
 import { requete } from "./client";
 import { preparerTransactionDemo } from "./transactions";
 import { urlRetourPaiement } from "@/utils/paiement";
-import type { Transaction } from "./types";
+import type { ChoixPaiement, Transaction } from "./types";
 
 export interface ResultatDepot {
   transaction: Transaction;
-  /** URL de paiement FedaPay à ouvrir dans le navigateur intégré. Null en démo ou double-clic. */
+  /** URL de paiement FedaPay à ouvrir dans le navigateur intégré. Null en paiement direct, en démo ou double-clic. */
   urlPaiement: string | null;
 }
 
@@ -20,7 +20,7 @@ export interface ResultatDepot {
  * Le serveur renvoie { transaction, urlPaiement }. `urlPaiement` peut être null
  * si une transaction en_attente identique a été réutilisée (anti-double-clic).
  */
-export async function lancerDepot(jourIds: number[] = []): Promise<ResultatDepot> {
+export async function lancerDepot(jourIds: number[] = [], paiement?: ChoixPaiement): Promise<ResultatDepot> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
     // Chercher dans les jours du cycle en cours ET dans les jours rattrapables.
@@ -38,7 +38,10 @@ export async function lancerDepot(jourIds: number[] = []): Promise<ResultatDepot
   }
 
   // urlRetour : adresse de l'app à rouvrir après le paiement (retour automatique).
-  const body: { jourIds?: number[]; urlRetour: string } = { urlRetour: urlRetourPaiement() };
+  const body: { jourIds?: number[]; urlRetour: string } & Partial<ChoixPaiement> = {
+    urlRetour: urlRetourPaiement(),
+    ...paiement,
+  };
   if (jourIds.length > 0) body.jourIds = jourIds;
 
   return requete<ResultatDepot>("/depots", {

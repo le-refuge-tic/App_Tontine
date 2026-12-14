@@ -25,12 +25,20 @@ import {
 import { dateLocaleISO } from '../common/utils/dates.util';
 import { construireUrlCallback } from '../common/utils/retour-paiement.util';
 import { PaysService } from '../pays/pays.service';
+import {
+  erreurLancementPaiement,
+  lancerPaiement,
+  preparerPaiementDirect,
+} from '../fedapay/paiement-direct';
 import { CreerDepotDto } from './dto/creer-depot.dto';
 
 /** Résultat de la création d'un dépôt. */
 export interface ResultatDepot {
   transaction: Transaction;
-  /** URL de paiement FedaPay. Null si une transaction en attente a été réutilisée. */
+  /**
+   * URL de paiement FedaPay. Null si la demande est partie directement sur le
+   * téléphone, ou si une transaction en attente a été réutilisée.
+   */
   urlPaiement: string | null;
 }
 
@@ -61,7 +69,8 @@ export class DepotService {
    * 4. Calculer les frais (paramètre système).
    * 5. Créer la Transaction en base.
    * 6. Appeler FedaPay → mettre à jour idFedapay.
-   * 7. Générer le lien de paiement.
+   * 7. Envoyer la demande sur le téléphone (moyen de paiement choisi), sinon
+   *    générer le lien de la page de paiement.
    */
   async creer(membreId: number, dto: CreerDepotDto): Promise<ResultatDepot> {
     // Pays du membre : fuseau (jour courant) et informations FedaPay.
@@ -159,6 +168,15 @@ export class DepotService {
       throw new BadRequestException('Membre introuvable.');
     }
 
+    const configFedapay = this.config.get<FedapayConfig>('fedapay');
+    const paiement = await preparerPaiementDirect(
+      dto,
+      pays,
+      membre.phone,
+      this.paysService,
+      configFedapay?.env === 'sandbox',
+    );
+
     const transaction = this.txRepo.create({
       type: TypeTransaction.DEPOT,
       montant: montantTotal,
@@ -168,12 +186,12 @@ export class DepotService {
       statut: StatutTransaction.EN_ATTENTE,
       joursCibles: jourIdsTries,
       membre: { id: membreId },
+      moyenPaiement: paiement ? { id: paiement.moyen.id } : null,
     });
     const savedTx = await this.txRepo.save(transaction);
 
     // ---- 5. Appeler FedaPay ----
-    const appPublicUrl =
-      this.config.get<FedapayConfig>('fedapay')?.appPublicUrl ?? '';
+    const appPublicUrl = configFedapay?.appPublicUrl ?? '';
     const callbackUrl = construireUrlCallback(appPublicUrl, dto.urlRetour);
 
     let idFedapay: string;
@@ -204,20 +222,22 @@ export class DepotService {
       `Dépôt créé : transaction interne id=${savedTx.id}, idFedaPay=${idFedapay}, montant=${montantTotal} F`,
     );
 
-    // ---- 6. Générer le lien de paiement ----
-    let urlPaiement: string;
+    // ---- 6. Demande sur le téléphone, ou lien de paiement ----
+    let urlPaiement: string | null;
     try {
-      const lien = await this.fedapayClient.genererLienPaiement(idFedapay);
-      urlPaiement = lien.urlPaiement;
+      urlPaiement = await lancerPaiement(
+        this.fedapayClient,
+        idFedapay,
+        paiement,
+        pays,
+      );
     } catch (err: unknown) {
       this.logger.error(
-        `Erreur FedaPay genererLienPaiement pour tx ${savedTx.id} : ${(err as Error).message}`,
+        `Erreur FedaPay lancement du paiement pour tx ${savedTx.id} : ${(err as Error).message}`,
       );
       savedTx.statut = StatutTransaction.ECHOUE;
       await this.txRepo.save(savedTx);
-      throw new ServiceUnavailableException(
-        'Service de paiement indisponible.',
-      );
+      throw erreurLancementPaiement(err);
     }
 
     return { transaction: savedTx, urlPaiement };

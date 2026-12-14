@@ -10,6 +10,7 @@ import { theme } from "@/theme";
 import {
   LIB_FERMER,
   LIB_PAIEMENT_ATTENTE_OPERATEUR,
+  LIB_PAIEMENT_DEMANDE_SUR,
   LIB_PAIEMENT_ECHEC_DEFAUT,
   LIB_PAIEMENT_REUSSI,
   LIB_PAIEMENT_REVENIR,
@@ -35,17 +36,21 @@ function EcranCentre({ children }: { children: ReactNode }) {
 export function EcranAttentePaiement({
   enAttentePaiement,
   transaction,
+  numeroPaiement = null,
 }: {
   enAttentePaiement: boolean;
+  /** Paiement direct : numéro affiché qui a reçu la demande à valider. */
+  numeroPaiement?: string | null;
   transaction: Transaction | null;
 }) {
+  const surTelephone = enAttentePaiement || numeroPaiement !== null;
   return (
     <EcranCentre>
       <View style={styles.rondeAttente}>
-        <Icone nom={enAttentePaiement ? "phone-portrait-outline" : "time-outline"} taille={36} couleur={theme.couleurs.primaire} />
+        <Icone nom={surTelephone ? "phone-portrait-outline" : "time-outline"} taille={36} couleur={theme.couleurs.primaire} />
       </View>
       <Text style={[theme.typographie.titre2, styles.titre]} accessibilityLiveRegion="polite">
-        {enAttentePaiement ? LIB_PAIEMENT_VALIDER_TELEPHONE : LIB_PAIEMENT_VERIFICATION}
+        {surTelephone ? LIB_PAIEMENT_VALIDER_TELEPHONE : LIB_PAIEMENT_VERIFICATION}
       </Text>
       {transaction ? (
         <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
@@ -53,7 +58,11 @@ export function EcranAttentePaiement({
         </Text>
       ) : null}
       <Text style={[theme.typographie.corps2, styles.message]}>
-        {enAttentePaiement ? LIB_PAIEMENT_REVENIR : LIB_PAIEMENT_ATTENTE_OPERATEUR}
+        {numeroPaiement !== null
+          ? LIB_PAIEMENT_DEMANDE_SUR(numeroPaiement)
+          : enAttentePaiement
+            ? LIB_PAIEMENT_REVENIR
+            : LIB_PAIEMENT_ATTENTE_OPERATEUR}
       </Text>
     </EcranCentre>
   );

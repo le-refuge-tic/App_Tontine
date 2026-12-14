@@ -278,6 +278,16 @@ export interface EpargneVue {
   apercu: ApercuEpargne;
 }
 
+/**
+ * Paiement direct d'un dépôt : la demande arrive sur le téléphone du membre,
+ * sans page web. Absent : page de paiement, comme avant.
+ */
+export interface ChoixPaiement {
+  moyenPaiementId: number;
+  /** Numéro qui paie (chiffres locaux), pas forcément celui du compte. */
+  telephonePaiement: string;
+}
+
 /** Résultat de POST /epargnes. */
 export interface ResultatCreationEpargne {
   epargne: EpargneVue;

@@ -55,7 +55,7 @@ export class Transaction {
   @Column({ type: 'jsonb', nullable: true })
   joursCibles!: number[] | null;
 
-  /** Moyen de paiement choisi par le membre (retrait). Null si non précisé. */
+  /** Moyen de paiement choisi par le membre (retrait, dépôt direct). Null si non précisé. */
   @ManyToOne(() => MoyenPaiement, { nullable: true })
   @JoinColumn({ name: 'moyen_paiement_id' })
   moyenPaiement?: MoyenPaiement | null;

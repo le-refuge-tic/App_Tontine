@@ -7,6 +7,7 @@ import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatErreur } from "@/components/EtatErreur";
+import { FormulairePaiement } from "@/components/FormulairePaiement";
 import { ChampMontant } from "@/components/ChampMontant";
 import { MentionFrais } from "@/components/ElementsRetrait";
 import {
@@ -32,6 +33,7 @@ import {
   LIB_RETOUR_PROJET,
 } from "@/constants/libelles";
 import { useAjouterDepotEpargne, useInvaliderDonnees } from "@/hooks/useRequetes";
+import { usePaiementDepot } from "@/hooks/usePaiementDepot";
 import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
@@ -60,6 +62,7 @@ export default function DeposerProjet() {
   const [transactionEnCours, setTransactionEnCours] = useState<Transaction | null>(null);
   const [messageEchec, setMessageEchec] = useState("");
   const enCoursRef = useRef(false);
+  const paiement = usePaiementDepot();
 
   // Recharge projets et soldes quand le paiement est terminé : à la création
   // du dépôt, le serveur renvoyait encore l'ancien montant (paiement en attente).
@@ -111,11 +114,12 @@ export default function DeposerProjet() {
       return;
     }
     setErreurs({});
-    if (enCoursRef.current) return;
+    if (enCoursRef.current || !paiement.verifier()) return;
     enCoursRef.current = true;
     try {
-      const res = await ajouterDepot.mutateAsync({ id: idNum, montant: montantN });
+      const res = await ajouterDepot.mutateAsync({ id: idNum, montant: montantN, paiement: paiement.choix });
       setTransactionEnCours(res.transaction);
+      paiement.memoriser();
 
       if (res.transaction.statut === "reussi") {
         setEtat("succes");
@@ -144,7 +148,13 @@ export default function DeposerProjet() {
   };
 
   if (etat === "attente_paiement" || etat === "attente_confirmation") {
-    return <EcranAttentePaiement enAttentePaiement={etat === "attente_paiement"} transaction={transactionEnCours} />;
+    return (
+      <EcranAttentePaiement
+        enAttentePaiement={etat === "attente_paiement"}
+        transaction={transactionEnCours}
+        numeroPaiement={paiement.numeroAffiche}
+      />
+    );
   }
   if (etat === "timeout") {
     return (
@@ -183,6 +193,8 @@ export default function DeposerProjet() {
             erreur={erreurs.montant}
           />
         </Carte>
+
+        <FormulairePaiement paiement={paiement} />
 
         {erreurs._serveur ? (
           <Carte>

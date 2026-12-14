@@ -10,7 +10,7 @@ import {
   estPhoneValide,
   normaliserPhone,
   PaysTelephone,
-} from '../auth/auth.service';
+} from '../common/utils/telephone.util';
 import { numeroLocal } from '../fedapay/fedapay-client.impl';
 
 const TOGO: PaysTelephone = { indicatif: '228', longueurNumero: 8 };
@@ -149,6 +149,19 @@ describe('PaysService', () => {
       codePays: 'BJ',
       actif: true,
       retrait: true,
+    });
+  });
+
+  it('moyenDeCollecte : exige un moyen actif, de collecte, du pays du membre', async () => {
+    moyenRepo.findOneBy.mockResolvedValue(null);
+    await expect(service.moyenDeCollecte('BJ', 6)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(moyenRepo.findOneBy).toHaveBeenCalledWith({
+      id: 6,
+      codePays: 'BJ',
+      actif: true,
+      collecte: true,
     });
   });
 

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -28,6 +29,13 @@ import {
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
 import { construireUrlCallback } from '../common/utils/retour-paiement.util';
+import { AvecPaiementDto } from '../common/dto/paiement-depot.dto';
+import {
+  erreurLancementPaiement,
+  lancerPaiement,
+  PaiementDirect,
+  preparerPaiementDirect,
+} from '../fedapay/paiement-direct';
 import { PaysService } from '../pays/pays.service';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { AjouterDepotEpargneDto } from './dto/ajouter-depot-epargne.dto';
@@ -298,6 +306,9 @@ export class EpargneService {
       };
     }
 
+    // Moyen et numéro vérifiés avant de créer le projet.
+    const paiement = await this.preparerPaiement(membreId, dto);
+
     // 4. Créer l'épargne (montant 0, active, sans date d'échéance).
     const epargne = this.epargneRepo.create({
       montant: 0,
@@ -311,12 +322,16 @@ export class EpargneService {
     const savedEpargne = await this.epargneRepo.save(epargne);
 
     // 5. Créer la transaction de dépôt initial.
+    //    Paiement impossible à lancer : le projet existe quand même, à 0. On le
+    //    renvoie avec sa transaction `echoue`, pour que le membre redépose sur
+    //    ce projet au lieu d'en créer un deuxième.
     const { transaction, urlPaiement } = await this.creerDepotFedaPay(
       membreId,
       montantTotal,
       frais,
       savedEpargne.id,
       'Dépôt épargne Le Refuge',
+      paiement,
       dto.urlRetour,
     );
 
@@ -432,23 +447,44 @@ export class EpargneService {
       return { transaction: existante, urlPaiement: null };
     }
 
-    return this.creerDepotFedaPay(
+    const { erreur, ...resultat } = await this.creerDepotFedaPay(
       membreId,
       montantTotal,
       frais,
       epargneId,
       'Dépôt épargne Le Refuge',
+      await this.preparerPaiement(membreId, dto),
       dto.urlRetour,
     );
+    if (erreur) throw erreur;
+    return resultat;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
   //  Helpers privés
   // ─────────────────────────────────────────────────────────────────────────
 
+  /** Moyen et numéro choisis par le membre (null = page FedaPay). */
+  private async preparerPaiement(
+    membreId: number,
+    dto: AvecPaiementDto,
+  ): Promise<PaiementDirect | null> {
+    const membre = await this.membreRepo.findOneBy({ id: membreId });
+    if (!membre) {
+      throw new BadRequestException('Membre introuvable.');
+    }
+    return preparerPaiementDirect(
+      dto,
+      await this.paysService.duMembre(membreId),
+      membre.phone,
+      this.paysService,
+      this.config.get<FedapayConfig>('fedapay')?.env === 'sandbox',
+    );
+  }
+
   /**
-   * Crée la Transaction de dépôt FedaPay liée à une épargne, appelle FedaPay
-   * et génère le lien de paiement.
+   * Crée la Transaction de dépôt FedaPay liée à une épargne, appelle FedaPay,
+   * puis envoie la demande sur le téléphone ou génère le lien de paiement.
    */
   private async creerDepotFedaPay(
     membreId: number,
@@ -456,8 +492,9 @@ export class EpargneService {
     fraisFedapay: number,
     epargneId: number,
     description: string,
+    paiement: PaiementDirect | null,
     urlRetour?: string,
-  ): Promise<ResultatDepotEpargne> {
+  ): Promise<ResultatDepotEpargne & { erreur?: HttpException }> {
     const membre = await this.membreRepo.findOneBy({ id: membreId });
     if (!membre) {
       throw new BadRequestException('Membre introuvable.');
@@ -477,6 +514,7 @@ export class EpargneService {
       joursCibles: null,
       epargne: { id: epargneId },
       membre: { id: membreId },
+      moyenPaiement: paiement ? { id: paiement.moyen.id } : null,
     });
     const savedTx = await this.txRepo.save(transaction);
 
@@ -511,19 +549,25 @@ export class EpargneService {
       `Dépôt épargne créé : transaction interne id=${savedTx.id}, idFedaPay=${idFedapay}, montant=${montantTotal} F`,
     );
 
-    let urlPaiement: string;
+    let urlPaiement: string | null;
     try {
-      const lien = await this.fedapayClient.genererLienPaiement(idFedapay);
-      urlPaiement = lien.urlPaiement;
+      urlPaiement = await lancerPaiement(
+        this.fedapayClient,
+        idFedapay,
+        paiement,
+        pays,
+      );
     } catch (err: unknown) {
       this.logger.error(
-        `Erreur FedaPay genererLienPaiement (épargne) pour tx ${savedTx.id} : ${(err as Error).message}`,
+        `Erreur FedaPay lancement du paiement (épargne) pour tx ${savedTx.id} : ${(err as Error).message}`,
       );
       savedTx.statut = StatutTransaction.ECHOUE;
       await this.txRepo.save(savedTx);
-      throw new ServiceUnavailableException(
-        'Service de paiement indisponible.',
-      );
+      return {
+        transaction: savedTx,
+        urlPaiement: null,
+        erreur: erreurLancementPaiement(err),
+      };
     }
 
     return { transaction: savedTx, urlPaiement };

@@ -26,7 +26,7 @@ import {
   dernierJourMoisISO,
   premierJourMoisISO,
 } from '../../common/utils/dates.util';
-import { normaliserPhone } from '../../auth/auth.service';
+import { normaliserPhone } from '../../common/utils/telephone.util';
 import { Pays } from '../../pays/entities/pays.entity';
 import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
 
