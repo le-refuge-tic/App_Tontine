@@ -5,8 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
-import { StatutSouscription } from '../common/enums';
+import { EntityManager, In, Repository } from 'typeorm';
+import { StatutCycle, StatutSouscription } from '../common/enums';
 import { Souscription } from './entities/souscription.entity';
 import { Cycle } from '../cycle/entities/cycle.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
@@ -14,12 +14,12 @@ import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.
 import { CreerSouscriptionDto } from './dto/creer-souscription.dto';
 import { DemanderChangementDto } from './dto/demander-changement.dto';
 import { UpdateSouscriptionDto } from './dto/update-souscription.dto';
+import { NouveauCycleDto } from '../cycle/dto/nouveau-cycle.dto';
 import {
-  aujourdhuiLocal,
-  decomposerISO,
-  formatISO,
-  moisSuivant,
-  nombreJoursMois,
+  ajouterJours,
+  calculerDateFinCycle,
+  dateLocaleISO,
+  ecartJours,
 } from '../common/utils/dates.util';
 import { construireCycle } from '../common/utils/cycle.util';
 import { PaysService } from '../pays/pays.service';
@@ -102,11 +102,11 @@ export class SouscriptionService {
 
   /**
    * Crée une souscription pour le membre connecté, son portefeuille s'il
-   * n'existe pas, puis génère le premier cycle et ses jours — le tout dans une
-   * seule transaction de base de données.
+   * n'existe pas, puis le premier cycle (au jour de départ choisi) et ses
+   * jours — le tout dans une seule transaction de base de données.
    *
-   * Refuse si une souscription active existe déjà (409), ou si la mise est
-   * inférieure à `mise_minimale` (400).
+   * Refuse si une souscription active existe déjà (409), si la mise est
+   * inférieure à `mise_minimale` ou si le jour de départ est hors limites (400).
    */
   async creerPourMembre(
     membreId: number,
@@ -121,25 +121,16 @@ export class SouscriptionService {
         throw new ConflictException('Vous avez déjà une souscription active.');
       }
 
-      // Décision du 12/12/2026 : tout entier >= mise_minimale (pas seulement des multiples).
-      const miseMinimale = await this.lireMiseMinimale();
-      if (dto.miseBase < miseMinimale) {
-        const { symboleDevise } = await this.paysService.duMembre(membreId);
-        throw new BadRequestException(
-          `La mise de base doit être supérieure ou égale à ${miseMinimale} ${symboleDevise}.`,
-        );
-      }
+      await this.verifierMise(membreId, dto.miseBase);
+
+      const aujourdhui = dateLocaleISO(
+        await this.paysService.fuseauDuMembre(membreId),
+      );
+      const dateDemarrage = dto.dateDebut ?? aujourdhui;
+      verifierDateDepart(dateDemarrage, aujourdhui, aujourdhui);
 
       // ---- Création de la souscription ----
       const sRepo = manager.getRepository(Souscription);
-      const aujourdhui = aujourdhuiLocal(
-        await this.paysService.fuseauDuMembre(membreId),
-      );
-      const dateDemarrage = formatISO(
-        aujourdhui.annee,
-        aujourdhui.mois,
-        aujourdhui.jour,
-      );
       const souscription = sRepo.create({
         miseBase: dto.miseBase,
         regularite: dto.regularite,
@@ -168,7 +159,7 @@ export class SouscriptionService {
       }
 
       // ---- Premier cycle et ses jours ----
-      await this.genererCycle(saved.id, manager);
+      await this.creerCycle(saved.id, dateDemarrage, aujourdhui, manager);
 
       return saved;
     });
@@ -191,13 +182,7 @@ export class SouscriptionService {
     }
 
     if (dto.miseBase !== undefined) {
-      const miseMinimale = await this.lireMiseMinimale();
-      if (dto.miseBase < miseMinimale) {
-        const { symboleDevise } = await this.paysService.duMembre(membreId);
-        throw new BadRequestException(
-          `La mise de base doit être supérieure ou égale à ${miseMinimale} ${symboleDevise}.`,
-        );
-      }
+      await this.verifierMise(membreId, dto.miseBase);
       souscription.prochaineMiseBase = dto.miseBase;
     }
     if (dto.regularite !== undefined) {
@@ -207,106 +192,173 @@ export class SouscriptionService {
   }
 
   /**
-   * Génère le cycle suivant d'une souscription, dans une transaction.
+   * Lance le cycle suivant du membre (`POST /cycles/nouveau`, décision du
+   * 14/12/2026 : plus de génération automatique, le membre choisit son jour
+   * de départ et peut changer de mise).
    *
-   * - Applique le changement demandé (`prochaineMiseBase` / `prochaineRegularite`)
-   *   à la souscription puis les vide : la mise et la régularité sont figées
-   *   à l'ouverture du cycle.
-   * - `numero` = rang du cycle (précédent + 1, ou 1 pour le premier).
-   * - Cycle 1 : du jour de démarrage au dernier jour du mois de démarrage.
-   *   Cycle suivant : du 1er au dernier jour du mois suivant la fin du précédent.
-   * - `fondsCaisseRetenu` du cycle = sa `miseBase` (plafond prévu ; aucune
-   *   écriture de fonds de caisse n'est créée ici).
-   *
-   * Idempotent par la contrainte unique `(souscription, numero)`.
+   * - 404 sans souscription active ; 409 si un cycle « à venir » existe déjà.
+   * - Jour de départ : au plus tôt le lendemain de la fin du cycle en cours
+   *   (aujourd'hui sans cycle en cours), au plus tard 30 jours après aujourd'hui.
    */
-  async genererCycle(
-    souscriptionId: number,
-    manager?: EntityManager,
+  async lancerNouveauCycle(
+    membreId: number,
+    dto: NouveauCycleDto,
   ): Promise<Cycle> {
-    const run = async (m: EntityManager): Promise<Cycle> => {
-      const sRepo = m.getRepository(Souscription);
-      const cRepo = m.getRepository(Cycle);
-
-      const souscription = await sRepo.findOne({
-        where: { id: souscriptionId },
-        relations: { membre: true },
-      });
+    return this.souscriptionRepo.manager.transaction(async (manager) => {
+      // Verrou sur la souscription : deux demandes simultanées ne créent
+      // pas deux cycles.
+      const souscription = await manager
+        .getRepository(Souscription)
+        .createQueryBuilder('s')
+        .setLock('pessimistic_write')
+        .where('s.membre_id = :membreId', { membreId })
+        .andWhere('s.statut = :statut', {
+          statut: StatutSouscription.ACTIVE,
+        })
+        .getOne();
       if (!souscription) {
-        throw new NotFoundException(
-          `Souscription introuvable : ${souscriptionId}.`,
-        );
+        throw new NotFoundException("Vous n'avez pas de souscription active.");
       }
 
-      // ---- Application du changement demandé (fige la mise/régularité) ----
-      let miseBase = souscription.miseBase;
-      let regularite = souscription.regularite;
-      let modifiee = false;
-      if (souscription.prochaineMiseBase !== null) {
-        miseBase = souscription.prochaineMiseBase;
-        souscription.miseBase = miseBase;
-        souscription.prochaineMiseBase = null;
-        modifiee = true;
-      }
-      if (souscription.prochaineRegularite !== null) {
-        regularite = souscription.prochaineRegularite;
-        souscription.regularite = regularite;
-        souscription.prochaineRegularite = null;
-        modifiee = true;
-      }
-      if (modifiee) {
-        await sRepo.save(souscription);
-      }
-
-      // ---- Numéro et bornes du cycle ----
-      const precedents = await cRepo.find({
-        where: { souscription: { id: souscriptionId } },
-        order: { numero: 'DESC' },
-        take: 1,
+      const cycles = await manager.getRepository(Cycle).find({
+        where: {
+          souscription: { id: souscription.id },
+          statut: In([StatutCycle.EN_COURS, StatutCycle.A_VENIR]),
+        },
       });
-      const numero = precedents.length ? precedents[0].numero + 1 : 1;
-
-      let dateDebut: string;
-      let dateFin: string;
-      if (numero === 1) {
-        // TODO(decision) : inscription en milieu de mois. Comportement PROVISOIRE :
-        //   le cycle 1 va du jour de démarrage au dernier jour du mois.
-        const debut = decomposerISO(souscription.dateDemarrage);
-        dateDebut = souscription.dateDemarrage;
-        dateFin = formatISO(
-          debut.annee,
-          debut.mois,
-          nombreJoursMois(debut.annee, debut.mois),
-        );
-      } else {
-        const fin = decomposerISO(precedents[0].dateFin);
-        const suiv = moisSuivant(fin.annee, fin.mois);
-        dateDebut = formatISO(suiv.annee, suiv.mois, 1);
-        dateFin = formatISO(
-          suiv.annee,
-          suiv.mois,
-          nombreJoursMois(suiv.annee, suiv.mois),
-        );
+      if (cycles.some((c) => c.statut === StatutCycle.A_VENIR)) {
+        throw new ConflictException('Vous avez déjà un prochain cycle prévu.');
       }
 
-      // ---- Construction et persistance (cascade insert des jours) ----
-      const cycle = construireCycle({
-        souscription,
-        numero,
-        dateDebut,
-        dateFin,
-        miseBase,
-        regularite,
-      });
-      // TODO(decision) : fonds de caisse d'un NOUVEAU cycle — retenu à l'ouverture
-      //   ou au premier dépôt. Ici on NE CRÉE PAS l'écriture de fonds de caisse :
-      //   cela sera fait au prompt « Dépôts ». `cycle.fondsCaisseRetenu` est le
-      //   plafond prévu, pas un montant réellement retenu.
-      return cRepo.save(cycle);
-    };
+      const aujourdhui = dateLocaleISO(
+        await this.paysService.fuseauDuMembre(membreId),
+      );
+      const enCours = cycles.find((c) => c.statut === StatutCycle.EN_COURS);
+      const auPlusTot = enCours ? ajouterJours(enCours.dateFin, 1) : aujourdhui;
+      verifierDateDepart(dto.dateDebut, aujourdhui, auPlusTot);
 
-    return manager
-      ? run(manager)
-      : this.souscriptionRepo.manager.transaction(run);
+      if (dto.miseBase !== undefined) {
+        await this.verifierMise(membreId, dto.miseBase);
+        await manager
+          .getRepository(Souscription)
+          .update(souscription.id, { prochaineMiseBase: dto.miseBase });
+      }
+
+      return this.creerCycle(
+        souscription.id,
+        dto.dateDebut,
+        aujourdhui,
+        manager,
+      );
+    });
+  }
+
+  /**
+   * Crée un cycle d'une souscription, du `dateDebut` à la veille du même jour
+   * le mois suivant (`calculerDateFinCycle`), avec ses jours.
+   *
+   * - Applique le changement demandé (`prochaineMiseBase` /
+   *   `prochaineRegularite`) puis le vide : mise et régularité sont figées à
+   *   l'ouverture du cycle.
+   * - `numero` = rang du cycle (précédent + 1, ou 1 pour le premier).
+   * - Statut `en_cours` si le cycle commence aujourd'hui (ou avant), sinon
+   *   `a_venir` (la tâche horaire l'active le jour venu).
+   * - `fondsCaisseRetenu` = `miseBase` (prélevé au premier dépôt du cycle).
+   *
+   * Les dates sont contrôlées par l'appelant. Idempotent par la contrainte
+   * unique `(souscription, numero)`.
+   */
+  async creerCycle(
+    souscriptionId: number,
+    dateDebut: string,
+    aujourdhui: string,
+    manager: EntityManager,
+  ): Promise<Cycle> {
+    const sRepo = manager.getRepository(Souscription);
+    const cRepo = manager.getRepository(Cycle);
+
+    const souscription = await sRepo.findOne({
+      where: { id: souscriptionId },
+      relations: { membre: true },
+    });
+    if (!souscription) {
+      throw new NotFoundException(
+        `Souscription introuvable : ${souscriptionId}.`,
+      );
+    }
+
+    // ---- Application du changement demandé (fige la mise/régularité) ----
+    let modifiee = false;
+    if (souscription.prochaineMiseBase !== null) {
+      souscription.miseBase = souscription.prochaineMiseBase;
+      souscription.prochaineMiseBase = null;
+      modifiee = true;
+    }
+    if (souscription.prochaineRegularite !== null) {
+      souscription.regularite = souscription.prochaineRegularite;
+      souscription.prochaineRegularite = null;
+      modifiee = true;
+    }
+    if (modifiee) {
+      await sRepo.save(souscription);
+    }
+
+    const precedents = await cRepo.find({
+      where: { souscription: { id: souscriptionId } },
+      order: { numero: 'DESC' },
+      take: 1,
+    });
+    const numero = precedents.length ? precedents[0].numero + 1 : 1;
+
+    const cycle = construireCycle({
+      souscription,
+      numero,
+      dateDebut,
+      dateFin: calculerDateFinCycle(dateDebut),
+      miseBase: souscription.miseBase,
+      regularite: souscription.regularite,
+      statut:
+        dateDebut <= aujourdhui ? StatutCycle.EN_COURS : StatutCycle.A_VENIR,
+    });
+    return cRepo.save(cycle);
+  }
+
+  /** Refuse (400) une mise inférieure à `mise_minimale`. */
+  private async verifierMise(membreId: number, mise: number): Promise<void> {
+    // Décision du 12/12/2026 : tout entier >= mise_minimale (pas seulement des multiples).
+    const miseMinimale = await this.lireMiseMinimale();
+    if (mise < miseMinimale) {
+      const { symboleDevise } = await this.paysService.duMembre(membreId);
+      throw new BadRequestException(
+        `La mise de base doit être supérieure ou égale à ${miseMinimale} ${symboleDevise}.`,
+      );
+    }
+  }
+}
+
+/** Nombre de jours maximum entre aujourd'hui et le jour de départ d'un cycle. */
+export const DELAI_MAX_DEPART_JOURS = 30;
+
+/**
+ * Vérifie un jour de départ de cycle (400 sinon) : date réelle, pas avant
+ * `auPlusTot`, au plus `DELAI_MAX_DEPART_JOURS` jours après aujourd'hui.
+ */
+export function verifierDateDepart(
+  dateDebut: string,
+  aujourdhui: string,
+  auPlusTot: string,
+): void {
+  if (ajouterJours(dateDebut, 0) !== dateDebut) {
+    throw new BadRequestException(`Date de départ invalide : ${dateDebut}.`);
+  }
+  if (dateDebut < auPlusTot) {
+    throw new BadRequestException(
+      `Le cycle ne peut pas commencer avant le ${auPlusTot}.`,
+    );
+  }
+  if (ecartJours(aujourdhui, dateDebut) > DELAI_MAX_DEPART_JOURS) {
+    throw new BadRequestException(
+      `Le cycle doit commencer dans les ${DELAI_MAX_DEPART_JOURS} prochains jours.`,
+    );
   }
 }

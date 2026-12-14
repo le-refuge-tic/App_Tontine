@@ -22,6 +22,9 @@ export const REGLES_PARAMETRES: Readonly<Record<string, RegleParametre>> = {
   epargne_minimale: { nature: 'entier', min: 1, max: 10_000_000 },
   // Cotisation
   jours_par_mois: { nature: 'entier', min: 28, max: 31 },
+  // Rappels « nouveau cycle ? » (jours avant la fin du cycle)
+  rappel_fin_cycle_1: { nature: 'entier', min: 1, max: 27 },
+  rappel_fin_cycle_2: { nature: 'entier', min: 1, max: 27 },
   // Taux
   penalite_epargne_anticipee: POURCENTAGE,
   retenue_epargne_echeance: POURCENTAGE,

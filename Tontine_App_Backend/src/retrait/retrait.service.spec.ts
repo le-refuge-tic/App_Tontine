@@ -29,13 +29,14 @@ import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-compt
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import {
   SourceCaisse,
+  StatutCycle,
+  StatutJourCotisation,
   StatutTransaction,
   TypeTransaction,
   TypeEcriture,
 } from '../common/enums';
 import {
   calculerRetraitAvecRetenue,
-  estRetraitCotisationAnticipe,
   repartirRetraitCotisation,
 } from '../common/utils/retrait.util';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
@@ -97,17 +98,50 @@ function definirTaux({
 }
 
 /** Cycle en cours renvoyé par le mock (null = aucun cycle en cours). */
-let cycleEnCoursTest: { dateDebut: string; dateFin: string } | null = null;
+let cycleEnCoursTest: {
+  dateDebut: string;
+  dateFin: string;
+  jourCotisations?: { statut: StatutJourCotisation }[];
+} | null = null;
 
 /**
- * Argent versé depuis le début du cycle en cours (option A) : cotisations et
- * fonds de caisse. Par défaut, tout le solde a été versé pendant le cycle en
- * cours : la pénalité porte alors sur tout le montant demandé.
+ * Argent versé pour des cycles non bouclés, fonds de caisse déduits
+ * (décision du 14/12/2026). Par défaut, tout le solde vient de cycles non
+ * bouclés : la pénalité porte alors sur tout le montant demandé.
  */
-let partCycleTest: { cotisations: number; fonds: number } = {
-  cotisations: 1_000_000,
-  fonds: 0,
-};
+let penalisableTest = 1_000_000;
+
+/** Part pénalisée des retraits déjà faits ou en attente. */
+let dejaPenaliseTest = 0;
+
+/**
+ * Faux QueryBuilder qui retient l'expression du `select` pour répondre selon
+ * la requête : `reponse(expression)` donne le résultat de `getRawOne`.
+ */
+interface QbLecture {
+  select: (expr: string) => QbLecture;
+  addSelect: () => QbLecture;
+  where: () => QbLecture;
+  andWhere: () => QbLecture;
+  getRawOne: () => Promise<unknown>;
+}
+
+function fabriqueQbLecture(
+  reponse: (expression: string) => unknown,
+): QbLecture {
+  let expression = '';
+  const qb: QbLecture = {
+    select: (expr: string): QbLecture => {
+      expression = expr;
+      return qb;
+    },
+    addSelect: (): QbLecture => qb,
+    where: (): QbLecture => qb,
+    andWhere: (): QbLecture => qb,
+    getRawOne: () => Promise.resolve(reponse(expression)),
+  };
+  return qb;
+}
 
 function fabriqueManager(
   portefeuille: Portefeuille | null,
@@ -124,29 +158,22 @@ function fabriqueManager(
     save: jest.fn((tx: Partial<Transaction>) =>
       Promise.resolve({ ...tx, id: 42 } as Transaction),
     ),
-    createQueryBuilder: jest.fn().mockReturnValue({
-      select: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
-      getRawOne: jest.fn().mockResolvedValue({ total: String(retraitReserve) }),
-    }),
+    // Retraits en attente, ou part déjà pénalisée (`montant_penalise`).
+    createQueryBuilder: jest.fn((): QbLecture =>
+      fabriqueQbLecture((expr) => ({
+        total: String(
+          expr.includes('montant_penalise') ? dejaPenaliseTest : retraitReserve,
+        ),
+      })),
+    ),
   };
   const ecritureRepoInternal = {
-    createQueryBuilder: jest.fn().mockReturnValue({
-      select: jest.fn().mockReturnThis(),
-      addSelect: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
-      // `total` : fonds de caisse du membre ; `cotisations` / `fonds` : part
-      // versée pendant le cycle en cours.
-      getRawOne: jest.fn().mockImplementation(() =>
-        Promise.resolve({
-          total: String(fondsCaisse),
-          cotisations: String(partCycleTest.cotisations),
-          fonds: String(partCycleTest.fonds),
-        }),
-      ),
-    }),
+    // Fonds de caisse du membre, ou argent des cycles non bouclés (CASE).
+    createQueryBuilder: jest.fn((): QbLecture =>
+      fabriqueQbLecture((expr) => ({
+        total: String(expr.includes('CASE') ? penalisableTest : fondsCaisse),
+      })),
+    ),
   };
   const portefeuilleRepoInternal = {
     createQueryBuilder: jest.fn().mockReturnValue({
@@ -158,9 +185,9 @@ function fabriqueManager(
   const cycleRepoInternal = {
     createQueryBuilder: jest.fn().mockReturnValue({
       innerJoin: jest.fn().mockReturnThis(),
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
-      orderBy: jest.fn().mockReturnThis(),
       getOne: jest
         .fn()
         .mockImplementation(() => Promise.resolve(cycleEnCoursTest)),
@@ -226,7 +253,8 @@ describe('RetraitService', () => {
     };
     notifMock = { create: jest.fn().mockResolvedValue(undefined) };
     cycleEnCoursTest = null;
-    partCycleTest = { cotisations: 1_000_000, fonds: 0 };
+    penalisableTest = 1_000_000;
+    dejaPenaliseTest = 0;
     parametresMock = {
       getNumber: jest
         .fn()
@@ -613,7 +641,7 @@ describe('RetraitService', () => {
     return { transaction, montantVerse: payout.mock.calls[0][0].montant };
   }
 
-  it('avant le dernier jour du cycle : pénalité 5 % figée et déduite du versement', async () => {
+  it('argent de cycles non bouclés : pénalité 5 % figée et déduite du versement', async () => {
     configurerTaux(5, 2.75);
     cycleEnCoursTest = { dateDebut: '2999-12-01', dateFin: '2999-12-31' };
     const { transaction, montantVerse } = await creerRetrait500();
@@ -621,34 +649,36 @@ describe('RetraitService', () => {
     expect(transaction.montantRetenu).toBe(25);
     expect(transaction.tauxRetenue).toBe(5);
     expect(transaction.estAnticipe).toBe(true);
+    expect(transaction.montantPenalise).toBe(500);
     expect(montantVerse).toBe(475);
   });
 
-  it('à partir du dernier jour du cycle : retenue 2,75 % arrondie au supérieur', async () => {
+  it('argent de cycles bouclés : retenue 2,75 % arrondie au supérieur', async () => {
     configurerTaux(5, 2.75);
-    cycleEnCoursTest = { dateDebut: '2000-01-01', dateFin: '2000-01-01' };
+    penalisableTest = 0;
     const { transaction, montantVerse } = await creerRetrait500();
     // 500 × 2,75 % = 13,75 → 14
     expect(transaction.montantRetenu).toBe(14);
     expect(transaction.estAnticipe).toBe(false);
+    expect(transaction.montantPenalise).toBe(0);
     expect(montantVerse).toBe(486);
   });
 
-  it('règle actuelle (retenue à terme = 0) : aucune retenue, versement complet', async () => {
+  it('règle actuelle (retenue sur argent bouclé = 0) : aucune retenue, versement complet', async () => {
     configurerTaux(5, 0);
-    cycleEnCoursTest = { dateDebut: '2000-01-01', dateFin: '2000-01-01' };
+    penalisableTest = 0;
     const { transaction, montantVerse } = await creerRetrait500();
     expect(transaction.montantRetenu).toBe(0);
     expect(transaction.estAnticipe).toBe(false);
     expect(montantVerse).toBe(500);
   });
 
-  it('sans cycle en cours : retrait considéré à terme (2,75 %)', async () => {
-    configurerTaux(5, 2.75);
+  it('la date ne compte plus : cycle terminé non bouclé = pénalité, même sans cycle en cours', async () => {
+    configurerTaux(5, 0);
     cycleEnCoursTest = null;
     const { transaction } = await creerRetrait500();
-    expect(transaction.estAnticipe).toBe(false);
-    expect(transaction.tauxRetenue).toBe(2.75);
+    expect(transaction.estAnticipe).toBe(true);
+    expect(transaction.tauxRetenue).toBe(5);
   });
 
   it('échoue si le taux manque dans ParametreSysteme (aucun taux en dur)', async () => {
@@ -663,7 +693,6 @@ describe('RetraitService', () => {
 
   it('422 si la retenue absorbe tout le montant (net ≤ 0)', async () => {
     configurerTaux(5, 2.75);
-    cycleEnCoursTest = { dateDebut: '2999-12-01', dateFin: '2999-12-31' };
     configurerManagerTransaction(1000, 0, 0);
     // 1 × 5 % = 0,05 → retenue 1 → net 0
     await expect(
@@ -671,28 +700,26 @@ describe('RetraitService', () => {
     ).rejects.toThrow(UnprocessableEntityException);
   });
 
-  it('option A : argent des cycles terminés retiré sans pénalité, même avant la fin du cycle', async () => {
+  it('seule la part venant de cycles non bouclés est pénalisée', async () => {
     configurerTaux(5, 0);
-    cycleEnCoursTest = { dateDebut: '2999-12-01', dateFin: '2999-12-31' };
-    partCycleTest = { cotisations: 0, fonds: 0 };
-    const { transaction, montantVerse } = await creerRetrait500();
-    expect(transaction.montantRetenu).toBe(0);
-    expect(transaction.estAnticipe).toBe(false);
-    expect(transaction.tauxRetenue).toBe(0);
-    expect(montantVerse).toBe(500);
-  });
-
-  it('option A : seule la part versée pendant le cycle en cours est pénalisée', async () => {
-    configurerTaux(5, 0);
-    cycleEnCoursTest = { dateDebut: '2999-12-01', dateFin: '2999-12-31' };
-    // Solde 1000, part du cycle en cours = 800 − 100 = 700 → libre = 300.
-    partCycleTest = { cotisations: 800, fonds: 100 };
+    // Solde 1000, argent non bouclé 700 → libre 300.
+    penalisableTest = 700;
     const { transaction, montantVerse } = await creerRetrait500();
     // 300 sans pénalité, 200 pénalisés : 200 × 5 % = 10.
     expect(transaction.montantRetenu).toBe(10);
     expect(transaction.tauxRetenue).toBe(5);
     expect(transaction.estAnticipe).toBe(true);
+    expect(transaction.montantPenalise).toBe(200);
     expect(montantVerse).toBe(490);
+  });
+
+  it("l'argent déjà pénalisé par un retrait précédent ne l'est pas deux fois", async () => {
+    configurerTaux(5, 0);
+    penalisableTest = 700;
+    dejaPenaliseTest = 700;
+    const { transaction } = await creerRetrait500();
+    expect(transaction.montantRetenu).toBe(0);
+    expect(transaction.estAnticipe).toBe(false);
   });
 
   describe('apercu()', () => {
@@ -720,6 +747,7 @@ describe('RetraitService', () => {
         tauxApplicable: 5,
         estAnticipe: true,
         dateEcheance: '2999-12-31',
+        cycleEnCoursBoucle: false,
         montantSansPenalite: 0,
         montantPenalise: 1000,
         retenue: 50,
@@ -730,13 +758,13 @@ describe('RetraitService', () => {
       expect(txRepoMock.manager.transaction).not.toHaveBeenCalled();
     });
 
-    describe('option A (exemple : novembre complet + 5 jours de décembre)', () => {
-      // Mise 1 000 : cotisations 36 000, fonds de caisse 2 000 (nov. + déc.)
-      // → retirable 34 000. Versé en décembre : 5 000 − 1 000 de fonds = 4 000.
+    describe('exemple : un cycle bouclé + 5 jours du cycle suivant', () => {
+      // Mise 1 000 : cotisations 36 000, fonds de caisse 2 000 (2 cycles)
+      // → retirable 34 000. Cycle en cours (non bouclé) : 5 000 − 1 000 = 4 000.
       beforeEach(() => {
         configurerTaux(5, 0);
         cycleEnCoursTest = { dateDebut: '2999-12-01', dateFin: '2999-12-31' };
-        partCycleTest = { cotisations: 5000, fonds: 1000 };
+        penalisableTest = 4000;
         brancherManagerLecture(36000, 2000);
       });
 
@@ -777,9 +805,15 @@ describe('RetraitService', () => {
         expect(apercu.retenue).toBe(150);
       });
 
-      it('dernier jour du cycle : aucune pénalité, même sur la part du cycle', async () => {
-        cycleEnCoursTest = { dateDebut: '2000-01-01', dateFin: '2000-01-01' };
+      it('cycle en cours bouclé (31 jours payés) : aucune pénalité, même avant sa fin', async () => {
+        cycleEnCoursTest = {
+          dateDebut: '2999-12-01',
+          dateFin: '2999-12-31',
+          jourCotisations: [{ statut: StatutJourCotisation.PAYE }],
+        };
+        penalisableTest = 0;
         const apercu = await service.apercu(1, { total: true });
+        expect(apercu.cycleEnCoursBoucle).toBe(true);
         expect(apercu.montantPenalise).toBe(0);
         expect(apercu.retenue).toBe(0);
         expect(apercu.estAnticipe).toBe(false);
@@ -788,7 +822,7 @@ describe('RetraitService', () => {
 
     it('total=true : aperçu sur tout le retirable', async () => {
       configurerTaux(5, 2.75);
-      cycleEnCoursTest = { dateDebut: '2000-01-01', dateFin: '2000-01-01' };
+      penalisableTest = 0;
       brancherManagerLecture(1500, 500);
       const apercu = await service.apercu(1, { total: true });
       expect(apercu.montant).toBe(1000);
@@ -806,21 +840,8 @@ describe('RetraitService', () => {
   });
 });
 
-describe('estRetraitCotisationAnticipe', () => {
-  it('anticipé avant le dernier jour, à terme ce jour-là et après', () => {
-    expect(estRetraitCotisationAnticipe('2026-12-02', '2026-12-31')).toBe(true);
-    expect(estRetraitCotisationAnticipe('2026-12-31', '2026-12-31')).toBe(
-      false,
-    );
-    expect(estRetraitCotisationAnticipe('2027-01-02', '2026-12-31')).toBe(
-      false,
-    );
-    expect(estRetraitCotisationAnticipe('2026-12-02', null)).toBe(false);
-  });
-});
-
-describe('repartirRetraitCotisation (option A)', () => {
-  it("prend d'abord l'argent libre, puis la part du cycle en cours", () => {
+describe('repartirRetraitCotisation', () => {
+  it("prend d'abord l'argent libre, puis l'argent des cycles non bouclés", () => {
     // retirable 34 000 dont 4 000 du cycle en cours → 30 000 libres.
     expect(repartirRetraitCotisation(10000, 34000, 4000)).toEqual({
       montantSansPenalite: 10000,
@@ -836,14 +857,14 @@ describe('repartirRetraitCotisation (option A)', () => {
     });
   });
 
-  it('part du cycle supérieure au retirable : tout est pénalisé', () => {
+  it('argent non bouclé supérieur au retirable : tout est pénalisé', () => {
     expect(repartirRetraitCotisation(3000, 3000, 4000)).toEqual({
       montantSansPenalite: 0,
       montantPenalise: 3000,
     });
   });
 
-  it('part du cycle nulle : rien n’est pénalisé', () => {
+  it('aucun argent non bouclé : rien n’est pénalisé', () => {
     expect(repartirRetraitCotisation(500, 1000, 0)).toEqual({
       montantSansPenalite: 500,
       montantPenalise: 0,
@@ -913,6 +934,10 @@ describe('TransactionService.confirmerRetrait', () => {
     tx: Transaction,
     soldeCotisationActuel: number,
     fondsCaisse: number,
+    cycleEnCours: {
+      id: number;
+      jourCotisations: { statut: StatutJourCotisation }[];
+    } | null = null,
   ) {
     const ecritures: EcritureComptable[] = [];
     const caisses: CaisseApplication[] = [];
@@ -1006,9 +1031,11 @@ describe('TransactionService.confirmerRetrait', () => {
     const cycleRepoMock = {
       createQueryBuilder: jest.fn().mockReturnValue({
         innerJoin: jest.fn().mockReturnThis(),
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         getMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+        getOne: jest.fn().mockResolvedValue(cycleEnCours),
       }),
       update: jest.fn().mockResolvedValue(undefined),
     };
@@ -1089,7 +1116,7 @@ describe('TransactionService.confirmerRetrait', () => {
     );
     expect(retrait!.montant).toBe(950);
     expect(penalite!.montant).toBe(50);
-    expect(penalite!.description).toContain('cycle en cours');
+    expect(penalite!.description).toContain('non bouclé');
     expect(retrait!.montant + penalite!.montant).toBe(1000);
     expect(manager._caisses).toHaveLength(1);
     expect(manager._caisses[0].source).toBe(SourceCaisse.PENALITE);
@@ -1131,6 +1158,40 @@ describe('TransactionService.confirmerRetrait', () => {
       (e: EcritureComptable) => e.type === TypeEcriture.LIBERATION_FONDS,
     );
     expect(ecrituresLib).toHaveLength(0);
+  });
+
+  it('retrait partiel pendant un cycle bouclé : le cycle est arrêté', async () => {
+    const tx = fabriqueTransaction({ montant: 1000, estRetraitTotal: false });
+    const manager = fabriqueManagerConfirmer(tx, 1500, 500, {
+      id: 7,
+      jourCotisations: [
+        { statut: StatutJourCotisation.PAYE },
+        { statut: StatutJourCotisation.PAYE },
+      ],
+    });
+    await transactionService.confirmer(
+      1,
+      manager as unknown as Parameters<typeof transactionService.confirmer>[1],
+    );
+    expect(manager._cycleRepo.update).toHaveBeenCalledWith(7, {
+      statut: StatutCycle.TERMINE,
+    });
+  });
+
+  it('retrait partiel pendant un cycle non bouclé : le cycle continue', async () => {
+    const tx = fabriqueTransaction({ montant: 1000, estRetraitTotal: false });
+    const manager = fabriqueManagerConfirmer(tx, 1500, 500, {
+      id: 7,
+      jourCotisations: [
+        { statut: StatutJourCotisation.PAYE },
+        { statut: StatutJourCotisation.A_PAYER },
+      ],
+    });
+    await transactionService.confirmer(
+      1,
+      manager as unknown as Parameters<typeof transactionService.confirmer>[1],
+    );
+    expect(manager._cycleRepo.update).not.toHaveBeenCalled();
   });
 
   it('confirme un retrait total : 1 écriture RETRAIT + 1 écriture LIBERATION_FONDS', async () => {

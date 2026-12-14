@@ -55,7 +55,8 @@ export class DepotService {
    * Crée un dépôt FedaPay pour le membre.
    *
    * Flux :
-   * 1. Calculer les jours à payer (aujourd'hui ou rattrapage).
+   * 1. Calculer les jours à payer (aujourd'hui, ou jours choisis du cycle en
+   *    cours : retard dans le cycle ou paiement en avance).
    * 2. Anti double-clic (transaction en_attente identique < 10 min).
    * 3. Vérifier qu'aucun jour n'est déjà dans une transaction en_attente.
    * 4. Calculer les frais (paramètre système).
@@ -72,8 +73,9 @@ export class DepotService {
     let montant: number;
 
     if (dto.jourIds && dto.jourIds.length > 0) {
-      // Rattrapage : valider et calculer via CycleService.
-      const resultat = await this.cycleService.rattraperJours(
+      // Jours choisis du cycle en cours (retard ou avance) : valider et
+      // calculer via CycleService.
+      const resultat = await this.cycleService.verifierJoursPayables(
         dto.jourIds,
         membreId,
       );

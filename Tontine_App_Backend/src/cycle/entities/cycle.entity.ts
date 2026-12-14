@@ -12,8 +12,9 @@ import { JourCotisation } from '../../jour-cotisation/entities/jour-cotisation.e
 import { EcritureComptable } from '../../ecriture-comptable/entities/ecriture-comptable.entity';
 
 /**
- * Cycle de cotisation : un mois calendaire de paiement (31 jours de paiement).
- * La mise et la régularité sont figées à l'ouverture du cycle.
+ * Cycle de cotisation : du jour de départ choisi par le membre à la veille du
+ * même jour le mois suivant (28 à 31 jours, toujours 31 jours de paiement
+ * grâce aux coefficients). La mise et la régularité sont figées à l'ouverture.
  */
 @Entity({ name: 'cycles' })
 @Index('idx_cycle_souscription_numero', ['souscription', 'numero'], {
@@ -45,6 +46,10 @@ export class Cycle {
 
   @Column({ type: 'enum', enum: StatutCycle, default: StatutCycle.EN_COURS })
   statut!: StatutCycle;
+
+  /** Nombre de rappels « nouveau cycle ? » déjà envoyés (0, 1 ou 2). */
+  @Column({ type: 'int', default: 0 })
+  rappelsEnvoyes!: number;
 
   @ManyToOne(() => Souscription, (s) => s.cycles, {
     nullable: false,

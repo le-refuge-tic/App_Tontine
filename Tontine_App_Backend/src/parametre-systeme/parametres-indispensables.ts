@@ -12,6 +12,8 @@ export const PARAMETRES_INDISPENSABLES: ReadonlySet<string> = new Set([
   'retenue_epargne_echeance',
   'penalite_retrait_cotisation',
   'retenue_retrait_cotisation',
+  'rappel_fin_cycle_1',
+  'rappel_fin_cycle_2',
   'max_tentatives_connexion',
   'duree_blocage_connexion_minutes',
   'max_tentatives_code_retrait',

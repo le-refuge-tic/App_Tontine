@@ -23,9 +23,8 @@ import { SqueletteSoldeRetrait } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { DELAI_APERCU_RETRAIT_MS } from "@/constants/app";
 import {
-  LIB_APERCU_COTISATION_ANTICIPE,
   LIB_APERCU_COTISATION_ARGENT_LIBRE,
-  LIB_APERCU_COTISATION_A_TERME,
+  LIB_APERCU_COTISATION_PENALITE,
   LIB_ERREUR_SOLDE_RETRAIT,
   LIB_FONDS_VERROUILLE_DETAIL,
   LIB_MONTANT_A_RETIRER,
@@ -46,20 +45,16 @@ import { useFluxRetrait } from "@/hooks/useFluxRetrait";
 import { useMoyenRetrait } from "@/hooks/useMoyensPaiement";
 import { SelecteurMoyenPaiement } from "@/components/SelecteurMoyenPaiement";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { dateJourLocalISO, formaterDateCourte } from "@/utils/dates";
 import { cleDemandeRetrait, versDemandeRetrait } from "@/utils/demandeRetrait";
 import type { ApercuRetraitCotisation } from "@/api/types";
 
 /**
- * Phrase sous le titre de l'aperçu : pénalité (part versée pendant ce cycle),
- * argent libre (cycles terminés, cycle pas encore fini) ou cycle à terme.
+ * Phrase sous le titre de l'aperçu (décision du 14/12/2026) : pénalité sur
+ * l'argent des cycles non bouclés, sinon aucune pénalité (cycles bouclés).
+ * La date ne compte plus.
  */
 function messageTauxCotisation(apercu: ApercuRetraitCotisation | undefined, taux: string): string {
-  if (apercu?.estAnticipe) {
-    return LIB_APERCU_COTISATION_ANTICIPE(taux, apercu.dateEcheance ? formaterDateCourte(apercu.dateEcheance) : "");
-  }
-  const cycleNonTermine = apercu?.dateEcheance != null && dateJourLocalISO() < apercu.dateEcheance;
-  return cycleNonTermine ? LIB_APERCU_COTISATION_ARGENT_LIBRE : LIB_APERCU_COTISATION_A_TERME;
+  return apercu?.estAnticipe ? LIB_APERCU_COTISATION_PENALITE(taux) : LIB_APERCU_COTISATION_ARGENT_LIBRE;
 }
 
 export default function Retirer() {

@@ -98,18 +98,50 @@ export function moisSuivant(annee: number, mois: number): ComposantsDate {
     : { annee, mois: mois + 1, jour: 1 };
 }
 
+/** Nombre de millisecondes dans une journée. */
+const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
+
+/** Instant UTC (minuit) d'une date `YYYY-MM-DD`, pour les calculs d'écart. */
+function versUTC(iso: string): number {
+  const { annee, mois, jour } = decomposerISO(iso);
+  return Date.UTC(annee, mois, jour);
+}
+
+/** Date `YYYY-MM-DD` décalée de `n` jours (n peut être négatif). */
+export function ajouterJours(iso: string, n: number): string {
+  const d = new Date(versUTC(iso) + n * MS_PAR_JOUR);
+  return formatISO(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/** Nombre de jours de `debut` à `fin` (0 si même date, négatif si `fin` avant). */
+export function ecartJours(debut: string, fin: string): number {
+  return Math.round((versUTC(fin) - versUTC(debut)) / MS_PAR_JOUR);
+}
+
 /**
- * Nombre de jours couverts par un cycle, `dateFin` incluse. Les deux dates
- * appartiennent obligatoirement au même mois calendaire : le résultat est donc
- * `jour(dateFin) − jour(dateDebut) + 1`.
+ * Dernier jour d'un cycle qui commence le `dateDebut` (décision du
+ * 14/12/2026) : la veille du même jour le mois suivant (15/01 → 14/02).
+ * Si ce jour n'existe pas le mois suivant (départ le 29, 30 ou 31), le cycle
+ * se termine le dernier jour du mois suivant (31/01 → 28/02). Le cycle compte
+ * donc 28 à 31 jours ; les coefficients ramènent toujours le total à 31.
  */
+export function calculerDateFinCycle(dateDebut: string): string {
+  const { annee, mois, jour } = decomposerISO(dateDebut);
+  const suivant = moisSuivant(annee, mois);
+  const joursMoisSuivant = nombreJoursMois(suivant.annee, suivant.mois);
+  if (jour > joursMoisSuivant) {
+    return formatISO(suivant.annee, suivant.mois, joursMoisSuivant);
+  }
+  return ajouterJours(formatISO(suivant.annee, suivant.mois, jour), -1);
+}
+
+/** Nombre de jours couverts par un cycle, `dateDebut` et `dateFin` incluses. */
 export function nbJoursCycle(dateDebut: string, dateFin: string): number {
-  const debut = decomposerISO(dateDebut);
-  const fin = decomposerISO(dateFin);
-  if (debut.annee !== fin.annee || debut.mois !== fin.mois) {
+  const nb = ecartJours(dateDebut, dateFin) + 1;
+  if (nb < 1) {
     throw new Error(
-      `Un cycle doit tenir dans un seul mois calendaire (début ${dateDebut}, fin ${dateFin}).`,
+      `La fin d'un cycle ne peut pas précéder son début (début ${dateDebut}, fin ${dateFin}).`,
     );
   }
-  return fin.jour - debut.jour + 1;
+  return nb;
 }

@@ -24,7 +24,7 @@ export const clesRequetes = {
   souscriptionActive: ["souscription", "active"] as const,
   tableauBord: ["tableauBord"] as const,
   cycleEnCours: ["cycle", "enCours"] as const,
-  joursRattrapables: ["cycle", "joursRattrapables"] as const,
+  prochainCycle: ["cycle", "prochain"] as const,
   ecritures: ["ecritures"] as const,
   notifications: ["notifications"] as const,
   rapport: (mois: string, type: string) => ["rapport", mois, type] as const,
@@ -59,11 +59,12 @@ export function useCycleEnCours() {
   });
 }
 
-export function useJoursRattrapables() {
+/** Cycle déjà lancé qui commence plus tard (null s'il n'y en a pas). */
+export function useProchainCycle() {
   const { estAuthentifie } = useAuth();
   return useQuery({
-    queryKey: clesRequetes.joursRattrapables,
-    queryFn: () => cycles.obtenirJoursRattrapables(),
+    queryKey: clesRequetes.prochainCycle,
+    queryFn: () => cycles.obtenirProchainCycle(),
     enabled: estAuthentifie,
   });
 }
@@ -115,6 +116,11 @@ function useRequeteSouscription() {
   });
 }
 
+/** Souscription active du membre (mise actuelle, prochaine mise demandée). */
+export function useSouscriptionActive() {
+  return useRequeteSouscription();
+}
+
 export function useEtatSouscription(): "inconnu" | "oui" | "non" {
   const q = useRequeteSouscription();
   // Aucune réponse reçue pour l'instant (premier chargement ou premier échec).
@@ -147,7 +153,7 @@ export function useInvaliderDonnees() {
   return () => {
     void qc.invalidateQueries({ queryKey: clesRequetes.tableauBord });
     void qc.invalidateQueries({ queryKey: clesRequetes.cycleEnCours });
-    void qc.invalidateQueries({ queryKey: clesRequetes.joursRattrapables });
+    void qc.invalidateQueries({ queryKey: clesRequetes.prochainCycle });
     void qc.invalidateQueries({ queryKey: clesRequetes.ecritures });
     void qc.invalidateQueries({ queryKey: clesRequetes.souscriptionActive });
     void qc.invalidateQueries({ queryKey: ["rapport"] });
@@ -201,10 +207,19 @@ export function useReglesMise() {
 export function useCreerSouscription() {
   const invalider = useInvaliderDonnees();
   return useMutation({
-    mutationFn: (params: { miseBase: number; regularite: Regularite }) =>
+    mutationFn: (params: { miseBase: number; regularite: Regularite; dateDebut: string }) =>
       souscriptions.creerSouscription(params),
     // La création ouvre le premier cycle : on recharge TOUT (souscription, cycle,
     // tableau de bord…), sinon l'accueil garde le « pas de cycle » chargé avant.
+    onSuccess: () => invalider(),
+  });
+}
+
+/** Lance le cycle suivant (jour de départ choisi, mise facultative). */
+export function useLancerNouveauCycle() {
+  const invalider = useInvaliderDonnees();
+  return useMutation({
+    mutationFn: (params: { dateDebut: string; miseBase?: number }) => cycles.lancerNouveauCycle(params),
     onSuccess: () => invalider(),
   });
 }

@@ -1,183 +1,76 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
-import {
-  LIB_AUJOURDHUI,
-  LIB_LEGENDE_A_PAYER,
-  LIB_LEGENDE_HORS_CYCLE,
-  LIB_LEGENDE_PAYE,
-  LIB_LEGENDE_PERDU,
-  LIB_LEGENDE_RATTRAPE,
-} from "@/constants/libelles";
-import { dateJourLocalISO } from "@/utils/dates";
+import { LIB_AUJOURDHUI, LIB_LEGENDE_A_PAYER, LIB_LEGENDE_PAYE, LIB_LEGENDE_PERDU } from "@/constants/libelles";
+import { dateJourLocalISO, jourDuMoisISO, moisCourtISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
 import type { JourCotisation } from "@/api/types";
 
 interface Props {
+  /** Jours du cycle : un cycle peut s'étendre sur deux mois (15/01 → 14/02). */
   jours: JourCotisation[];
-  /**
-   * Premier jour du cycle (AAAA-MM-JJ). Avec dateFin, permet d'afficher
-   * tous les jours calendaires du mois en grisé hors-cycle.
-   */
-  dateDebut?: string;
-  /** Dernier jour du cycle (AAAA-MM-JJ). */
-  dateFin?: string;
-  /** Mode rattrapage : les jours perdus / à payer passés deviennent sélectionnables. */
+  /** Mode paiement : les jours « à payer » (en retard ou à venir) deviennent sélectionnables. */
   modeSelection?: boolean;
-  /** Identifiants des jours sélectionnés pour le rattrapage. */
+  /** Identifiants des jours sélectionnés. */
   joursSelectionnes?: number[];
   onToggleJour?: (jourId: number) => void;
 }
 
 const GAP = 8;
 
-/** Nombre de jours dans le mois d'une date AAAA-MM-JJ. */
-function joursParMois(dateISO: string): number {
-  const [annee, mois] = dateISO.split("-").map(Number);
-  return new Date(annee!, mois!, 0).getDate();
-}
-
-/** Extrait le numéro de jour (1-31) depuis une date AAAA-MM-JJ. */
-function jourDuMois(dateISO: string): number {
-  return parseInt(dateISO.split("-")[2]!, 10);
-}
-
 /**
- * Représentation interne d'une case de la grille.
- * - type "cycle"    : jour appartenant au cycle, possède toutes les données JourCotisation.
- * - type "horsCycle": jour calendaire hors du cycle, affiché en gris.
+ * Carnet du cycle : une case par jour du cycle, dans l'ordre des dates. Chaque
+ * case affiche le jour du mois ; le mois est rappelé sur la première case et
+ * au 1er de chaque mois.
  */
-type Case =
-  | { type: "cycle"; jour: JourCotisation }
-  | { type: "horsCycle"; numeroJour: number };
-
-export function CarnetDuMois({
-  jours,
-  dateDebut,
-  dateFin,
-  modeSelection = false,
-  joursSelectionnes = [],
-  onToggleJour,
-}: Props) {
+export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes = [], onToggleJour }: Props) {
   const [largeur, setLargeur] = useState(0);
   const aujourdhui = dateJourLocalISO();
   const cellule = Math.max(0, Math.floor((largeur - 6 * GAP) / 7));
-  const tries = new Set(joursSelectionnes);
-
-  // Construction de la grille : jours hors-cycle + jours du cycle.
-  const cases: Case[] = (() => {
-    if (!dateDebut || !dateFin) {
-      // Pas de dates fournies : on affiche uniquement les jours du cycle (ancien comportement).
-      return jours.map((j): Case => ({ type: "cycle", jour: j }));
-    }
-
-    const totalJours = joursParMois(dateDebut);
-    const premierJourCycle = jourDuMois(dateDebut);
-    const dernierJourCycle = jourDuMois(dateFin);
-
-    // Index des jours du cycle par leur numéro de jour dans le mois.
-    const jourParNumero = new Map<number, JourCotisation>();
-    for (const j of jours) {
-      jourParNumero.set(j.numeroJour, j);
-    }
-
-    const resultat: Case[] = [];
-    for (let n = 1; n <= totalJours; n++) {
-      const dansLeCycle = n >= premierJourCycle && n <= dernierJourCycle;
-      if (dansLeCycle) {
-        const jour = jourParNumero.get(n);
-        if (jour) {
-          resultat.push({ type: "cycle", jour });
-        } else {
-          // Jour dans la plage mais sans données (ne devrait pas arriver) : hors-cycle.
-          resultat.push({ type: "horsCycle", numeroJour: n });
-        }
-      } else {
-        resultat.push({ type: "horsCycle", numeroJour: n });
-      }
-    }
-    return resultat;
-  })();
-
-  const aDesHorsCycle = cases.some((c) => c.type === "horsCycle");
+  const selectionnes = new Set(joursSelectionnes);
+  const tries = [...jours].sort((a, b) => a.datePrevue.localeCompare(b.datePrevue));
+  const avecPerdus = tries.some((j) => j.statut === "perdu");
 
   return (
     <View onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}>
       <View style={[styles.grille, largeur ? null : styles.cache]}>
-        {cases.map((c, i) => {
-          if (c.type === "horsCycle") {
-            return (
-              <CelluleHorsCycle
-                key={`hors-${c.numeroJour}`}
-                numeroJour={c.numeroJour}
-                taille={cellule}
-              />
-            );
-          }
-          const jour = c.jour;
-          const estAujourdhui = jour.datePrevue === aujourdhui;
-          const selectionne = modeSelection && tries.has(jour.id);
-          const selectionnable = modeSelection && jourSelectionnable(jour, aujourdhui);
+        {tries.map((jour, i) => {
+          const selectionnable = modeSelection && jour.statut === "a_payer";
+          const nouveauMois = i === 0 || jourDuMoisISO(jour.datePrevue) === 1;
           return (
             <Cellule
               key={jour.id}
               jour={jour}
               taille={cellule}
-              estAujourdhui={estAujourdhui}
-              selectionne={selectionne}
+              mois={nouveauMois ? moisCourtISO(jour.datePrevue) : null}
+              estAujourdhui={jour.datePrevue === aujourdhui}
+              selectionne={modeSelection && selectionnes.has(jour.id)}
               selectionnable={selectionnable}
               onAppui={() => selectionnable && onToggleJour?.(jour.id)}
             />
           );
         })}
       </View>
-      <Legende avecHorsCycle={aDesHorsCycle} />
+      <Legende avecPerdus={avecPerdus} />
     </View>
   );
 }
 
-function jourSelectionnable(jour: JourCotisation, aujourdhui: string): boolean {
-  if (jour.statut === "perdu") return true;
-  if (jour.statut === "a_payer" && jour.datePrevue < aujourdhui) return true;
-  return false;
-}
-
-// ── Cellule hors-cycle ─────────────────────────────────────────────────────
-
-function CelluleHorsCycle({ numeroJour, taille }: { numeroJour: number; taille: number }) {
-  return (
-    <View style={{ width: taille, height: taille }}>
-      <View
-        style={[
-          styles.cellule,
-          {
-            backgroundColor: theme.couleurs.grisPerdu,
-            borderColor: theme.couleurs.grisPerdu,
-            borderWidth: 1,
-          },
-        ]}
-      >
-        <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.blanc }]}>
-          {numeroJour}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-// ── Cellule du cycle ───────────────────────────────────────────────────────
+// ── Cellule ────────────────────────────────────────────────────────────────
 
 interface PropsCellule {
   jour: JourCotisation;
   taille: number;
+  /** Mois court affiché sous le numéro (première case, 1er du mois), sinon null. */
+  mois: string | null;
   estAujourdhui: boolean;
   selectionne: boolean;
   selectionnable: boolean;
   onAppui: () => void;
 }
 
-function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onAppui }: PropsCellule) {
+function Cellule({ jour, taille, mois, estAujourdhui, selectionne, selectionnable, onAppui }: PropsCellule) {
   const c = theme.couleurs;
   let fond: string = "transparent";
   let bordure: string = c.bordure;
@@ -192,38 +85,18 @@ function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onA
     bordureWidth = 1.5;
     texteCouleur = c.primaireFonce;
     avecCoche = true;
-  } else {
-    switch (jour.statut) {
-      case "paye":
-        fond = c.primaire;
-        bordure = c.primaire;
-        texteCouleur = theme.couleurs.blanc;
-        avecCoche = true;
-        break;
-      case "rattrape":
-        fond = c.primaireTresClair;
-        bordure = c.primaireTresClair;
-        texteCouleur = c.primaireFonce;
-        avecCoche = true;
-        break;
-      case "perdu":
-        fond = "transparent";
-        bordure = c.bordure;
-        texteCouleur = c.grisPerdu;
-        avecBarre = true;
-        break;
-      case "a_payer":
-      default:
-        if (estAujourdhui) {
-          bordure = c.primaire;
-          bordureWidth = 2;
-          texteCouleur = c.primaire;
-        } else {
-          bordure = c.bordure;
-          texteCouleur = c.texteSecondaire;
-        }
-        break;
-    }
+  } else if (jour.statut === "paye" || jour.statut === "rattrape") {
+    fond = c.primaire;
+    bordure = c.primaire;
+    texteCouleur = c.blanc;
+    avecCoche = true;
+  } else if (jour.statut === "perdu") {
+    texteCouleur = c.grisPerdu;
+    avecBarre = true;
+  } else if (estAujourdhui) {
+    bordure = c.primaire;
+    bordureWidth = 2;
+    texteCouleur = c.primaire;
   }
 
   return (
@@ -235,13 +108,16 @@ function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onA
         onAppui();
       }}
       style={{ width: taille, height: taille }}
+      accessibilityRole={selectionnable ? "checkbox" : undefined}
+      accessibilityState={selectionnable ? { checked: selectionne } : undefined}
     >
       <View style={[styles.cellule, { backgroundColor: fond, borderColor: bordure, borderWidth: bordureWidth }]}>
         {avecCoche ? (
           <Icone nom="checkmark" taille={16} couleur={texteCouleur} />
         ) : (
-          <Text style={[theme.typographie.corpsMedium, { color: texteCouleur }]}>{jour.numeroJour}</Text>
+          <Text style={[theme.typographie.corpsMedium, { color: texteCouleur }]}>{jourDuMoisISO(jour.datePrevue)}</Text>
         )}
+        {mois ? <Text style={[styles.mois, { color: texteCouleur }]}>{mois}</Text> : null}
         {avecBarre ? <View style={styles.barreCellule} /> : null}
       </View>
       {jour.coefficient > 1 ? (
@@ -255,21 +131,19 @@ function Cellule({ jour, taille, estAujourdhui, selectionne, selectionnable, onA
 
 // ── Légende ────────────────────────────────────────────────────────────────
 
-function Legende({ avecHorsCycle }: { avecHorsCycle: boolean }) {
+function Legende({ avecPerdus }: { avecPerdus: boolean }) {
   const items: { couleur: string; libelle: string; contour?: boolean }[] = [
     { couleur: theme.couleurs.primaire, libelle: LIB_LEGENDE_PAYE },
-    { couleur: theme.couleurs.primaireTresClair, libelle: LIB_LEGENDE_RATTRAPE },
     { couleur: theme.couleurs.bordure, libelle: LIB_LEGENDE_A_PAYER, contour: true },
     { couleur: theme.couleurs.primaire, libelle: LIB_AUJOURDHUI, contour: true },
-    { couleur: theme.couleurs.grisPerdu, libelle: LIB_LEGENDE_PERDU },
   ];
-  if (avecHorsCycle) {
-    items.push({ couleur: theme.couleurs.grisPerdu, libelle: LIB_LEGENDE_HORS_CYCLE });
+  if (avecPerdus) {
+    items.push({ couleur: theme.couleurs.grisPerdu, libelle: LIB_LEGENDE_PERDU });
   }
   return (
     <View style={styles.legende}>
-      {items.map((it, i) => (
-        <View key={i} style={styles.legendeItem}>
+      {items.map((it) => (
+        <View key={it.libelle} style={styles.legendeItem}>
           <View
             style={[
               styles.legendePoint,
@@ -302,6 +176,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+  },
+  mois: {
+    ...theme.typographie.badge,
+    marginTop: -2,
   },
   barreCellule: {
     position: "absolute",

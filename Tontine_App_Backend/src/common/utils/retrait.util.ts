@@ -2,7 +2,7 @@ import { calculerFrais } from '../../depot/depot.service';
 
 /** Détail chiffré d'un retrait soumis à une retenue (FCFA entiers). */
 export interface CalculRetrait {
-  /** Pénalité (avant échéance) ou retenue (à terme). */
+  /** Pénalité (cycle non bouclé) ou retenue (cycle bouclé). */
   retenue: number;
   /** Frais de retrait (`pourcentage_frais_retrait`). */
   frais: number;
@@ -34,45 +34,30 @@ export function calculerRetraitAvecRetenue(
 
 /** Répartition d'un retrait de cotisation entre argent libre et pénalisé. */
 export interface RepartitionRetraitCotisation {
-  /** Part venant des cycles terminés : jamais pénalisée. */
+  /** Part venant de cycles bouclés : jamais pénalisée. */
   montantSansPenalite: number;
-  /** Part versée pendant le cycle en cours : pénalisée avant l'échéance. */
+  /** Part venant de cycles non bouclés : pénalisée. */
   montantPenalise: number;
 }
 
 /**
- * Option A (décision de Pédro, 03/12/2026) : seul l'argent versé pendant le
- * cycle en cours est pénalisé. Le retrait prend d'abord l'argent libre (celui
- * des cycles terminés), puis la part du cycle en cours.
+ * Décision du 14/12/2026 : seul l'argent de cycles non bouclés (31 jours pas
+ * tous payés) est pénalisé. Le retrait prend d'abord l'argent libre (celui
+ * des cycles bouclés), puis l'argent pénalisable.
  *
- * Grâce à cet ordre, il n'est pas nécessaire de suivre les retraits passés :
- * tant qu'il reste de l'argent libre, la part du cycle en cours est intacte.
- *
- * @param retirable        retirable réel du membre (hors fonds de caisse)
- * @param partCycleEnCours argent versé depuis le début du cycle en cours,
- *                         fonds de caisse de ce cycle déduit
+ * @param retirable    retirable réel du membre (hors fonds de caisse)
+ * @param penalisable  argent de cycles non bouclés encore présent, fonds de
+ *                     caisse déduits (voir `RetraitService`)
  */
 export function repartirRetraitCotisation(
   montant: number,
   retirable: number,
-  partCycleEnCours: number,
+  penalisable: number,
 ): RepartitionRetraitCotisation {
-  const partLibre = Math.max(0, retirable - partCycleEnCours);
+  const partLibre = Math.max(0, retirable - penalisable);
   const montantSansPenalite = Math.min(montant, partLibre);
   return {
     montantSansPenalite,
     montantPenalise: montant - montantSansPenalite,
   };
-}
-
-/**
- * Échéance d'un cycle de cotisation : son dernier jour (`dateFin`).
- * Un retrait est « anticipé » s'il a lieu avant ce jour (dates AAAA-MM-JJ du Bénin).
- * Sans cycle en cours, le retrait est considéré à terme.
- */
-export function estRetraitCotisationAnticipe(
-  dateJour: string,
-  dateFinCycle: string | null,
-): boolean {
-  return dateFinCycle !== null && dateJour < dateFinCycle;
 }

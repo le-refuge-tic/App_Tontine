@@ -133,7 +133,7 @@ describe('DepotService', () => {
 
   const cycleServiceMock: Partial<CycleService> = {
     enCours: jest.fn(),
-    rattraperJours: jest.fn(),
+    verifierJoursPayables: jest.fn(),
   };
 
   const parametresMock: Partial<ParametreSystemeService> = {
@@ -268,8 +268,8 @@ describe('DepotService', () => {
     });
   });
 
-  describe('creer - rattrapage', () => {
-    it('utilise CycleService.rattraperJours pour calculer le total', async () => {
+  describe('creer - jours choisis du cycle en cours (retard ou avance)', () => {
+    it('utilise CycleService.verifierJoursPayables pour calculer le total (paiement en avance compris)', async () => {
       const membre = fabriqueMembre();
       const jour1 = fabriqueJour({
         id: 11,
@@ -282,7 +282,7 @@ describe('DepotService', () => {
         statut: StatutJourCotisation.PERDU,
       });
 
-      (cycleServiceMock.rattraperJours as jest.Mock).mockResolvedValue({
+      (cycleServiceMock.verifierJoursPayables as jest.Mock).mockResolvedValue({
         jours: [jour1, jour2],
         total: 1000,
       });
@@ -297,7 +297,7 @@ describe('DepotService', () => {
 
       const resultat = await service.creer(membre.id, { jourIds: [11, 12] });
 
-      expect(cycleServiceMock.rattraperJours).toHaveBeenCalledWith(
+      expect(cycleServiceMock.verifierJoursPayables).toHaveBeenCalledWith(
         [11, 12],
         membre.id,
       );

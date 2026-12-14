@@ -4,6 +4,152 @@
 
 ---
 
+## Session du 14/12/2026 — décisions sur les cycles (rien codé)
+
+### Réponses de Pédro
+- Migration `AcceptationsDocuments` : **déjà exécutée** sur Neon.
+- Test du retour automatique après paiement : à ignorer pour l'instant.
+- Bouton « Annuler le dépôt » : **abandonné** (on ne le fait pas).
+- **b)** Un cycle qui commence le 15 se termine le 14 du mois suivant
+  inclus, toujours **31 jours** de cotisation (coefficients) quel que soit le mois.
+- **f)** Un membre qui paie en avance peut **boucler** son cycle et retirer
+  **sans pénalité**. Retirer sans avoir bouclé son cycle = pénalités en vigueur.
+  ⚠️ Changement de plan : aujourd'hui la pénalité ne dépend que de la date
+  (`determinerRetenue`, `retrait.service.ts`).
+
+### Détails encore à préciser avant le plan de refonte des cycles
+1. « Boucler » = les 31 jours du cycle payés (`mise × 31`) ?
+2. Après un retrait sur un cycle bouclé **avant** sa date de fin : le cycle
+   se termine tout de suite (nouveau cycle possible), ou il court jusqu'à sa
+   date de fin sans rien à payer ?
+3. Jour de départ 29, 30 ou 31 : limiter le choix de 1 à 28 ?
+4. Le membre peut-il changer de jour de départ à chaque nouveau cycle ?
+5. Question « nouveau cycle ? » (5 et 2 jours avant la fin) : si le membre
+   répond non ou ne répond pas, que se passe-t-il ?
+6. Cycle terminé non bouclé : retrait sans pénalité après la date de fin
+   (comme aujourd'hui) ?
+
+### Réponses de Pédro aux 6 points (14/12/2026)
+1. Bouclé = les 31 jours du cycle payés.
+2. Cycle bouclé + retrait avant la fin : le cycle s'arrête, le membre peut en
+   commencer un nouveau.
+3. Jour de départ : choisi sur le calendrier normal (date du calendrier en cours).
+4. Le membre peut changer de jour de départ à chaque nouveau cycle.
+5. Pas de réponse ou « non » : aucun cycle créé ; il pourra en relancer un lui-même.
+6. Cycle terminé non bouclé : même pénalité qu'un retrait avant la date de fin.
+
+### Réponses de Pédro sur le plan (14/12/2026)
+1. Départ le 29/30/31 → fin le dernier jour du mois suivant (coefficients) : OK.
+2. Dates permises (aujourd'hui → +30 jours ; cycle suivant au plus tôt le
+   lendemain de la fin du cycle en cours) : OK.
+3. Retrait partiel sur un cycle bouclé → le cycle s'arrête : oui.
+4. Argent d'un cycle terminé non bouclé pénalisé pour toujours : oui.
+5. Rappels J-5 / J-2 en paramètres : oui. Pédro demande des **notifications
+   push** : Firebase, ou notifications programmées dans l'app (hors ligne) ?
+   → recommandation de Claude ci-dessous, **choix à faire par Pédro**.
+
+### Lot 1 backend : CODÉ (14/12/2026, non commité)
+- `dates.util.ts` : `ajouterJours`, `ecartJours`, `calculerDateFinCycle` ;
+  `nbJoursCycle` accepte un cycle sur deux mois.
+- `cycle.util.ts` : `construireCycle` (rang du jour, dates sur deux mois,
+  statut), `estCycleBoucle`.
+- `souscription.service.ts` : `dateDebut` facultatif à la souscription
+  (absent = aujourd'hui), `creerCycle` (remplace `genererCycle`),
+  `lancerNouveauCycle`, `verifierDateDepart` (`DELAI_MAX_DEPART_JOURS` = 30).
+- `cycle.service.ts` / contrôleur : `POST /cycles/nouveau`
+  (`{ dateDebut, miseBase? }`), `GET /cycles/prochain` (cycle `a_venir` ou
+  null), `GET /cycles/en-cours` renvoie `estBoucle` ;
+  `verifierJoursPayables` (remplace `rattraperJours`) ; tâche horaire =
+  clôture + activation + rappels (`rappelsDus`). `GET /cycles/jours-rattrapables`
+  **supprimé**.
+- `retrait.service.ts` : pénalité selon cycle bouclé
+  (`calculerArgentPenalisable`), `transactions.montant_penalise` rempli ;
+  aperçu : nouveau champ `cycleEnCoursBoucle` (les autres champs restent,
+  `estAnticipe` = « une pénalité s'applique »).
+- `transaction.service.ts` : `arreterCycleBoucle` à la confirmation d'un
+  retrait partiel.
+- Migration `1796400000000-CyclesJourAuJour` : statut `a_venir`, type de
+  notification `fin_cycle`, `cycles.rappels_envoyes`,
+  `transactions.montant_penalise`, paramètres `rappel_fin_cycle_1/2`
+  (aussi dans le seed, les règles et les paramètres indispensables).
+- Limite connue : si un cycle se boucle après un retrait pénalisé, ce retrait
+  reste déduit de l'argent pénalisable (le membre est un peu moins pénalisé).
+- Le rapport classe toujours un cycle dans le mois de son `date_debut`.
+
+### Vérifications (sorties réelles, 14/12/2026)
+- Avant : `npx jest` → 20 suites, 362 tests passés.
+- Après : `npx tsc -p tsconfig.build.json --noEmit` → exit 0 ;
+  `npx eslint src test` → exit 0 ; `npx jest` → 20 suites, **390 tests passés**.
+- Pas testé sur une vraie base (migration non lancée).
+
+### Notifications : décision de Pédro (14/12/2026)
+- Rappels J-5 / J-2 : **notifications programmées sur le téléphone**
+  (`expo-notifications`, hors ligne, sans Firebase). Fait dans le lot 2.
+- Push venant du serveur (dépôt confirmé, retrait effectué) : plus tard,
+  lot à part (push Expo, qui passe par Firebase sur Android ; ne marche pas
+  dans Expo Go sur Android, seulement dans une APK).
+
+### Lot 2 mobile : CODÉ (14/12/2026, non commité)
+- `expo-notifications` ~58.1.11 installé (`npx expo install`), plugin ajouté
+  dans `app.json`.
+- API : `cycles.obtenirProchainCycle`, `cycles.lancerNouveauCycle`,
+  `obtenirJoursRattrapables` supprimé, `creerSouscription` envoie `dateDebut` ;
+  types `ProchainCycle`, `CycleAvecJours.estBoucle` / `joursRappel`,
+  `ApercuRetraitCotisation.cycleEnCoursBoucle`, statut `a_venir`,
+  notification `fin_cycle` ; `JourRattrapable` supprimé.
+- Hooks : `useProchainCycle`, `useLancerNouveauCycle`, `useSouscriptionActive`,
+  `useRappelsFinCycle` ; `useJoursRattrapables` supprimé.
+- `utils/dates.ts` : `ajouterJoursISO`, `ecartJoursISO`,
+  `calculerDateFinCycle` (même règle que le serveur, pour l'affichage),
+  `jourDuMoisISO`, `moisCourtISO`.
+- Composants : `SelecteurDateDepart` (nouveau) ; `CarnetDuMois` réécrit
+  (jours du cycle seulement, jour du mois lu dans `datePrevue`, mois rappelé
+  au début et au 1er) ; `cotiser/SectionJoursRattrapables.tsx` supprimé.
+- Écrans : `choisir-mise` (jour de départ, écran défilant),
+  `nouveau-cycle.tsx` (nouveau : jour de départ + garder/changer la mise),
+  Cotiser (sélection des jours à payer, « tout le reste du cycle », message
+  « cycle bouclé », lien vers nouveau cycle s'il n'y en a pas), accueil
+  (carte « nouveau cycle ? » quand il n'y a pas de cycle, quand il est bouclé
+  ou à `max(joursRappel)` jours de la fin ; « prochain cycle prévu »), Retirer
+  (texte « cycles non bouclés / bouclés »), notifications (icône `fin_cycle`).
+- Démo : jours 3 à 11 « à payer » (en retard) au lieu de « perdu »,
+  `lancerCycleDemo`, aperçu de retrait selon `estBoucle`. Pas de rappels
+  programmés en démo (dates figées).
+- Constantes : `DELAI_MAX_DEPART_JOURS` = 30 (même limite que le serveur),
+  `HEURE_RAPPEL_FIN_CYCLE` = 9.
+- Backend (petit ajout) : `GET /cycles/en-cours` renvoie `joursRappel`
+  (lus dans les paramètres) pour que le mobile n'écrive aucun délai en dur.
+
+### Vérifications lot 2 (sorties réelles, 14/12/2026)
+- `.expo/types/router.d.ts` était périmé sur ce PC (erreurs de routes
+  typées déjà présentes) : régénéré avec un `npx expo start` court.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+- Backend : `npx jest` → 20 suites, 390 tests passés ; `npx eslint src test`
+  → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- **Rien testé sur téléphone** (ni Expo Go, ni APK) ; le mobile n'a pas de
+  tests automatiques.
+
+### ⚠️ Ne pas déployer le backend seul
+Le mobile actuel appelle `GET /cycles/jours-rattrapables` (supprimé) et
+affiche le carnet par jour du mois : déployer le lot 1 sur Render **avant**
+le lot 2 mobile casserait l'écran Cotiser de l'APK. Déployer les deux ensemble.
+
+### Par où reprendre
+1. Pédro : relire le diff (backend + mobile).
+2. Base : remettre Neon à zéro si besoin, `npm run migration:run`,
+   `npm run seed` (paramètres `rappel_fin_cycle_1/2` compris).
+3. Tests en mode démo (Expo Go) : choix de la mise et du jour de départ,
+   carnet, Cotiser (jours en retard / à venir, « tout le reste du cycle »),
+   écran Nouveau cycle.
+4. Tests en mode réel : souscription avec jour de départ futur (cycle
+   « à venir » → l'accueil affiche « prochain cycle prévu »), paiement en
+   avance, retrait (pénalité / pas de pénalité si cycle bouclé, cycle arrêté
+   après un retrait sur cycle bouclé), rappels (autorisation demandée, puis
+   notification à 9 h à J-5 / J-2 ; toucher → écran Nouveau cycle).
+5. Déployer backend + nouvelle APK **ensemble**, puis commit par Pédro.
+
+---
+
 ## Session du 12/12/2026 (suite 4) — annuler un dépôt en attente (PLAN, rien codé)
 
 ### Où on s'est arrêté

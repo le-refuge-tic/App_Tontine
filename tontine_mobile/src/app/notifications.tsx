@@ -6,7 +6,7 @@ import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
 import { ListeSquelette } from "@/components/Squelette";
-import { Icone } from "@/components/Icone";
+import { Icone, type NomIcone } from "@/components/Icone";
 import { theme } from "@/theme";
 import {
   LIB_AUCUNE_NOTIFICATION,
@@ -16,7 +16,14 @@ import {
 } from "@/constants/libelles";
 import { useNotifications, useMarquerLue } from "@/hooks/useRequetes";
 import { formaterRelatif } from "@/utils/dates";
-import type { Notification } from "@/api/types";
+import type { Notification, TypeNotification } from "@/api/types";
+
+/** Icône de chaque type de notification. */
+const ICONES_NOTIFICATION: Record<TypeNotification, NomIcone> = {
+  rappel_paiement: "notifications-outline",
+  retrait_effectue: "arrow-up-circle-outline",
+  fin_cycle: "refresh-outline",
+};
 
 export default function NotificationsEcran() {
   const { data, isPending, isError, refetch } = useNotifications();
@@ -67,7 +74,7 @@ function LigneNotification({ notif }: { notif: Notification }) {
     <View style={[styles.ligne, !notif.lue && styles.ligneNonLue]}>
       <View style={[styles.rondIcone, { backgroundColor: notif.lue ? couleurs.bordure : couleurs.primaireTresClair }]}>
         <Icone
-          nom={notif.type === "retrait_effectue" ? "arrow-up-circle-outline" : "notifications-outline"}
+          nom={ICONES_NOTIFICATION[notif.type]}
           taille={20}
           couleur={notif.lue ? couleurs.grisPerdu : couleurs.primaire}
         />

@@ -13,6 +13,7 @@ import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
 import { Pastille } from "@/components/Pastille";
 import { SectionTitre } from "@/components/SectionTitre";
+import { Bouton } from "@/components/Bouton";
 import { ListeSquelette } from "@/components/Squelette";
 import { SqueletteCarnet, SqueletteEcheance, SqueletteHero } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
@@ -25,6 +26,11 @@ import {
   LIB_AUJOURDHUI,
   LIB_A_PAYER,
   LIB_CARNET_DU_MOIS,
+  LIB_COMMENCER_NOUVEAU_CYCLE,
+  LIB_DU_AU,
+  LIB_FIN_CYCLE_PROCHE,
+  LIB_FIN_CYCLE_PROCHE_MSG,
+  LIB_PROCHAIN_CYCLE_PREVU,
   LIB_DERNIERES_OPERATIONS,
   LIB_ERREUR_CARNET,
   LIB_ERREUR_OPERATIONS,
@@ -42,12 +48,19 @@ import {
   LIB_TOUT_VOIR,
 } from "@/constants/libelles";
 import { useAuth } from "@/hooks/useAuth";
-import { useTableauDeBord, useCycleEnCours, useEcritures, useNotifications } from "@/hooks/useRequetes";
+import {
+  useTableauDeBord,
+  useCycleEnCours,
+  useEcritures,
+  useNotifications,
+  useProchainCycle,
+} from "@/hooks/useRequetes";
+import { useRappelsFinCycle } from "@/hooks/useRappelsFinCycle";
 import { useSoldesMasques } from "@/hooks/useSoldesMasques";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { dateJourLocalISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
+import { dateJourLocalISO, ecartJoursISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
-import type { JourCotisation } from "@/api/types";
+import type { CycleAvecJours, JourCotisation, ProchainCycle } from "@/api/types";
 
 const NB_OPERATIONS_ACCUEIL = 5;
 
@@ -63,7 +76,9 @@ export default function Accueil() {
   const tdb = useTableauDeBord();
   const soldes = useSoldesMasques();
   const cycle = useCycleEnCours();
+  const prochainCycle = useProchainCycle();
   const ecritures = useEcritures();
+  useRappelsFinCycle();
   const notifs = useNotifications();
   const [rafraichit, setRafraichit] = useState(false);
 
@@ -77,7 +92,13 @@ export default function Accueil() {
 
   const rafraichir = async () => {
     setRafraichit(true);
-    await Promise.all([tdb.refetch(), cycle.refetch(), ecritures.refetch(), notifs.refetch()]);
+    await Promise.all([
+      tdb.refetch(),
+      cycle.refetch(),
+      prochainCycle.refetch(),
+      ecritures.refetch(),
+      notifs.refetch(),
+    ]);
     setRafraichit(false);
   };
 
@@ -125,9 +146,17 @@ export default function Accueil() {
           </View>
         ) : null}
 
-        <Animated.View entering={FadeInDown.duration(320).delay(60)}>
-          {cycle.isPending ? <SqueletteEcheance /> : <CarteEcheance prochaine={prochaine} aujourdhui={aujourdhui} />}
-        </Animated.View>
+        {cycle.isSuccess && prochainCycle.isSuccess ? (
+          <CarteCycleSuivant cycle={cycle.data} prochain={prochainCycle.data} aujourdhui={aujourdhui} />
+        ) : null}
+
+        {cycle.data ? (
+          <Animated.View entering={FadeInDown.duration(320).delay(60)}>
+            <CarteEcheance prochaine={prochaine} aujourdhui={aujourdhui} />
+          </Animated.View>
+        ) : cycle.isPending ? (
+          <SqueletteEcheance />
+        ) : null}
 
         <SectionTitre titre={LIB_CARNET_DU_MOIS} />
         <Animated.View entering={FadeInDown.duration(320).delay(120)}>
@@ -139,7 +168,10 @@ export default function Accueil() {
             </Carte>
           ) : cycle.data && cycle.data.jours.length > 0 ? (
             <Carte>
-              <CarnetDuMois jours={cycle.data.jours} dateDebut={cycle.data.dateDebut} dateFin={cycle.data.dateFin} />
+              <Text style={[theme.typographie.corps2, styles.texteSecondaire, styles.dates]}>
+                {LIB_DU_AU(formaterDateCourte(cycle.data.dateDebut), formaterDateCourte(cycle.data.dateFin))}
+              </Text>
+              <CarnetDuMois jours={cycle.data.jours} />
             </Carte>
           ) : (
             // Pas de cycle en cours (le serveur a répondu 404 → null) : état vide, pas une erreur.
@@ -169,6 +201,62 @@ export default function Accueil() {
         </Animated.View>
       </View>
     </Ecran>
+  );
+}
+
+/**
+ * Cycle suivant (décision du 14/12/2026 : plus de cycle automatique) :
+ * - prochain cycle déjà lancé → rappel de ses dates ;
+ * - pas de cycle en cours, cycle bouclé, ou fin proche (délais des rappels du
+ *   serveur) → proposition d'en commencer un nouveau.
+ */
+function CarteCycleSuivant({
+  cycle,
+  prochain,
+  aujourdhui,
+}: {
+  cycle: CycleAvecJours | null;
+  prochain: ProchainCycle | null;
+  aujourdhui: string;
+}) {
+  if (prochain) {
+    return (
+      <Carte style={styles.echeance}>
+        <View style={styles.echeanceIcone}>
+          <Icone nom="calendar-outline" taille={22} couleur={theme.couleurs.primaire} />
+        </View>
+        <Text style={[theme.typographie.corps2Medium, styles.textePrimaire, styles.echeanceTextes]}>
+          {LIB_PROCHAIN_CYCLE_PREVU(formaterDateCourte(prochain.dateDebut), formaterDateCourte(prochain.dateFin))}
+        </Text>
+      </Carte>
+    );
+  }
+
+  const delaiMax = cycle ? Math.max(0, ...cycle.joursRappel) : 0;
+  const finProche = cycle !== null && (cycle.estBoucle || ecartJoursISO(aujourdhui, cycle.dateFin) <= delaiMax);
+  if (cycle && !finProche) return null;
+
+  return (
+    <Carte style={styles.cycleSuivant}>
+      {cycle ? (
+        <View style={styles.echeanceTextes}>
+          <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>
+            {LIB_FIN_CYCLE_PROCHE(formaterDateCourte(cycle.dateFin))}
+          </Text>
+          <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_FIN_CYCLE_PROCHE_MSG}</Text>
+        </View>
+      ) : (
+        <View style={styles.echeanceTextes}>
+          <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{LIB_PAS_DE_CYCLE}</Text>
+          <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_PAS_DE_CYCLE_MSG}</Text>
+        </View>
+      )}
+      <Bouton
+        libelle={LIB_COMMENCER_NOUVEAU_CYCLE}
+        onPress={() => router.push("/nouveau-cycle")}
+        iconeGauche="refresh-outline"
+      />
+    </Carte>
   );
 }
 
@@ -374,6 +462,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
+  },
+  cycleSuivant: {
+    gap: 14,
+    backgroundColor: theme.couleurs.primaireTresClair,
+  },
+  dates: {
+    marginBottom: 12,
   },
   echeanceDroite: {
     alignItems: "flex-end",

@@ -1,5 +1,6 @@
 import { MentionFrais } from "@/components/ElementsRetrait";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { router } from "expo-router";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
@@ -9,7 +10,7 @@ import { Bouton } from "@/components/Bouton";
 import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { EtatErreur } from "@/components/EtatErreur";
 import { Icone } from "@/components/Icone";
-import { SectionJoursRattrapables } from "@/components/cotiser/SectionJoursRattrapables";
+import { EtatVide } from "@/components/EtatVide";
 import { SqueletteCarnet, SqueletteMontantJour } from "@/components/SquelettesContenu";
 import {
   EcranAttentePaiement,
@@ -20,17 +21,23 @@ import {
 import { theme } from "@/theme";
 import { POLLING_TRANSACTION_INTERVAL_MS, POLLING_TRANSACTION_DUREE_MAX_MS } from "@/constants/app";
 import {
+  LIB_COMMENCER_NOUVEAU_CYCLE,
   LIB_COTISER,
   LIB_COTISER_SOUS_TITRE,
+  LIB_CYCLE_BOUCLE,
   LIB_ERREUR_CARNET,
   LIB_JOURS_SELECTIONNES,
   LIB_MONTANT_DU_JOUR,
+  LIB_PAS_DE_CYCLE,
+  LIB_PAS_DE_CYCLE_MSG,
   LIB_PAYER,
   LIB_PAYER_MONTANT,
-  LIB_TOTAL_RATTRAPAGE,
-  LIB_TOUCHER_JOUR_PERDU,
+  LIB_PAYER_TOUT_LE_CYCLE,
+  LIB_TOTAL_SELECTION,
+  LIB_TOUCHER_JOURS_A_PAYER,
+  LIB_TOUT_DESELECTIONNER,
 } from "@/constants/libelles";
-import { useCycleEnCours, useJoursRattrapables, useLancerDepot, useInvaliderDonnees } from "@/hooks/useRequetes";
+import { useCycleEnCours, useLancerDepot, useInvaliderDonnees } from "@/hooks/useRequetes";
 import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { dateJourLocalISO } from "@/utils/dates";
@@ -42,7 +49,6 @@ type EtatPaiement = "selection" | "attente_paiement" | "attente_confirmation" | 
 
 export default function Cotiser() {
   const cycle = useCycleEnCours();
-  const joursRattrapablesQuery = useJoursRattrapables();
   const lancerDepot = useLancerDepot();
   const invalider = useInvaliderDonnees();
 
@@ -70,14 +76,19 @@ export default function Cotiser() {
 
   // Total indicatif des jours sélectionnés (affichage uniquement,
   // le vrai total vient du serveur au moment du POST /depots).
-  const totalSelectionne = [
-    ...jours.filter((j) => joursSelectionnes.includes(j.id)),
-    ...(joursRattrapablesQuery.data ?? []).filter((j) => joursSelectionnes.includes(j.id)),
-  ].reduce((s, j) => s + j.montantDu, 0);
+  const totalSelectionne = jours
+    .filter((j) => joursSelectionnes.includes(j.id))
+    .reduce((s, j) => s + j.montantDu - j.montantPaye, 0);
   const montantAPayer = joursSelectionnes.length > 0 ? totalSelectionne : montantJour;
+
+  // Jours encore à payer dans le cycle (en retard, du jour ou à venir).
+  const idsAPayer = jours.filter((j) => j.statut === "a_payer").map((j) => j.id);
+  const toutSelectionne = idsAPayer.length > 0 && idsAPayer.every((id) => joursSelectionnes.includes(id));
+  const estBoucle = cycle.data?.estBoucle === true;
 
   const toggleJour = (id: number) =>
     setJoursSelectionnes((prev) => (prev.includes(id) ? prev.filter((j) => j !== id) : [...prev, id]));
+  const basculerTout = () => setJoursSelectionnes(toutSelectionne ? [] : idsAPayer);
 
   const recommencer = () => {
     setEtatPaiement("selection");
@@ -124,7 +135,7 @@ export default function Cotiser() {
     enCoursRef.current = true;
     try {
       // Sans sélection manuelle : tableau vide → le backend choisit le jour
-      // a_payer d'aujourd'hui. Avec sélection : rattrapage des jours fournis.
+      // a_payer d'aujourd'hui. Avec sélection : ces jours (retard ou avance).
       const res = await lancerDepot.mutateAsync(joursSelectionnes);
       setTransactionEnCours(res.transaction);
 
@@ -163,7 +174,7 @@ export default function Cotiser() {
 
   const rafraichir = async () => {
     setRafraichit(true);
-    await Promise.all([cycle.refetch(), joursRattrapablesQuery.refetch()]);
+    await cycle.refetch();
     setRafraichit(false);
     recommencer();
   };
@@ -194,81 +205,113 @@ export default function Cotiser() {
       <View style={styles.contenu}>
         <EnTeteEcran titre={LIB_COTISER} sousTitre={LIB_COTISER_SOUS_TITRE} />
 
-        {/* Montant du jour */}
-        <Animated.View entering={FadeIn.duration(260)}>
-          {cycle.isPending ? (
-            <SqueletteMontantJour />
-          ) : (
-            <Carte style={styles.carteMontant}>
-              <View style={styles.montantIcone}>
-                <Icone nom="today-outline" taille={22} couleur={theme.couleurs.primaire} />
-              </View>
-              <View style={styles.montantTextes}>
-                <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_MONTANT_DU_JOUR}</Text>
-                <Text style={[theme.typographie.montantGrand, styles.textePrimaire]}>{formaterMontant(montantJour)}</Text>
-              </View>
-            </Carte>
-          )}
-        </Animated.View>
-
-        {/* Carnet en mode sélection */}
-        {cycle.isPending ? (
-          <SqueletteCarnet />
-        ) : cycle.isError ? (
+        {cycle.isSuccess && !cycle.data ? (
+          // Pas de cycle en cours : on propose d'en lancer un.
           <Carte>
-            <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
+            <EtatVide
+              icone="calendar-outline"
+              titre={LIB_PAS_DE_CYCLE}
+              message={LIB_PAS_DE_CYCLE_MSG}
+              action={
+                <Bouton libelle={LIB_COMMENCER_NOUVEAU_CYCLE} onPress={() => router.push("/nouveau-cycle")} />
+              }
+            />
           </Carte>
-        ) : cycle.data && cycle.data.jours.length > 0 ? (
-          <Animated.View entering={FadeInDown.duration(300).delay(60)}>
-            <Carte>
-              <Text style={[theme.typographie.corps2Medium, styles.labelCarnet]}>{LIB_TOUCHER_JOUR_PERDU}</Text>
-              <CarnetDuMois
-                jours={cycle.data.jours}
-                dateDebut={cycle.data.dateDebut}
-                dateFin={cycle.data.dateFin}
-                modeSelection
-                joursSelectionnes={joursSelectionnes}
-                onToggleJour={toggleJour}
-              />
-            </Carte>
-          </Animated.View>
-        ) : null}
+        ) : (
+          <>
+            {/* Montant du jour */}
+            <Animated.View entering={FadeIn.duration(260)}>
+              {cycle.isPending ? (
+                <SqueletteMontantJour />
+              ) : (
+                <Carte style={styles.carteMontant}>
+                  <View style={styles.montantIcone}>
+                    <Icone nom="today-outline" taille={22} couleur={theme.couleurs.primaire} />
+                  </View>
+                  <View style={styles.montantTextes}>
+                    <Text style={[theme.typographie.corps2, styles.texteSecondaire]}>{LIB_MONTANT_DU_JOUR}</Text>
+                    <Text style={[theme.typographie.montantGrand, styles.textePrimaire]}>
+                      {formaterMontant(montantJour)}
+                    </Text>
+                  </View>
+                </Carte>
+              )}
+            </Animated.View>
 
-        {/* Récapitulatif des jours sélectionnés */}
-        {joursSelectionnes.length > 0 ? (
-          <Animated.View entering={FadeInDown.duration(220)}>
-            <Carte style={styles.recap}>
-              <View style={styles.recapLigne}>
-                <Text style={[theme.typographie.corps2Medium, styles.texteSecondaire]}>{LIB_JOURS_SELECTIONNES}</Text>
-                <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{joursSelectionnes.length}</Text>
-              </View>
-              <View style={styles.recapLigne}>
-                <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.primaireFonce }]}>
-                  {LIB_TOTAL_RATTRAPAGE}
-                </Text>
-                <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
-                  {formaterMontant(totalSelectionne)}
-                </Text>
-              </View>
-            </Carte>
-          </Animated.View>
-        ) : null}
+            {/* Carnet en mode sélection : jours en retard ou à venir */}
+            {cycle.isPending ? (
+              <SqueletteCarnet />
+            ) : cycle.isError ? (
+              <Carte>
+                <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
+              </Carte>
+            ) : cycle.data && cycle.data.jours.length > 0 ? (
+              <Animated.View entering={FadeInDown.duration(300).delay(60)}>
+                <Carte>
+                  {estBoucle ? null : (
+                    <Text style={[theme.typographie.corps2Medium, styles.labelCarnet]}>{LIB_TOUCHER_JOURS_A_PAYER}</Text>
+                  )}
+                  <CarnetDuMois
+                    jours={cycle.data.jours}
+                    modeSelection
+                    joursSelectionnes={joursSelectionnes}
+                    onToggleJour={toggleJour}
+                  />
+                  {idsAPayer.length > 1 ? (
+                    <Bouton
+                      libelle={toutSelectionne ? LIB_TOUT_DESELECTIONNER : LIB_PAYER_TOUT_LE_CYCLE}
+                      onPress={basculerTout}
+                      variante="fantome"
+                      iconeGauche={toutSelectionne ? "close-circle-outline" : "checkmark-done-outline"}
+                      style={styles.boutonTout}
+                    />
+                  ) : null}
+                </Carte>
+              </Animated.View>
+            ) : null}
 
-        <Bouton
-          libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterMontant(montantAPayer)) : LIB_PAYER}
-          onPress={payer}
-          chargement={lancerDepot.isPending}
-          iconeGauche="card-outline"
-        />
-        <MentionFrais />
+            {/* Récapitulatif des jours sélectionnés */}
+            {joursSelectionnes.length > 0 ? (
+              <Animated.View entering={FadeInDown.duration(220)}>
+                <Carte style={styles.recap}>
+                  <View style={styles.recapLigne}>
+                    <Text style={[theme.typographie.corps2Medium, styles.texteSecondaire]}>{LIB_JOURS_SELECTIONNES}</Text>
+                    <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{joursSelectionnes.length}</Text>
+                  </View>
+                  <View style={styles.recapLigne}>
+                    <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.primaireFonce }]}>
+                      {LIB_TOTAL_SELECTION}
+                    </Text>
+                    <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
+                      {formaterMontant(totalSelectionne)}
+                    </Text>
+                  </View>
+                </Carte>
+              </Animated.View>
+            ) : null}
 
-        {/* Jours à rattraper (cycles précédents) : sous le bouton pour qu'il
-            reste visible sans défiler ; le total du bouton suit la sélection. */}
-        <SectionJoursRattrapables
-          query={joursRattrapablesQuery}
-          joursSelectionnes={joursSelectionnes}
-          onToggleJour={toggleJour}
-        />
+            {estBoucle ? (
+              <Carte style={styles.recap}>
+                <View style={styles.recapLigne}>
+                  <Icone nom="checkmark-circle-outline" taille={22} couleur={theme.couleurs.succes} />
+                  <Text style={[theme.typographie.corps2Medium, styles.textePrimaire, styles.texteBoucle]}>
+                    {LIB_CYCLE_BOUCLE}
+                  </Text>
+                </View>
+              </Carte>
+            ) : (
+              <>
+                <Bouton
+                  libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterMontant(montantAPayer)) : LIB_PAYER}
+                  onPress={payer}
+                  chargement={lancerDepot.isPending}
+                  iconeGauche="card-outline"
+                />
+                <MentionFrais />
+              </>
+            )}
+          </>
+        )}
       </View>
     </Ecran>
   );
@@ -312,6 +355,13 @@ const styles = StyleSheet.create({
   recap: {
     gap: 8,
     backgroundColor: theme.couleurs.primaireTresClair,
+  },
+  boutonTout: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+  },
+  texteBoucle: {
+    flex: 1,
   },
   recapLigne: {
     flexDirection: "row",

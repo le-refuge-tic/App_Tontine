@@ -184,3 +184,49 @@ export function formaterJourGroupe(iso: string, libAujourdhui: string, libHier: 
   if (diffJours === 1) return libHier;
   return formaterJourDateCourte(iso);
 }
+
+// ── Dates de calendrier (AAAA-MM-JJ, sans heure ni fuseau) ─────────────────
+
+const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
+
+function versUTC(iso: string): number {
+  const [annee, mois, jour] = iso.split("-").map(Number);
+  return Date.UTC(annee!, mois! - 1, jour!);
+}
+
+function depuisUTC(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+/** Date AAAA-MM-JJ décalée de `n` jours (n peut être négatif). */
+export function ajouterJoursISO(iso: string, n: number): string {
+  return depuisUTC(versUTC(iso) + n * MS_PAR_JOUR);
+}
+
+/** Nombre de jours de `debut` à `fin` (négatif si `fin` est avant). */
+export function ecartJoursISO(debut: string, fin: string): number {
+  return Math.round((versUTC(fin) - versUTC(debut)) / MS_PAR_JOUR);
+}
+
+/**
+ * Dernier jour d'un cycle qui commence le `dateDebut` (même règle que le
+ * serveur, pour l'affichage) : veille du même jour le mois suivant ; si ce
+ * jour n'existe pas (départ le 29, 30 ou 31), dernier jour du mois suivant.
+ */
+export function calculerDateFinCycle(dateDebut: string): string {
+  const [annee, mois, jour] = dateDebut.split("-").map(Number);
+  const joursMoisSuivant = new Date(Date.UTC(annee!, mois! + 1, 0)).getUTCDate();
+  if (jour! > joursMoisSuivant) return depuisUTC(Date.UTC(annee!, mois!, joursMoisSuivant));
+  return depuisUTC(Date.UTC(annee!, mois!, jour!) - MS_PAR_JOUR);
+}
+
+/** Numéro du jour dans le mois (1-31) d'une date AAAA-MM-JJ. */
+export function jourDuMoisISO(iso: string): number {
+  return Number(iso.split("-")[2]);
+}
+
+/** Mois court ("janv", "févr"…) d'une date AAAA-MM-JJ. */
+export function moisCourtISO(iso: string): string {
+  return MOIS_COURTS[Number(iso.split("-")[1]) - 1] ?? "";
+}

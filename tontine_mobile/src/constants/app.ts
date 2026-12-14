@@ -23,6 +23,15 @@ export const PUCES_MISE = [500, 1000, 2500, 5000, 10000] as const;
 export const TOTAL_JOURS_CYCLE = 31;
 
 /**
+ * Jour de départ d'un cycle : au plus tard ce nombre de jours après
+ * aujourd'hui (même limite que le serveur, qui la contrôle de toute façon).
+ */
+export const DELAI_MAX_DEPART_JOURS = 30;
+
+/** Heure (dans la journée) des rappels « nouveau cycle ? » programmés sur le téléphone. */
+export const HEURE_RAPPEL_FIN_CYCLE = 9;
+
+/**
  * Session restaurée sans réussir à charger le membre (serveur endormi, pas de
  * réseau) : premier délai avant de redemander GET /auth/moi (ms), doublé à
  * chaque échec jusqu'au maximum.

@@ -26,6 +26,7 @@ import {
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
 import { PaysService } from '../pays/pays.service';
+import { estCycleBoucle } from '../common/utils/cycle.util';
 
 export interface PageOptions {
   skip?: number;
@@ -345,9 +346,9 @@ export class TransactionService {
       remboursement: null,
     });
 
-    // 2 bis. Pénalité (avant le dernier jour du cycle, sur la seule part versée
-    //        pendant le cycle en cours) ou retenue (à terme),
-    //        figée à la demande, + ligne de caisse de l'application.
+    // 2 bis. Pénalité (part prise sur l'argent de cycles non bouclés) ou
+    //        retenue (argent de cycles bouclés), figée à la demande, + ligne
+    //        de caisse de l'application.
     //        Somme des deux écritures = montant demandé.
     if (montantRetenu > 0) {
       const anticipe = transaction.estAnticipe === true;
@@ -358,8 +359,8 @@ export class TransactionService {
         montant: montantRetenu,
         sens: SensEcriture.DEBIT,
         description: anticipe
-          ? 'Pénalité : retrait avant échéance (part versée pendant le cycle en cours)'
-          : 'Retenue : retrait à terme',
+          ? 'Pénalité : retrait sur un cycle non bouclé'
+          : 'Retenue : retrait sur un cycle bouclé',
         membre: { id: membreId },
         transaction: { id: transaction.id },
         cycle: null,
@@ -377,6 +378,13 @@ export class TransactionService {
           ecritureComptable: ecritureRetenue,
         }),
       );
+    }
+
+    // 2 ter. Décision du 14/12/2026 : un retrait pendant un cycle bouclé
+    //        (31 jours payés) arrête ce cycle ; le membre peut en lancer un
+    //        nouveau. (Le retrait total, plus bas, clôture de toute façon.)
+    if (!transaction.estRetraitTotal) {
+      await this.arreterCycleBoucle(membreId, manager);
     }
 
     // 3. Traitement spécifique au retrait total.
@@ -701,6 +709,29 @@ export class TransactionService {
   // ─────────────────────────────────────────────────────────────────────────
   //  Helpers privés
   // ─────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Termine le cycle en cours du membre s'il est bouclé (tous ses jours
+   * payés). Sans effet sinon.
+   */
+  private async arreterCycleBoucle(
+    membreId: number,
+    manager: EntityManager,
+  ): Promise<void> {
+    const cycle = await manager
+      .getRepository(Cycle)
+      .createQueryBuilder('c')
+      .innerJoin('c.souscription', 's')
+      .leftJoinAndSelect('c.jourCotisations', 'j')
+      .where('s.membre_id = :membreId', { membreId })
+      .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
+      .getOne();
+    if (cycle && estCycleBoucle(cycle.jourCotisations ?? [])) {
+      await manager
+        .getRepository(Cycle)
+        .update(cycle.id, { statut: StatutCycle.TERMINE });
+    }
+  }
 
   /** Met à jour le statut du jour avec le bon manager de transaction. */
   private async marquerPayeAvecManager(

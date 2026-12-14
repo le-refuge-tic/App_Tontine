@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { SouscriptionService } from './souscription.service';
+import {
+  SouscriptionService,
+  verifierDateDepart,
+} from './souscription.service';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { Souscription } from './entities/souscription.entity';
 import { Cycle } from '../cycle/entities/cycle.entity';
@@ -46,8 +49,20 @@ describe('SouscriptionService', () => {
     save: jest.fn((v: unknown) => v),
     update: jest.fn(),
     delete: jest.fn(),
+    createQueryBuilder: jest.fn(),
     manager: { transaction: jest.fn() },
   };
+
+  /** Souscription renvoyée par la requête verrouillée de `lancerNouveauCycle`. */
+  function brancherSouscriptionVerrouillee(valeur: Souscription | null) {
+    const qb = {
+      setLock: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(valeur),
+    };
+    souscriptionRepo.createQueryBuilder.mockReturnValue(qb);
+  }
   const cycleRepo = {
     findOne: jest.fn(),
     find: jest.fn(),
@@ -153,6 +168,18 @@ describe('SouscriptionService', () => {
       ).rejects.toThrow('mise_minimale');
     });
 
+    it('refuse un jour de départ dans le passé (400)', async () => {
+      souscriptionRepo.findOne.mockResolvedValueOnce(null);
+
+      await expect(
+        service.creerPourMembre(7, {
+          miseBase: 500,
+          regularite: Regularite.JOUR,
+          dateDebut: '2000-01-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('crée la souscription, le portefeuille et génère le cycle 1', async () => {
       souscriptionRepo.findOne
         .mockResolvedValueOnce(null) // contrôle : pas d'active
@@ -175,33 +202,72 @@ describe('SouscriptionService', () => {
     });
   });
 
-  // ─── genererCycle ─────────────────────────────────────────────────────────
+  // ─── creerCycle ───────────────────────────────────────────────────────────
 
-  describe('genererCycle', () => {
-    it('génère le cycle 1 avec le bon nombre de jours, les bonnes dates et montantDu = mise × coefficient', async () => {
-      const souscription = makeSouscription({ dateDemarrage: '2026-04-01' });
-      souscriptionRepo.findOne.mockResolvedValueOnce(souscription);
+  describe('creerCycle', () => {
+    it('cycle du 15/01 au 14/02 : sur deux mois, 31 jours de cotisation', async () => {
+      souscriptionRepo.findOne.mockResolvedValueOnce(makeSouscription());
       cycleRepo.find.mockResolvedValueOnce([]); // premier cycle
 
-      await service.genererCycle(1, fakeManager as never);
+      await service.creerCycle(
+        1,
+        '2027-01-15',
+        '2027-01-15',
+        fakeManager as never,
+      );
 
       const cycleSauve = cycleRepo.save.mock.calls[0][0] as Cycle;
       expect(cycleSauve.numero).toBe(1);
-      expect(cycleSauve.dateDebut).toBe('2026-04-01');
-      expect(cycleSauve.dateFin).toBe('2026-04-30'); // avril = 30 jours
+      expect(cycleSauve.dateDebut).toBe('2027-01-15');
+      expect(cycleSauve.dateFin).toBe('2027-02-14');
       expect(cycleSauve.statut).toBe(StatutCycle.EN_COURS);
       expect(cycleSauve.fondsCaisseRetenu).toBe(500);
 
       const jours = cycleSauve.jourCotisations;
-      expect(jours).toHaveLength(30);
-      expect(jours[0].datePrevue).toBe('2026-04-01');
-      expect(jours[29].datePrevue).toBe('2026-04-30');
-      expect(jours.reduce((s, j) => s + j.coefficient, 0)).toBe(31);
-      expect(jours[29].coefficient).toBe(2);
-      expect(jours[29].montantDu).toBe(500 * 2);
+      expect(jours).toHaveLength(31);
+      expect(jours[0].numeroJour).toBe(1);
+      expect(jours[0].datePrevue).toBe('2027-01-15');
+      expect(jours[17].datePrevue).toBe('2027-02-01');
+      expect(jours[30].numeroJour).toBe(31);
+      expect(jours[30].datePrevue).toBe('2027-02-14');
+      expect(jours.reduce((t, j) => t + j.coefficient, 0)).toBe(31);
       expect(
         jours.every((j) => j.statut === StatutJourCotisation.A_PAYER),
       ).toBe(true);
+    });
+
+    it('départ le 31/01 : fin le 28/02, coefficients ramenés à 31', async () => {
+      souscriptionRepo.findOne.mockResolvedValueOnce(makeSouscription());
+      cycleRepo.find.mockResolvedValueOnce([]);
+
+      await service.creerCycle(
+        1,
+        '2027-01-31',
+        '2027-01-31',
+        fakeManager as never,
+      );
+
+      const cycleSauve = cycleRepo.save.mock.calls[0][0] as Cycle;
+      expect(cycleSauve.dateFin).toBe('2027-02-28');
+      const jours = cycleSauve.jourCotisations;
+      expect(jours).toHaveLength(29);
+      expect(jours.reduce((t, j) => t + j.coefficient, 0)).toBe(31);
+      expect(jours[28].montantDu).toBe(500 * jours[28].coefficient);
+    });
+
+    it('jour de départ futur : cycle « à venir »', async () => {
+      souscriptionRepo.findOne.mockResolvedValueOnce(makeSouscription());
+      cycleRepo.find.mockResolvedValueOnce([]);
+
+      await service.creerCycle(
+        1,
+        '2027-01-20',
+        '2027-01-15',
+        fakeManager as never,
+      );
+
+      const cycleSauve = cycleRepo.save.mock.calls[0][0] as Cycle;
+      expect(cycleSauve.statut).toBe(StatutCycle.A_VENIR);
     });
 
     it('applique prochaineMiseBase au cycle suivant et vide la demande', async () => {
@@ -211,21 +277,138 @@ describe('SouscriptionService', () => {
       });
       souscriptionRepo.findOne.mockResolvedValueOnce(souscription);
       cycleRepo.find.mockResolvedValueOnce([
-        { numero: 1, dateFin: '2026-04-30' } as Cycle,
+        { numero: 1, dateFin: '2027-02-14' } as Cycle,
       ]);
 
-      await service.genererCycle(1, fakeManager as never);
+      await service.creerCycle(
+        1,
+        '2027-02-15',
+        '2027-02-15',
+        fakeManager as never,
+      );
 
-      // La souscription est mise à jour : nouvelle mise appliquée et vidée.
       expect(souscription.miseBase).toBe(1000);
       expect(souscription.prochaineMiseBase).toBeNull();
-
       const cycleSauve = cycleRepo.save.mock.calls[0][0] as Cycle;
       expect(cycleSauve.numero).toBe(2);
-      expect(cycleSauve.miseBase).toBe(1000); // nouvelle mise figée
-      expect(cycleSauve.dateDebut).toBe('2026-05-01'); // mois suivant
-      expect(cycleSauve.dateFin).toBe('2026-05-31');
-      expect(cycleSauve.jourCotisations[0].montantDu).toBe(1000);
+      expect(cycleSauve.miseBase).toBe(1000);
+      expect(cycleSauve.dateFin).toBe('2027-03-14');
+      expect(cycleSauve.jourCotisations).toHaveLength(28);
+    });
+  });
+
+  // ─── lancerNouveauCycle ───────────────────────────────────────────────────
+
+  describe('lancerNouveauCycle', () => {
+    // 10/12/2026 à midi au Bénin.
+    beforeEach(() =>
+      jest.useFakeTimers({ now: new Date('2026-12-10T11:00:00Z') }),
+    );
+    afterEach(() => jest.useRealTimers());
+
+    const cycleEnCours = {
+      id: 3,
+      numero: 1,
+      statut: StatutCycle.EN_COURS,
+      dateFin: '2026-12-14',
+    } as Cycle;
+
+    it('404 sans souscription active', async () => {
+      brancherSouscriptionVerrouillee(null);
+      await expect(
+        service.lancerNouveauCycle(7, { dateDebut: '2026-12-15' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('409 si un prochain cycle est déjà prévu', async () => {
+      brancherSouscriptionVerrouillee(makeSouscription());
+      cycleRepo.find.mockResolvedValueOnce([
+        cycleEnCours,
+        { id: 4, statut: StatutCycle.A_VENIR } as Cycle,
+      ]);
+      await expect(
+        service.lancerNouveauCycle(7, { dateDebut: '2026-12-15' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('refuse un départ avant le lendemain de la fin du cycle en cours', async () => {
+      brancherSouscriptionVerrouillee(makeSouscription());
+      cycleRepo.find.mockResolvedValueOnce([cycleEnCours]);
+      await expect(
+        service.lancerNouveauCycle(7, { dateDebut: '2026-12-14' }),
+      ).rejects.toThrow('avant le 2026-12-15');
+    });
+
+    it('crée un cycle « à venir » au jour choisi, avec la nouvelle mise', async () => {
+      brancherSouscriptionVerrouillee(makeSouscription());
+      cycleRepo.find
+        .mockResolvedValueOnce([cycleEnCours]) // cycles en cours / à venir
+        .mockResolvedValueOnce([{ numero: 1 } as Cycle]); // numéro précédent
+      souscriptionRepo.findOne.mockResolvedValueOnce(
+        makeSouscription({ prochaineMiseBase: 1000 }),
+      );
+
+      await service.lancerNouveauCycle(7, {
+        dateDebut: '2026-12-20',
+        miseBase: 1000,
+      });
+
+      expect(souscriptionRepo.update).toHaveBeenCalledWith(1, {
+        prochaineMiseBase: 1000,
+      });
+      const cycleSauve = cycleRepo.save.mock.calls[0][0] as Cycle;
+      expect(cycleSauve.numero).toBe(2);
+      expect(cycleSauve.dateDebut).toBe('2026-12-20');
+      expect(cycleSauve.dateFin).toBe('2027-01-19');
+      expect(cycleSauve.statut).toBe(StatutCycle.A_VENIR);
+      expect(cycleSauve.miseBase).toBe(1000);
+    });
+
+    it('sans cycle en cours (bouclé puis retiré) : peut commencer aujourd’hui', async () => {
+      brancherSouscriptionVerrouillee(makeSouscription());
+      cycleRepo.find
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ numero: 1 } as Cycle]);
+      souscriptionRepo.findOne.mockResolvedValueOnce(makeSouscription());
+
+      await service.lancerNouveauCycle(7, { dateDebut: '2026-12-10' });
+
+      const cycleSauve = cycleRepo.save.mock.calls[0][0] as Cycle;
+      expect(cycleSauve.statut).toBe(StatutCycle.EN_COURS);
+    });
+
+    it('refuse une nouvelle mise inférieure à mise_minimale', async () => {
+      brancherSouscriptionVerrouillee(makeSouscription());
+      cycleRepo.find.mockResolvedValueOnce([]);
+      await expect(
+        service.lancerNouveauCycle(7, {
+          dateDebut: '2026-12-15',
+          miseBase: 499,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('verifierDateDepart', () => {
+    it('accepte une date entre « au plus tôt » et 30 jours après aujourd’hui', () => {
+      expect(() =>
+        verifierDateDepart('2026-12-15', '2026-12-10', '2026-12-10'),
+      ).not.toThrow();
+      expect(() =>
+        verifierDateDepart('2027-01-09', '2026-12-10', '2026-12-10'),
+      ).not.toThrow();
+    });
+
+    it('refuse une date impossible, trop tôt ou trop lointaine', () => {
+      expect(() =>
+        verifierDateDepart('2027-02-30', '2026-12-10', '2026-12-10'),
+      ).toThrow('invalide');
+      expect(() =>
+        verifierDateDepart('2026-12-09', '2026-12-10', '2026-12-10'),
+      ).toThrow(BadRequestException);
+      expect(() =>
+        verifierDateDepart('2027-01-10', '2026-12-10', '2026-12-10'),
+      ).toThrow('30 prochains jours');
     });
   });
 

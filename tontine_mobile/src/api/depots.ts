@@ -1,5 +1,5 @@
 import { EST_MODE_DEMO } from "@/constants/env";
-import { delaiDemo, cycleDemo, fabriquerJoursRattrapablesDemo } from "./fixtures";
+import { delaiDemo, cycleDemo } from "./fixtures";
 import { requete } from "./client";
 import { preparerTransactionDemo } from "./transactions";
 import { urlRetourPaiement } from "@/utils/paiement";
@@ -12,10 +12,11 @@ export interface ResultatDepot {
 }
 
 /**
- * POST /depots — lance un dépôt (cotisation du jour ou rattrapage).
+ * POST /depots — lance un dépôt de cotisation.
  *
  * Sans `jourIds` ou tableau vide → paie le jour d'aujourd'hui.
- * Avec `jourIds`                → rattrapage des jours fournis.
+ * Avec `jourIds`                → paie ces jours du cycle en cours (en retard
+ *                                 dans le cycle, ou à venir : paiement en avance).
  *
  * Le serveur renvoie { transaction, urlPaiement }. `urlPaiement` peut être null
  * si une transaction en_attente identique a été réutilisée (anti-double-clic).
@@ -23,13 +24,8 @@ export interface ResultatDepot {
 export async function lancerDepot(jourIds: number[] = []): Promise<ResultatDepot> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
-    // Chercher dans les jours du cycle en cours ET dans les jours rattrapables.
-    const tousLesJours = [
-      ...cycleDemo.jours,
-      ...fabriquerJoursRattrapablesDemo(),
-    ];
     const montant = jourIds.length > 0
-      ? tousLesJours
+      ? cycleDemo.jours
           .filter((j) => jourIds.includes(j.id))
           .reduce((s, j) => s + j.montantDu, 0)
       : cycleDemo.miseBase;

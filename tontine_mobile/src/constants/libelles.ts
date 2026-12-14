@@ -10,12 +10,10 @@ export const LIB_FONDS_CAISSE = "Fonds verrouillé";
 export const LIB_VERROUILLE = "verrouillé";   // jamais "retenu"
 
 // ── Cotiser ────────────────────────────────────────────────────────────────
-export const LIB_JOURS_A_RATTRAPER = "Jours à rattraper";
-export const LIB_AUCUN_JOUR_A_RATTRAPER = "Aucun jour à rattraper";
 export const LIB_JOURS_SELECTIONNES = "Jours sélectionnés";
-export const LIB_TOTAL_RATTRAPAGE = "Total à payer";
-export const LIB_PERDU_RATTRAPABLE = "perdu — rattrapable";
-export const LIB_RATTRAPER_SELECTION = "Sélectionnez les jours à rattraper";
+export const LIB_TOTAL_SELECTION = "Total à payer";
+export const LIB_PAYER_TOUT_LE_CYCLE = "Sélectionner tout le reste du cycle";
+export const LIB_TOUT_DESELECTIONNER = "Tout désélectionner";
 
 // ── Projets (épargne) ─────────────────────────────────────────────────────
 export const LIB_PROJETS = "Projets";
@@ -113,10 +111,10 @@ export const LIB_AUJOURDHUI = "Aujourd'hui";
 export const LIB_AUCUNE_ECHEANCE = "Aucune échéance à venir";
 export const LIB_A_PAYER = "À payer";
 export const LIB_PAYER_ECHEANCE = (montant: string) => `Payer l'échéance de ${montant}`;
-export const LIB_CARNET_DU_MOIS = "Carnet du mois";
-export const LIB_PAS_DE_CYCLE = "Pas encore de cycle";
-export const LIB_PAS_DE_CYCLE_MSG =
-  "Votre cycle de cotisation apparaîtra ici dès qu'il sera ouvert.";
+export const LIB_CARNET_DU_MOIS = "Carnet du cycle";
+export const LIB_PAS_DE_CYCLE = "Pas de cycle en cours";
+export const LIB_PAS_DE_CYCLE_MSG = "Commence un nouveau cycle pour reprendre ta cotisation.";
+export const LIB_DU_AU = (debut: string, fin: string) => `Du ${debut} au ${fin}`;
 export const LIB_ERREUR_CARNET = "Impossible de charger le carnet.";
 export const LIB_DERNIERES_OPERATIONS = "Dernières opérations";
 export const LIB_TOUT_VOIR = "Tout voir";
@@ -171,10 +169,10 @@ export const LIB_AUCUNE_OPERATION_MOIS = "Aucune opération pour ce mois ou ce f
 
 // ── Cotiser ──────────────────────────────────────────────────────────────
 export const LIB_COTISER = "Cotiser";
-export const LIB_COTISER_SOUS_TITRE = "Paie ta mise du jour ou rattrape un jour manqué.";
+export const LIB_COTISER_SOUS_TITRE = "Paie ta mise du jour, un jour en retard ou paie en avance.";
 export const LIB_MONTANT_DU_JOUR = "Montant du jour";
-export const LIB_TOUCHER_JOUR_PERDU = "Touchez un jour perdu pour le rattraper";
-export const LIB_ERREUR_JOURS_RATTRAPABLES = "Impossible de charger les jours à rattraper.";
+export const LIB_TOUCHER_JOURS_A_PAYER = "Touche les jours à payer : en retard ou à venir";
+export const LIB_CYCLE_BOUCLE = "Cycle bouclé : tes 31 jours sont payés";
 export const LIB_A_JOUR_COTISATIONS = "Vous êtes à jour dans vos cotisations.";
 export const LIB_JOUR_DATE = (numero: number, date: string) => `Jour ${numero} — ${date}`;
 /** Rappel sous les boutons de paiement et de retrait (sans nom de fournisseur). */
@@ -203,10 +201,8 @@ export const LIB_JOUR_SUR = (jour: number, total: number) => `Jour ${jour} sur $
 export const LIB_RETIRABLE = "Retirable";
 export const LIB_BLOQUE = "Bloqué";
 export const LIB_LEGENDE_PAYE = "Payé";
-export const LIB_LEGENDE_RATTRAPE = "Rattrapé";
 export const LIB_LEGENDE_A_PAYER = "À payer";
 export const LIB_LEGENDE_PERDU = "Perdu";
-export const LIB_LEGENDE_HORS_CYCLE = "Hors cycle";
 export const LIB_MISE_MINIMALE_ERREUR = (minimum: string) => `La mise minimale est de ${minimum}`;
 export const LIB_MISE_MINIMUM = (minimum: string) => `Minimum ${minimum}`;
 export const LIB_ERREUR_REGLES_MISE = "Impossible de charger la mise minimale.";
@@ -218,7 +214,7 @@ export const LIB_PRESENTATION_1_TEXTE =
   "Ta tontine dans ta poche : cotise, épargne et suis ton argent où que tu sois.";
 export const LIB_PRESENTATION_2_TITRE = "Cotise chaque jour";
 export const LIB_PRESENTATION_2_TEXTE =
-  "Choisis ta mise et suis ton carnet du mois jour par jour. Un jour manqué ? Tu peux le rattraper.";
+  "Choisis ta mise et ton jour de départ, puis suis ton carnet jour par jour. Tu peux même payer en avance.";
 export const LIB_PRESENTATION_3_TITRE = "Réalise tes projets";
 export const LIB_PRESENTATION_3_TEXTE =
   "Crée un projet avec un objectif et mets de l'argent de côté à ton rythme.";
@@ -298,7 +294,7 @@ export const LIB_A_CHAQUE_PAIEMENT = "À chaque paiement";
 export const LIB_FONDS_CAISSE_NON_RENDU = "Fonds de caisse (non rendu)";
 export const LIB_VERROUILLE_CHAQUE_CYCLE = "Verrouillé chaque cycle";
 export const LIB_NOTE_31_JOURS =
-  "Chaque mois compte 31 jours de paiement. Les mois plus courts ont un ou plusieurs jours doublés.";
+  "Chaque cycle compte 31 jours de paiement. Les cycles plus courts ont un ou plusieurs jours doublés.";
 export const LIB_COMMENCER_COTISATION = "Commencer ma cotisation";
 export const LIB_ERREUR_DEMARRER_COTISATION = "Impossible de démarrer la cotisation.";
 export const LIB_REESSAYER = "Réessayer";
@@ -362,9 +358,36 @@ export const LIB_AFFICHER_SOLDES = "Afficher les soldes";
 export const LIB_MASQUER_SOLDES = "Masquer les soldes";
 
 // ── Aperçu du retrait de cotisation ──────────────────────────────────────
-export const LIB_APERCU_COTISATION_ANTICIPE = (taux: string, finCycle: string) =>
-  `Pénalité de ${taux} % sur l'argent versé pendant ce cycle (fin du cycle : ${finCycle})`;
-export const LIB_APERCU_COTISATION_A_TERME = "Aucune pénalité : ton cycle est arrivé à terme";
-export const LIB_APERCU_COTISATION_ARGENT_LIBRE = "Aucune pénalité : cet argent vient de cycles terminés";
-export const LIB_PART_SANS_PENALITE = "Sans pénalité (cycles terminés)";
-export const LIB_PART_PENALISEE = "Soumis à la pénalité (ce cycle)";
+export const LIB_APERCU_COTISATION_PENALITE = (taux: string) =>
+  `Pénalité de ${taux} % sur l'argent des cycles non bouclés (31 jours pas tous payés)`;
+export const LIB_APERCU_COTISATION_ARGENT_LIBRE = "Aucune pénalité : cet argent vient de cycles bouclés";
+export const LIB_PART_SANS_PENALITE = "Sans pénalité (cycles bouclés)";
+export const LIB_PART_PENALISEE = "Soumis à la pénalité (cycles non bouclés)";
+export const LIB_RETRAIT_ARRETE_CYCLE =
+  "Ton cycle est bouclé : ce retrait l'arrête, tu pourras en commencer un nouveau.";
+
+// ── Jour de départ et nouveau cycle ──────────────────────────────────────
+export const LIB_JOUR_DE_DEPART = "Jour de départ";
+export const LIB_CYCLE_IRA_DU_AU = (debut: string, fin: string) =>
+  `Ton cycle ira du ${debut} au ${fin} (31 jours de paiement).`;
+export const LIB_NOUVEAU_CYCLE = "Nouveau cycle";
+export const LIB_COMMENCER_NOUVEAU_CYCLE = "Commencer un nouveau cycle";
+export const LIB_LANCER_CYCLE = "Lancer le cycle";
+export const LIB_NOUVEAU_CYCLE_SOUS_TITRE =
+  "Choisis le jour de départ. Tu peux aussi changer ta mise pour ce cycle.";
+export const LIB_NOUVEAU_CYCLE_TROP_TOT =
+  "Ton cycle vient de commencer : tu pourras choisir le suivant un peu plus tard.";
+export const LIB_GARDER_MA_MISE = (mise: string) => `Garder ma mise (${mise})`;
+export const LIB_CHANGER_MA_MISE = "Changer ma mise";
+export const LIB_CYCLE_LANCE = "C'est noté : ton nouveau cycle est prévu.";
+export const LIB_ERREUR_LANCER_CYCLE = "Impossible de lancer le cycle. Réessaie.";
+export const LIB_FIN_CYCLE_PROCHE = (fin: string) => `Ton cycle se termine le ${fin}`;
+export const LIB_FIN_CYCLE_PROCHE_MSG = "Veux-tu commencer un nouveau cycle ?";
+export const LIB_PROCHAIN_CYCLE_PREVU = (debut: string, fin: string) =>
+  `Prochain cycle prévu du ${debut} au ${fin}`;
+
+// ── Rappels (notifications programmées sur le téléphone) ─────────────────
+export const LIB_CANAL_RAPPELS = "Rappels de cotisation";
+export const LIB_RAPPEL_FIN_CYCLE_TITRE = "Ton cycle se termine bientôt";
+export const LIB_RAPPEL_FIN_CYCLE_TEXTE = (fin: string) =>
+  `Ton cycle se termine le ${fin}. Veux-tu commencer un nouveau cycle ?`;

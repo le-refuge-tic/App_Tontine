@@ -7,4 +7,6 @@
 export enum TypeNotification {
   RAPPEL_PAIEMENT = 'rappel_paiement',
   RETRAIT_EFFECTUE = 'retrait_effectue',
+  /** Rappel avant la fin du cycle : commencer un nouveau cycle ? */
+  FIN_CYCLE = 'fin_cycle',
 }

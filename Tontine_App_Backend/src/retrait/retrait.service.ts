@@ -34,9 +34,9 @@ import { calculerFrais } from '../depot/depot.service';
 import { Cycle } from '../cycle/entities/cycle.entity';
 import {
   calculerRetraitAvecRetenue,
-  estRetraitCotisationAnticipe,
   repartirRetraitCotisation,
 } from '../common/utils/retrait.util';
+import { estCycleBoucle } from '../common/utils/cycle.util';
 
 export interface ResultatRetrait {
   transaction: Transaction;
@@ -47,13 +47,15 @@ export interface ApercuRetraitCotisation {
   montant: number;
   /** Taux en pourcentage (ex. 5 ou 2.75), lu dans ParametreSysteme. */
   tauxApplicable: number;
-  /** Vrai si une partie du montant est pénalisée (avant le dernier jour du cycle). */
+  /** Vrai si une partie du montant est pénalisée (argent de cycles non bouclés). */
   estAnticipe: boolean;
   /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle en cours. */
   dateEcheance: string | null;
-  /** Part du montant venant des cycles terminés (jamais pénalisée). */
+  /** Vrai si le cycle en cours a ses 31 jours payés (null sans cycle en cours). */
+  cycleEnCoursBoucle: boolean | null;
+  /** Part du montant venant de cycles bouclés (jamais pénalisée). */
   montantSansPenalite: number;
-  /** Part du montant versée pendant le cycle en cours et pénalisée. */
+  /** Part du montant venant de cycles non bouclés, pénalisée. */
   montantPenalise: number;
   retenue: number;
   frais: number;
@@ -179,57 +181,66 @@ export class RetraitService {
   }
 
   /**
-   * Argent versé par le membre depuis le premier jour du cycle en cours (dates
-   * au fuseau du pays du membre) : cotisations moins fonds de caisse prélevés sur la même période.
+   * Argent de cotisation encore pénalisable (décision du 14/12/2026) :
+   * argent versé pour les cycles NON bouclés (en cours ou terminés, dont au
+   * moins un jour n'est pas payé), fonds de caisse de ces cycles déduits,
+   * moins la part pénalisée des retraits déjà faits ou en attente (le même
+   * argent n'est jamais pénalisé deux fois).
    *
-   * Compté par DATE DE PAIEMENT, et non par cycle du jour payé : un rattrapage
-   * de jours anciens payé pendant le cycle en cours est donc pénalisable (sinon,
-   * payer de vieux jours puis retirer aussitôt contournerait la pénalité).
-   * Limite connue : un dépôt payé le dernier jour d'un cycle mais confirmé
-   * après minuit compte dans le cycle suivant.
+   * Limite connue : si un cycle se boucle après un retrait pénalisé, ce
+   * retrait reste déduit ; le membre est alors un peu moins pénalisé.
    */
-  private async calculerPartCycleEnCours(
+  private async calculerArgentPenalisable(
     membreId: number,
-    dateDebutCycle: string,
-    fuseau: string,
     manager: EntityManager,
   ): Promise<number> {
-    const resultat = await manager
+    const verse = await manager
       .getRepository(EcritureComptable)
       .createQueryBuilder('e')
       .select(
-        `COALESCE(SUM(CASE WHEN e.type = 'cotisation' AND e.sens = 'credit' THEN e.montant WHEN e.type = 'cotisation' AND e.sens = 'debit' THEN -e.montant ELSE 0 END), 0)`,
-        'cotisations',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type = 'fonds_caisse' THEN e.montant ELSE 0 END), 0)`,
-        'fonds',
+        `COALESCE(SUM(CASE
+          WHEN e.type = 'cotisation' AND e.sens = 'credit' THEN e.montant
+          WHEN e.type = 'cotisation' AND e.sens = 'debit' THEN -e.montant
+          WHEN e.type = 'fonds_caisse' THEN -e.montant
+          ELSE 0 END), 0)`,
+        'total',
       )
       .where('e.membre_id = :membreId', { membreId })
-      .andWhere(`(e.date AT TIME ZONE :fuseau)::date >= :dateDebutCycle`, {
-        dateDebutCycle,
-        fuseau,
+      .andWhere('e.cycle_id IS NOT NULL')
+      .andWhere(
+        `EXISTS (SELECT 1 FROM jours_cotisation j WHERE j.cycle_id = e.cycle_id AND j.statut IN ('a_payer', 'perdu'))`,
+      )
+      .getRawOne<{ total: string }>();
+
+    const dejaPenalise = await manager
+      .getRepository(Transaction)
+      .createQueryBuilder('tx')
+      .select('COALESCE(SUM(tx.montant_penalise), 0)', 'total')
+      .where('tx.membre_id = :membreId', { membreId })
+      .andWhere('tx.type = :type', { type: TypeTransaction.RETRAIT })
+      .andWhere('tx.statut IN (:...statuts)', {
+        statuts: [StatutTransaction.REUSSI, StatutTransaction.EN_ATTENTE],
       })
-      .getRawOne<{ cotisations: string; fonds: string }>();
+      .andWhere('tx.epargne_id IS NULL')
+      .getRawOne<{ total: string }>();
+
     return Math.max(
       0,
-      Number(resultat?.cotisations ?? 0) - Number(resultat?.fonds ?? 0),
+      Number(verse?.total ?? 0) - Number(dejaPenalise?.total ?? 0),
     );
   }
 
   /**
-   * Taux et base d'un retrait de cotisation.
+   * Taux et base d'un retrait de cotisation (décision du 14/12/2026).
    *
-   * - Avant le dernier jour du cycle en cours, seul l'argent versé pendant ce
-   *   cycle est pénalisé (option A) : `penalite_retrait_cotisation` sur
-   *   `montantPenalise`. L'argent libre (cycles terminés) part en premier.
-   * - Sinon (dernier jour du cycle ou après, sans cycle en cours, ou montant
-   *   entièrement couvert par l'argent libre) : `retenue_retrait_cotisation`
-   *   sur tout le montant.
+   * - L'argent des cycles bouclés (31 jours payés) est libre et part en
+   *   premier : `retenue_retrait_cotisation` (0 aujourd'hui).
+   * - Le reste vient de cycles non bouclés (en cours, ou terminés sans être
+   *   bouclés) : `penalite_retrait_cotisation` sur `montantPenalise`.
    *
    * TODO(decision) : retrait mixte (libre + pénalisé). La part libre n'a
    *   aucune retenue. Sans effet tant que `retenue_retrait_cotisation` = 0 ;
-   *   à revoir si M. Roland rétablit une retenue à terme.
+   *   à revoir si M. Roland rétablit une retenue sur l'argent bouclé.
    *
    * Pas de repli : un taux absent de ParametreSysteme fait échouer le retrait.
    */
@@ -242,6 +253,7 @@ export class RetraitService {
     taux: number;
     estAnticipe: boolean;
     dateEcheance: string | null;
+    cycleEnCoursBoucle: boolean | null;
     montantSansPenalite: number;
     montantPenalise: number;
     /** Part du montant soumise au taux. */
@@ -251,40 +263,32 @@ export class RetraitService {
       .getRepository(Cycle)
       .createQueryBuilder('c')
       .innerJoin('c.souscription', 's')
+      .leftJoinAndSelect('c.jourCotisations', 'j')
       .where('s.membre_id = :membreId', { membreId })
       .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
-      .orderBy('c.date_fin', 'DESC')
       .getOne();
     const dateEcheance = cycle?.dateFin ?? null;
-    const fuseau = await this.paysService.fuseauDuMembre(membreId);
+    const cycleEnCoursBoucle = cycle
+      ? estCycleBoucle(cycle.jourCotisations ?? [])
+      : null;
 
-    if (
-      cycle &&
-      estRetraitCotisationAnticipe(dateLocaleISO(fuseau), dateEcheance)
-    ) {
-      const partCycleEnCours = await this.calculerPartCycleEnCours(
-        membreId,
-        cycle.dateDebut,
-        fuseau,
-        manager,
+    const repartition = repartirRetraitCotisation(
+      montant,
+      retirable,
+      await this.calculerArgentPenalisable(membreId, manager),
+    );
+    if (repartition.montantPenalise > 0) {
+      const taux = await this.parametres.getNumber(
+        'penalite_retrait_cotisation',
       );
-      const repartition = repartirRetraitCotisation(
-        montant,
-        retirable,
-        partCycleEnCours,
-      );
-      if (repartition.montantPenalise > 0) {
-        const taux = await this.parametres.getNumber(
-          'penalite_retrait_cotisation',
-        );
-        return {
-          taux,
-          estAnticipe: true,
-          dateEcheance,
-          ...repartition,
-          baseRetenue: repartition.montantPenalise,
-        };
-      }
+      return {
+        taux,
+        estAnticipe: true,
+        dateEcheance,
+        cycleEnCoursBoucle,
+        ...repartition,
+        baseRetenue: repartition.montantPenalise,
+      };
     }
 
     const taux = await this.parametres.getNumber('retenue_retrait_cotisation');
@@ -292,6 +296,7 @@ export class RetraitService {
       taux,
       estAnticipe: false,
       dateEcheance,
+      cycleEnCoursBoucle,
       montantSansPenalite: montant,
       montantPenalise: 0,
       baseRetenue: montant,
@@ -357,6 +362,7 @@ export class RetraitService {
       tauxApplicable: retenue.taux,
       estAnticipe: retenue.estAnticipe,
       dateEcheance: retenue.dateEcheance,
+      cycleEnCoursBoucle: retenue.cycleEnCoursBoucle,
       montantSansPenalite: retenue.montantSansPenalite,
       montantPenalise: retenue.montantPenalise,
       retenue: calcul.retenue,
@@ -488,8 +494,8 @@ export class RetraitService {
       const pourcentageFraisRetrait = await this.parametres
         .getNumber('pourcentage_frais_retrait')
         .catch(() => 0);
-      // i bis. Pénalité sur la part du cycle en cours (avant le dernier jour
-      //       du cycle) ou retenue (à terme).
+      // i bis. Pénalité sur l'argent de cycles non bouclés, ou retenue sur
+      //       l'argent de cycles bouclés.
       const retenue = await this.determinerRetenue(
         membreId,
         etat.montantDemande,
@@ -525,6 +531,7 @@ export class RetraitService {
         montantRetenu: calcul.retenue,
         tauxRetenue: retenue.taux,
         estAnticipe: retenue.estAnticipe,
+        montantPenalise: retenue.estAnticipe ? retenue.montantPenalise : 0,
         membre: { id: membreId },
         moyenPaiement: moyen ? { id: moyen.id } : null,
       });

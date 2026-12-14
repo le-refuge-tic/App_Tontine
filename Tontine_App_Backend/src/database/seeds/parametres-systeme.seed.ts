@@ -82,13 +82,26 @@ const parametres: Array<{ cle: string; valeur: string; description: string }> =
       cle: 'penalite_retrait_cotisation',
       valeur: '5',
       description:
-        'Pénalité (%) sur un retrait de cotisation avant le dernier jour du cycle',
+        "Pénalité (%) sur l'argent d'un cycle non bouclé (31 jours pas tous payés)",
     },
     {
       cle: 'retenue_retrait_cotisation',
       valeur: '0',
       description:
-        'Retenue (%) sur un retrait de cotisation à terme (dernier jour du cycle ou après). 0 = aucune retenue (décision M. Roland)',
+        "Retenue (%) sur l'argent d'un cycle bouclé. 0 = aucune retenue (décision M. Roland)",
+    },
+    // ---- Fin de cycle ----
+    {
+      cle: 'rappel_fin_cycle_1',
+      valeur: '5',
+      description:
+        'Premier rappel « nouveau cycle ? » : nombre de jours avant la fin du cycle',
+    },
+    {
+      cle: 'rappel_fin_cycle_2',
+      valeur: '2',
+      description:
+        'Second rappel « nouveau cycle ? » : nombre de jours avant la fin du cycle',
     },
     // ---- FedaPay ----
     {

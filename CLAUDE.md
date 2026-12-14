@@ -107,34 +107,43 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - Grand livre : `PENALITE` (source caisse `PENALITE`) si `estAnticipe`, sinon
   `RETENUE_EPARGNE`. Voir `confirmerRetraitEpargne` dans `transaction.service.ts`.
 
-### Cotisation
-- **Cycle = mois calendaire** ; des coefficients font que la somme des jours
-  vaut toujours **31** : le membre cotise `mise × 31` par mois. Fin du cycle =
-  dernier jour du mois (`dateFin`). La tâche de minuit clôture le cycle échu et
-  génère le suivant automatiquement.
+### Cotisation — refonte des cycles CODÉE (backend + mobile, 14/12/2026, non commitée)
+- **Cycle du jour au jour** : le membre **choisit son jour de départ**
+  (d'aujourd'hui à 30 jours plus tard ; cycle suivant : au plus tôt le
+  lendemain de la fin du cycle en cours, ou tout de suite s'il n'y en a plus).
+  Fin = veille du même jour le mois suivant (15/01 → 14/02) ; départ le 29,
+  30 ou 31 sans équivalent le mois suivant → dernier jour du mois suivant
+  (31/01 → 28/02). 28 à 31 jours, **coefficients = toujours 31** : le membre
+  cotise `mise × 31` par cycle. `numeroJour` = rang du jour dans le cycle
+  (1 à 31), la date est dans `datePrevue`. Il peut changer de mise et de jour
+  de départ à chaque cycle.
+- **Plus de génération automatique** : la tâche horaire clôture les cycles
+  échus, active les cycles `a_venir` arrivés, et envoie les rappels « nouveau
+  cycle ? » (`rappel_fin_cycle_1` = 5 et `rappel_fin_cycle_2` = 2 jours avant
+  la fin, notification `fin_cycle`, compteur `cycles.rappels_envoyes`). Pas de
+  réponse ou « non » → aucun cycle ; le membre en relance un quand il veut
+  (`POST /cycles/nouveau`).
+- **Plus de rattrapage** : un cycle terminé est bouclé, ses jours non payés
+  sont `perdu` pour toujours (`GET /cycles/jours-rattrapables` supprimé).
+- **Paiement en avance** : `POST /depots` avec `jourIds` accepte tout jour
+  `a_payer` **du cycle en cours** (retard dans le cycle, aujourd'hui, ou à venir).
 - **Fonds de caisse** = la mise, prélevée **au premier dépôt de chaque cycle**,
   jamais rendue. Sans rapport avec la pénalité.
-- **Retrait de cotisation** (décisions du 02-03/12/2026) : **avant** le dernier
-  jour du cycle = pénalité de **5 %** ; ce jour-là ou après = **aucune retenue**
-  (`retenue_retrait_cotisation` = 0). Sans cycle en cours = à terme.
-  Retrait total : la pénalité porte sur la **partie retirable** (hors fonds de caisse).
+- **Cycle bouclé** = ses 31 jours payés (`estCycleBoucle`, `cycle.util.ts`).
+- **Retrait de cotisation** (décisions du 14/12/2026, remplacent la règle
+  « avant le dernier jour » et l'option A du 03/12) : l'argent des cycles
+  **bouclés** est libre (`retenue_retrait_cotisation` = 0) et part en premier ;
+  l'argent des cycles **non bouclés** (en cours, ou terminés sans être bouclés,
+  pour toujours) est pénalisé à `penalite_retrait_cotisation` (5 %). La date
+  ne compte plus. Le même argent n'est jamais pénalisé deux fois
+  (`transactions.montant_penalise`). Un retrait pendant un cycle bouclé
+  **arrête ce cycle** (le membre peut en lancer un nouveau).
+  Code : `calculerArgentPenalisable` et `determinerRetenue`
+  (`retrait.service.ts`), `repartirRetraitCotisation` (`retrait.util.ts`),
+  `arreterCycleBoucle` (`transaction.service.ts`).
   Écritures : `PENALITE_COTISATION` (source caisse `PENALITE`), ou
-  `RETENUE_COTISATION` si la retenue à terme redevient > 0. **Ne pas utiliser
+  `RETENUE_COTISATION` si la retenue redevient > 0. **Ne pas utiliser
   `PENALITE`**, compté dans le solde épargne.
-
-### Pénalité de cotisation, option A — CODÉE (03/12/2026, non commitée)
-- Seul l'argent **versé depuis le 1er jour du cycle en cours** (par date de
-  paiement, rattrapages compris) est pénalisé, fonds de caisse de la période
-  déduit. L'argent des cycles terminés part **en premier** et sans pénalité.
-- Code : `repartirRetraitCotisation` (`common/utils/retrait.util.ts`),
-  `calculerPartCycleEnCours` et `determinerRetenue` (`retrait.service.ts`).
-  `GET /retraits/apercu` renvoie en plus `montantSansPenalite` et `montantPenalise`.
-- Pas de migration. Retrait mixte : la part libre n'a aucune retenue
-  (`TODO(decision)` si la retenue à terme redevient > 0).
-
-### Fin de cycle — décision du 03/12/2026, PAS ENCORE CODÉE (plan à présenter)
-- 5 ou 2 jours avant la fin, demander au membre s'il veut commencer un nouveau
-  cycle (remplace la génération automatique).
 
 ### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend commité `1cf6002`, migré sur Neon, déployé ; lot 2 mobile testé et commité par Pédro, `c388134`)
 - Le code ne doit **pas dépendre du FCFA** ni du Bénin : tout est porté par les
@@ -203,22 +212,26 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 9. **Tontine de groupe** (5, 10 ou 15 « mains » par groupe, une personne peut
    avoir plusieurs mains).
 10. **Épargne obligatoire** (détails à venir de M. Roland).
-Les points 5, 6, 7 et le plan « fin de cycle » touchent le même code : à
-traiter en **un seul plan**.
+Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
+(backend + mobile, voir « Cotisation » plus haut).
 
 **Réponses de Pédro (12/12/2026) sur les cycles :**
 - a) Le cycle commence à un **jour choisi par le membre**.
-- b) « Du 15 au 15 » : en discussion. Proposition de Claude : 15/01 → 14/02
-  inclus (sinon le 15/02 appartient à deux cycles). À confirmer par Pédro.
+- b) **Tranché le 14/12/2026** : un cycle qui commence le 15 se termine le 14
+  du mois suivant inclus, et compte toujours **31 jours** de cotisation
+  (coefficients), quel que soit le mois.
 - c) Période de 28 à 30 jours : les **coefficients** ramènent toujours à 31.
 - d) Un jour non payé reste payable **jusqu'à la fin du cycle en cours** ;
   cycle terminé = bouclé, plus aucun rattrapage.
 - e) **Fonds de caisse prélevé au premier dépôt** (inchangé). Paiement en
   avance **seulement dans le cycle en cours**. D'où la question au membre,
   5 et/ou 2 jours avant la fin, pour entamer un nouveau cycle.
-- f) ⚠️ Pédro : « un membre ne retire qu'à la **fin du cycle** ». Cela
-  **contredit** la décision du 02-03/12/2026 (retrait avant la fin = pénalité
-  de 5 %, codée). Pédro redemande à M. Roland. Ne rien changer en attendant.
+- f) **Tranché le 14/12/2026** : un membre qui paie en avance peut **boucler**
+  son cycle et retirer **sans pénalité**, même avant la date de fin. Retirer
+  sans avoir bouclé son cycle d'un mois = pénalités en vigueur. ⚠️
+  **Changement de plan** : la pénalité ne dépend plus seulement de la date
+  (aujourd'hui : avant le dernier jour = 5 %), mais aussi du cycle bouclé.
+  Détails à préciser avant le plan (voir `PASSATION.md`, session du 14/12/2026).
 - g) Membres actuels : sans importance, on est en dev, la base peut être remise
   à zéro.
 - Groupes : Pédro pose les questions à M. Roland.
@@ -250,22 +263,9 @@ traiter en **un seul plan**.
   Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
   (`TexteDocumentLegal`, sans module Markdown).
 
-### Annuler un dépôt en attente — PLAN VALIDÉ EN PARTIE (12/12/2026), RIEN CODÉ
-Demande de Pédro : un membre qui ferme la page de paiement sans payer reste
-bloqué 2 min sur « vérification ». Il veut un bouton « Annuler le dépôt ».
-Plan complet et décisions : `PASSATION.md`, session « suite 4 ».
-- Route `POST /transactions/:id/annuler` (membre propriétaire, dépôt
-  `en_attente` seulement) ; relit d'abord le statut FedaPay (`approved` →
-  confirmer ; `declined`/`canceled` → `echoue` ; `pending` → annuler).
-- **Décision 1 : nouveau statut `annule`** (migration + historique + rapport).
-- **Décision 3 : un projet dont le 1er dépôt est annulé reste à 0** (comme
-  l'écran « succès à zéro »).
-- **Point 2 OUVERT** : paiement Mobile Money validé sur le téléphone *après*
-  l'annulation (le webhook confirme quand même, voir `traiterEvenement`, il ne
-  s'arrête que sur `reussi`) → risque de jour de cotisation payé deux fois.
-  Options dans `PASSATION.md`, à trancher par Pédro.
-- Mobile : hook commun `useSuiviPaiement` (attente + annulation) pour les 3
-  écrans de dépôt — proposé, accord de Pédro à confirmer.
+### Annuler un dépôt en attente — ABANDONNÉ (décision de Pédro, 14/12/2026)
+Le bouton « Annuler le dépôt » ne sera pas fait. Plan d'origine gardé pour
+mémoire dans `PASSATION.md`, session du 12/12/2026 « suite 4 ».
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
@@ -293,10 +293,10 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Plusieurs pays, lot 1 (voir section 4).
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
-- Dernier compte : **362 tests**, 20 suites (`npm test`, 12/12/2026).
-- Dernière migration : `1796300000000-AcceptationsDocuments` — **pas encore
-  exécutée** (Pédro remet Neon à zéro puis `migration:run`). Précédente :
-  `1796200000000-PlusieursPays`, exécutée sur Neon
+- Dernier compte : **390 tests**, 20 suites (`npm test`, 14/12/2026).
+- Dernière migration : `1796400000000-CyclesJourAuJour` — **PAS encore
+  exécutée** (refonte des cycles, 14/12/2026). Précédente :
+  `1796300000000-AcceptationsDocuments`, exécutée sur Neon
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -311,25 +311,33 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `EtatsPaiement`, `EtatsRetrait`, `ElementsRetrait`, `SquelettesContenu`),
   toasts et états d'erreur revus, squelettes en forme du contenu.
 - Flux de retrait partagé : `src/hooks/useFluxRetrait.ts`.
+- Cycles (14/12/2026) : jour de départ choisi (`SelecteurDateDepart`, à la
+  souscription et dans `app/nouveau-cycle.tsx`), carnet sur deux mois
+  (`CarnetDuMois` lit `datePrevue`), Cotiser sans rattrapage avec paiement en
+  avance, carte « nouveau cycle ? » sur l'accueil, rappels **programmés sur le
+  téléphone** (`expo-notifications`, `utils/rappelsFinCycle.ts`,
+  `hooks/useRappelsFinCycle.ts`, délais lus dans `GET /cycles/en-cours`
+  → `joursRappel`).
 - Session restaurée : `useAuth` redemande `GET /auth/moi` (délai croissant,
   retour au premier plan) tant que le membre n'est pas chargé (Render endormi).
 
 ## 6. À FAIRE (dans cet ordre conseillé)
 
 0. **Nouvelles demandes du 12/12/2026** (section 4), dans l'ordre validé :
-   (1) mise ≥ 500 + CGU/PC → **CODÉ le 12/12 (non commité)** : Pédro remet
-   la base Neon à zéro, `migration:run` + `seed`, teste, commite ;
-   (1 bis) sécurisation des paramètres système → **CODÉ le 12/12 (non commité)** ;
-   (1 ter) retour automatique dans l'app après paiement → **CODÉ le 12/12 (non
-   commité, à tester sur téléphone)** ; (1 quater) bouton « Annuler le
-   dépôt » → plan en partie validé, point 2 ouvert (voir section 4) ; (2) étude OTP ; (3) refonte
-   des cycles (attend b) et f)) ; (4) score de fiabilité puis groupes ;
-   (5) épargne obligatoire, prêts.
+   (1) mise ≥ 500 + CGU/PC → **fait et commité** (`2d03837`), migration
+   exécutée sur Neon ;
+   (1 bis) sécurisation des paramètres système → **commité** (`2d03837`) ;
+   (1 ter) retour automatique dans l'app après paiement → **commité**
+   (`2d03837`, `f5fca8d`) ; (1 quater) bouton « Annuler le dépôt » →
+   **abandonné** ; (2) refonte des cycles : **lots 1 (backend) et 2
+   (mobile) CODÉS le 14/12 (non commités, pas testés sur téléphone)** ;
+   (2 bis) push serveur (Firebase + push Expo) : plus tard, lot à part ;
+   (3) étude OTP ;
+   (4) score de fiabilité puis groupes ; (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
    À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et
    format du numéro pour CI et TG.
-2. **Plan « fin de cycle »** (voir section 4) : le présenter avant de coder.
-   (L'option A est codée.)
+2. ~~Plan « fin de cycle »~~ : intégré à la refonte des cycles (section 4).
 3. Tests manuels : retraits de cotisation et de projet de bout en bout sur
    Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
 4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
@@ -340,8 +348,10 @@ Plus tard : épargne obligatoire (détails) et prêts.
 ### Dépendances : failles restantes (acceptées pour l'instant)
 - Backend : 2 « high » dans `axios@0.28` utilisé par le **SDK FedaPay**
   (`fedapay@1.2.5`) — pas de correctif sans risquer de casser FedaPay.
-- Mobile : 3 « moderate » (`minimatch` via Expo) — le correctif rétrograderait
-  Expo 58 → 52. Ne concerne que les outils de développement.
+- Mobile : 6 « moderate » (14/12/2026) : `minimatch` via Expo (le correctif
+  rétrograderait Expo 58 → 52, outils de développement) et `css-what` via
+  `react-native-svg` (déjà présent ; module jamais importé dans `src/`, voir
+  la taille de l'APK dans `PASSATION.md`).
 
 ## 7. FedaPay
 
