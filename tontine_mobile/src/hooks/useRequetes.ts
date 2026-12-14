@@ -8,6 +8,7 @@ import {
   epargnes,
   notifications,
   retraits,
+  score,
   souscriptions,
   tableauBord,
   rapport,
@@ -25,6 +26,7 @@ export const clesRequetes = {
   tableauBord: ["tableauBord"] as const,
   cycleEnCours: ["cycle", "enCours"] as const,
   prochainCycle: ["cycle", "prochain"] as const,
+  monScore: ["score", "moi"] as const,
   ecritures: ["ecritures"] as const,
   notifications: ["notifications"] as const,
   rapport: (mois: string, type: string) => ["rapport", mois, type] as const,
@@ -56,6 +58,16 @@ export function useCycleEnCours() {
     queryKey: clesRequetes.cycleEnCours,
     queryFn: () => cycles.obtenirCycleEnCours(),
     enabled: estAuthentifie,
+  });
+}
+
+/** Score de fiabilité actuel du membre (calculé par le serveur). */
+export function useMonScore(actif = true) {
+  const { estAuthentifie } = useAuth();
+  return useQuery({
+    queryKey: clesRequetes.monScore,
+    queryFn: () => score.obtenirMonScore(),
+    enabled: estAuthentifie && actif,
   });
 }
 
@@ -154,6 +166,7 @@ export function useInvaliderDonnees() {
     void qc.invalidateQueries({ queryKey: clesRequetes.tableauBord });
     void qc.invalidateQueries({ queryKey: clesRequetes.cycleEnCours });
     void qc.invalidateQueries({ queryKey: clesRequetes.prochainCycle });
+    void qc.invalidateQueries({ queryKey: clesRequetes.monScore });
     void qc.invalidateQueries({ queryKey: clesRequetes.ecritures });
     void qc.invalidateQueries({ queryKey: clesRequetes.souscriptionActive });
     void qc.invalidateQueries({ queryKey: ["rapport"] });

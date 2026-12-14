@@ -1,0 +1,190 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Membre } from '../membre/entities/membre.entity';
+import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
+import { PaysService } from '../pays/pays.service';
+import { Role, StatutMembre } from '../common/enums';
+import {
+  dateLocaleISO,
+  moisEntiersEntre,
+  retirerMois,
+} from '../common/utils/dates.util';
+import {
+  calculerScore,
+  type CycleTermineScore,
+  type DonneesScore,
+  type ParametresScore,
+  type ResultatScore,
+} from './calcul-score';
+import { ScoreFiabilite } from './entities/score-fiabilite.entity';
+
+/** Nombre maximum de jours d'historique renvoyés à l'admin. */
+const JOURS_HISTORIQUE_MAX = 180;
+
+/** Score actuel et historique d'un membre (vue admin). */
+export interface ScoreAdmin {
+  actuel: ResultatScore;
+  historique: { date: string; score: number | null; niveau: string }[];
+}
+
+@Injectable()
+export class ScoreService {
+  private readonly logger = new Logger(ScoreService.name);
+
+  constructor(
+    @InjectRepository(Membre) private readonly membreRepo: Repository<Membre>,
+    @InjectRepository(ScoreFiabilite)
+    private readonly scoreRepo: Repository<ScoreFiabilite>,
+    private readonly parametres: ParametreSystemeService,
+    private readonly paysService: PaysService,
+  ) {}
+
+  /** Paramètres du score, lus dans `ParametreSysteme` (aucune valeur en dur). */
+  async lireParametres(): Promise<ParametresScore> {
+    const lire = (cle: string) => this.parametres.getNumber(cle);
+    return {
+      poids: {
+        regularite: await lire('score_poids_regularite'),
+        cycles_boucles: await lire('score_poids_cycles_boucles'),
+        retraits: await lire('score_poids_retraits'),
+        anciennete: await lire('score_poids_anciennete'),
+        projets: await lire('score_poids_projets'),
+      },
+      pointsParRetraitPenalise: await lire('score_points_par_retrait_penalise'),
+      seuils: {
+        correct: await lire('score_seuil_correct'),
+        fiable: await lire('score_seuil_fiable'),
+        tresFiable: await lire('score_seuil_tres_fiable'),
+      },
+    };
+  }
+
+  /** Score actuel d'un membre (404 s'il n'existe pas). */
+  async scoreActuel(membreId: number): Promise<ResultatScore> {
+    const parametres = await this.lireParametres();
+    const periodeMois = await this.parametres.getNumber('score_periode_mois');
+    const { donnees } = await this.lireDonnees(membreId, periodeMois);
+    return calculerScore(donnees, parametres);
+  }
+
+  /** Vue admin : score actuel et historique quotidien (le plus ancien d'abord). */
+  async scoreAdmin(membreId: number): Promise<ScoreAdmin> {
+    const actuel = await this.scoreActuel(membreId);
+    const lignes = await this.scoreRepo.find({
+      where: { membre: { id: membreId } },
+      order: { date: 'DESC' },
+      take: JOURS_HISTORIQUE_MAX,
+    });
+    const historique = lignes
+      .reverse()
+      .map((l) => ({ date: l.date, score: l.score, niveau: l.niveau }));
+    return { actuel, historique };
+  }
+
+  /**
+   * Chaque nuit (01:30 UTC) : score du jour de chaque membre, gardé dans
+   * l'historique. Recalculer le même jour remplace la ligne (idempotent).
+   */
+  @Cron('30 1 * * *', { name: 'historique-scores', waitForCompletion: true })
+  async tacheHistorique(): Promise<void> {
+    try {
+      const n = await this.enregistrerHistorique();
+      this.logger.log(`Score de fiabilité : ${n} membre(s) historisé(s).`);
+    } catch (erreur: unknown) {
+      this.logger.error(
+        `Échec de l'historique des scores : ${(erreur as Error).message}`,
+      );
+    }
+  }
+
+  /** Calcule et enregistre le score du jour de tous les membres. */
+  async enregistrerHistorique(): Promise<number> {
+    const parametres = await this.lireParametres();
+    const periodeMois = await this.parametres.getNumber('score_periode_mois');
+    const membres = await this.membreRepo.find({
+      where: { role: Role.MEMBRE },
+      select: { id: true },
+    });
+    for (const { id } of membres) {
+      const { donnees, aujourdhui } = await this.lireDonnees(id, periodeMois);
+      const r = calculerScore(donnees, parametres);
+      await this.scoreRepo.query(
+        `INSERT INTO scores_fiabilite (membre_id, date, score, niveau, criteres)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (membre_id, date) DO UPDATE
+           SET score = EXCLUDED.score, niveau = EXCLUDED.niveau,
+               criteres = EXCLUDED.criteres, calcule_le = now()`,
+        [id, aujourdhui, r.score, r.niveau, JSON.stringify(r.criteres)],
+      );
+    }
+    return membres.length;
+  }
+
+  /** Lit en base les données du score d'un membre, sur la période donnée. */
+  private async lireDonnees(
+    membreId: number,
+    periodeMois: number,
+  ): Promise<{ donnees: DonneesScore; aujourdhui: string }> {
+    const membre = await this.membreRepo.findOne({ where: { id: membreId } });
+    if (!membre) {
+      throw new NotFoundException(`Membre introuvable : ${membreId}.`);
+    }
+    const fuseau = await this.paysService.fuseauDuMembre(membreId);
+    const aujourdhui = dateLocaleISO(fuseau);
+    const debut = retirerMois(aujourdhui, periodeMois);
+
+    const cycles = await this.membreRepo.query<
+      { dus: string; payes: string; boucle: boolean }[]
+    >(
+      `SELECT SUM(j.coefficient) AS dus,
+              SUM(CASE WHEN j.statut IN ('paye', 'rattrape') THEN j.coefficient ELSE 0 END) AS payes,
+              BOOL_AND(j.statut IN ('paye', 'rattrape')) AS boucle
+         FROM cycles c
+         JOIN souscriptions s ON s.id = c.souscription_id
+         JOIN jours_cotisation j ON j.cycle_id = c.id
+        WHERE s.membre_id = $1 AND c.statut = 'termine' AND c.date_fin >= $2
+        GROUP BY c.id`,
+      [membreId, debut],
+    );
+
+    // Retraits réussis avec pénalité : cotisation (transaction) ou projet
+    // (retrait d'épargne).
+    const [retraits] = await this.membreRepo.query<{ total: string }[]>(
+      `SELECT COUNT(*) AS total
+         FROM transactions t
+         LEFT JOIN retraits_epargne r ON r.transaction_id = t.id
+        WHERE t.membre_id = $1 AND t.type = 'retrait' AND t.statut = 'reussi'
+          AND (t.date_operation AT TIME ZONE $3)::date >= $2
+          AND ((t.epargne_id IS NULL AND t.est_anticipe = true) OR r.est_anticipe = true)`,
+      [membreId, debut, fuseau],
+    );
+
+    const [projets] = await this.membreRepo.query<{ atteint: boolean }[]>(
+      `SELECT EXISTS (
+         SELECT 1 FROM epargnes WHERE membre_id = $1 AND objectif_atteint_le IS NOT NULL
+       ) AS atteint`,
+      [membreId],
+    );
+
+    const cyclesTermines: CycleTermineScore[] = cycles.map((c) => ({
+      joursDus: Number(c.dus),
+      joursPayes: Number(c.payes),
+      boucle: c.boucle,
+    }));
+    return {
+      aujourdhui,
+      donnees: {
+        estActif: membre.statut === StatutMembre.ACTIF,
+        cyclesTermines,
+        retraitsPenalises: Number(retraits?.total ?? 0),
+        moisAnciennete: moisEntiersEntre(
+          dateLocaleISO(fuseau, membre.dateInscription),
+          aujourdhui,
+        ),
+        objectifAtteint: projets?.atteint === true,
+      },
+    };
+  }
+}

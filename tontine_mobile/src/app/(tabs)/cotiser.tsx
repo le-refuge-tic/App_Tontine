@@ -33,14 +33,15 @@ import {
   LIB_PAYER,
   LIB_PAYER_MONTANT,
   LIB_PAYER_TOUT_LE_CYCLE,
+  LIB_PROCHAIN_CYCLE_PREVU,
   LIB_TOTAL_SELECTION,
   LIB_TOUCHER_JOURS_A_PAYER,
   LIB_TOUT_DESELECTIONNER,
 } from "@/constants/libelles";
-import { useCycleEnCours, useLancerDepot, useInvaliderDonnees } from "@/hooks/useRequetes";
+import { useCycleEnCours, useLancerDepot, useInvaliderDonnees, useProchainCycle } from "@/hooks/useRequetes";
 import { transactions, ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { dateJourLocalISO } from "@/utils/dates";
+import { dateJourLocalISO, formaterDateCourte } from "@/utils/dates";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
 import { ouvrirPagePaiement } from "@/utils/paiement";
 import type { Transaction } from "@/api/types";
@@ -49,6 +50,7 @@ type EtatPaiement = "selection" | "attente_paiement" | "attente_confirmation" | 
 
 export default function Cotiser() {
   const cycle = useCycleEnCours();
+  const prochainCycle = useProchainCycle();
   const lancerDepot = useLancerDepot();
   const invalider = useInvaliderDonnees();
 
@@ -174,7 +176,7 @@ export default function Cotiser() {
 
   const rafraichir = async () => {
     setRafraichit(true);
-    await cycle.refetch();
+    await Promise.all([cycle.refetch(), prochainCycle.refetch()]);
     setRafraichit(false);
     recommencer();
   };
@@ -206,16 +208,29 @@ export default function Cotiser() {
         <EnTeteEcran titre={LIB_COTISER} sousTitre={LIB_COTISER_SOUS_TITRE} />
 
         {cycle.isSuccess && !cycle.data ? (
-          // Pas de cycle en cours : on propose d'en lancer un.
+          // Pas de cycle en cours : on rappelle le cycle prévu, sinon on propose d'en lancer un.
           <Carte>
-            <EtatVide
-              icone="calendar-outline"
-              titre={LIB_PAS_DE_CYCLE}
-              message={LIB_PAS_DE_CYCLE_MSG}
-              action={
-                <Bouton libelle={LIB_COMMENCER_NOUVEAU_CYCLE} onPress={() => router.push("/nouveau-cycle")} />
-              }
-            />
+            {prochainCycle.data ? (
+              <EtatVide
+                icone="calendar-outline"
+                titre={LIB_PAS_DE_CYCLE}
+                message={LIB_PROCHAIN_CYCLE_PREVU(
+                  formaterDateCourte(prochainCycle.data.dateDebut),
+                  formaterDateCourte(prochainCycle.data.dateFin),
+                )}
+              />
+            ) : (
+              <EtatVide
+                icone="calendar-outline"
+                titre={LIB_PAS_DE_CYCLE}
+                message={LIB_PAS_DE_CYCLE_MSG}
+                action={
+                  prochainCycle.isSuccess ? (
+                    <Bouton libelle={LIB_COMMENCER_NOUVEAU_CYCLE} onPress={() => router.push("/nouveau-cycle")} />
+                  ) : null
+                }
+              />
+            )}
           </Carte>
         ) : (
           <>

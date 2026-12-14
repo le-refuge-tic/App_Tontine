@@ -391,3 +391,34 @@ export const LIB_CANAL_RAPPELS = "Rappels de cotisation";
 export const LIB_RAPPEL_FIN_CYCLE_TITRE = "Ton cycle se termine bientôt";
 export const LIB_RAPPEL_FIN_CYCLE_TEXTE = (fin: string) =>
   `Ton cycle se termine le ${fin}. Veux-tu commencer un nouveau cycle ?`;
+
+// ── Score de fiabilité (profil) ──────────────────────────────────────────
+export const LIB_SCORE_TITRE = "Mon score de fiabilité";
+export const LIB_SCORE_SUR_100 = "/ 100";
+export const LIB_SCORE_ERREUR = "Impossible de charger ton score.";
+export const LIB_SCORE_EN_CONSTRUCTION_MSG =
+  "Ton score apparaîtra à la fin de ton premier cycle. Paie tes jours pour bien démarrer.";
+export const LIB_SCORE_INDISPONIBLE_MSG = "Le score n'est pas disponible pour ce compte.";
+export const LIB_NIVEAUX_SCORE = {
+  en_construction: "Score en construction",
+  indisponible: "Indisponible",
+  a_construire: "À construire",
+  correct: "Correct",
+  fiable: "Fiable",
+  tres_fiable: "Très fiable",
+} as const;
+export const LIB_CRITERES_SCORE = {
+  regularite: "Régularité des paiements",
+  cycles_boucles: "Cycles bouclés",
+  retraits: "Retraits sans pénalité",
+  anciennete: "Ancienneté",
+  projets: "Projets réussis",
+} as const;
+export const LIB_CONSEILS_SCORE = {
+  regularite: "Paie chaque jour de ton cycle.",
+  cycles_boucles: "Paie tes 31 jours pour boucler ton cycle.",
+  retraits: "Évite de retirer avant d'avoir bouclé ton cycle.",
+  anciennete: "Ce point grandit chaque mois.",
+  projets: "Atteins l'objectif d'un projet.",
+} as const;
+export const LIB_POINTS_SUR = (points: string, maximum: number) => `${points} / ${maximum}`;

@@ -145,3 +145,24 @@ export function nbJoursCycle(dateDebut: string, dateFin: string): number {
   }
   return nb;
 }
+
+/**
+ * Date `iso` reculée de `n` mois ; si ce jour n'existe pas dans le mois
+ * obtenu, dernier jour de ce mois (31/03 − 1 mois → 28/02 ou 29/02).
+ */
+export function retirerMois(iso: string, n: number): string {
+  const { annee, mois, jour } = decomposerISO(iso);
+  const total = annee * 12 + mois - n;
+  const a = Math.floor(total / 12);
+  const m = total - a * 12;
+  return formatISO(a, m, Math.min(jour, nombreJoursMois(a, m)));
+}
+
+/** Nombre de mois entiers de `debut` à `fin` (AAAA-MM-JJ), 0 si `fin` est avant. */
+export function moisEntiersEntre(debut: string, fin: string): number {
+  const d = decomposerISO(debut);
+  const f = decomposerISO(fin);
+  const mois =
+    (f.annee - d.annee) * 12 + (f.mois - d.mois) - (f.jour < d.jour ? 1 : 0);
+  return Math.max(0, mois);
+}

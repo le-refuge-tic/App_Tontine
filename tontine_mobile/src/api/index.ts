@@ -25,3 +25,4 @@ export * as epargnes from "./epargnes";
 export * as dev from "./dev";
 export * as pays from "./pays";
 export * as documentsLegaux from "./documentsLegaux";
+export * as score from "./score";

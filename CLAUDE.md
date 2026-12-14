@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 12/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 14/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -107,7 +107,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - Grand livre : `PENALITE` (source caisse `PENALITE`) si `estAnticipe`, sinon
   `RETENUE_EPARGNE`. Voir `confirmerRetraitEpargne` dans `transaction.service.ts`.
 
-### Cotisation — refonte des cycles CODÉE (backend + mobile, 14/12/2026, non commitée)
+### Cotisation — refonte des cycles CODÉE (backend + mobile, commit `ff7cfdb` du 14/12/2026)
 - **Cycle du jour au jour** : le membre **choisit son jour de départ**
   (d'aujourd'hui à 30 jours plus tard ; cycle suivant : au plus tôt le
   lendemain de la fin du cycle en cours, ou tout de suite s'il n'y en a plus).
@@ -263,6 +263,26 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
   Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
   (`TexteDocumentLegal`, sans module Markdown).
 
+### Score de fiabilité — CODÉ (14/12/2026, branche `feat/score-fiabilite`, PR vers `main`)
+- Décisions de Pédro : critères et poids proposés acceptés ; vu par le
+  **membre** (score actuel seulement) et par l'**admin** (score + historique) ;
+  **affichage seulement** pour l'instant (pas encore utilisé par les prêts ou
+  les groupes) ; tout est **paramétrable** (M. Roland pourra ajuster).
+- Score 0-100 sur `score_periode_mois` (6) : régularité (jours payés / dus,
+  pondérés par les coefficients, cycles terminés de la période) 50 ; cycles
+  bouclés 20 ; retraits (`score_poids_retraits` 15 − 5 par retrait pénalisé,
+  cotisation ou projet) ; ancienneté (1 point par mois, plafonné à 10) ;
+  projets (un objectif atteint) 5. Somme des poids ≠ 100 → ramenée sur 100.
+  Niveaux : `a_construire` < 40 ≤ `correct` < 70 ≤ `fiable` < 85 ≤ `tres_fiable`.
+  Sans cycle terminé : `en_construction` (pas de chiffre). Membre suspendu ou
+  clôturé : `indisponible`. Paramètres `score_*` (10 clés, règles et
+  indispensables).
+- Code : `src/score/` (`calcul-score.ts` pur, `ScoreService`,
+  `GET /membres/moi/score`, `GET /admin/membres/:id/score` avec historique,
+  tâche de nuit `30 1 * * *` → table `scores_fiabilite`, une ligne par membre
+  et par jour). Mobile : `CarteScoreFiabilite` dans le Profil (pas pour
+  l'admin), `useMonScore`, `api/score.ts`.
+
 ### Annuler un dépôt en attente — ABANDONNÉ (décision de Pédro, 14/12/2026)
 Le bouton « Annuler le dépôt » ne sera pas fait. Plan d'origine gardé pour
 mémoire dans `PASSATION.md`, session du 12/12/2026 « suite 4 ».
@@ -293,10 +313,13 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Plusieurs pays, lot 1 (voir section 4).
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
-- Dernier compte : **390 tests**, 20 suites (`npm test`, 14/12/2026).
-- Dernière migration : `1796400000000-CyclesJourAuJour` — **PAS encore
-  exécutée** (refonte des cycles, 14/12/2026). Précédente :
-  `1796300000000-AcceptationsDocuments`, exécutée sur Neon
+- Score de fiabilité (voir section 4).
+- Dernier compte : **405 tests**, 22 suites (`npm test`, 14/12/2026).
+- Dernière migration : `1796500000000-ScoreFiabilite`. Les migrations
+  `PlusieursPays` à `ScoreFiabilite` sont exécutées sur la base **locale**
+  `tontine_dev` du PC de Refuge TIC (14/12/2026) ; sur **Neon** :
+  `CyclesJourAuJour` et `ScoreFiabilite` **pas encore** exécutées.
+  Précédente sur Neon : `1796300000000-AcceptationsDocuments`
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
@@ -329,11 +352,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
    (1 bis) sécurisation des paramètres système → **commité** (`2d03837`) ;
    (1 ter) retour automatique dans l'app après paiement → **commité**
    (`2d03837`, `f5fca8d`) ; (1 quater) bouton « Annuler le dépôt » →
-   **abandonné** ; (2) refonte des cycles : **lots 1 (backend) et 2
-   (mobile) CODÉS le 14/12 (non commités, pas testés sur téléphone)** ;
-   (2 bis) push serveur (Firebase + push Expo) : plus tard, lot à part ;
-   (3) étude OTP ;
-   (4) score de fiabilité puis groupes ; (5) épargne obligatoire, prêts.
+   **abandonné** ; (2) refonte des cycles : **commitée** (`ff7cfdb`), pas
+   encore testée sur téléphone ; (2 bis) push serveur (Firebase + push
+   Expo) : plus tard, lot à part ; (3) étude OTP ; (4) score de fiabilité :
+   **codé** (PR `feat/score-fiabilite`), puis groupes ; (5) épargne
+   obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
    À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et
    format du numéro pour CI et TG.

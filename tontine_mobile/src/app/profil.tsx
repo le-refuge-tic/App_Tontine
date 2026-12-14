@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Carte } from "@/components/Carte";
+import { CarteScoreFiabilite } from "@/components/CarteScoreFiabilite";
 import { Squelette } from "@/components/Squelette";
 import { Bouton } from "@/components/Bouton";
 import { Champ } from "@/components/Champ";
@@ -162,6 +163,9 @@ export default function Profil() {
               <Text style={[theme.typographie.legende, { color: theme.couleurs.texteSecondaire }]}>{membre.pays.nom}</Text>
             ) : null}
           </Carte>
+
+          {/* Score de fiabilité (membres seulement : l'admin le voit dans Swagger) */}
+          {membre && membre.role !== "admin" ? <CarteScoreFiabilite /> : null}
 
           {/* Actions : chaque rangée est sa propre carte */}
           <LigneMenu

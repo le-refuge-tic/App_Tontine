@@ -327,3 +327,22 @@ export interface TableauDeBord {
   fondsCaisseRetenu: number;
   retirable: number;
 }
+
+/** Niveau du score de fiabilité (GET /membres/moi/score). */
+export type NiveauScore =
+  | "en_construction"
+  | "indisponible"
+  | "a_construire"
+  | "correct"
+  | "fiable"
+  | "tres_fiable";
+
+export type CleCritereScore = "regularite" | "cycles_boucles" | "retraits" | "anciennete" | "projets";
+
+/** Score de fiabilité actuel du membre, calculé par le serveur. */
+export interface ScoreFiabilite {
+  /** 0 à 100, null si en construction ou indisponible. */
+  score: number | null;
+  niveau: NiveauScore;
+  criteres: { cle: CleCritereScore; points: number; maximum: number }[];
+}

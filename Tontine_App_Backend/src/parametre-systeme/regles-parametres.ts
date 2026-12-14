@@ -32,6 +32,17 @@ export const REGLES_PARAMETRES: Readonly<Record<string, RegleParametre>> = {
   retenue_retrait_cotisation: POURCENTAGE,
   pourcentage_frais_fedapay: POURCENTAGE,
   pourcentage_frais_retrait: POURCENTAGE,
+  // Score de fiabilité (poids, points et seuils sur 100)
+  score_periode_mois: { nature: 'entier', min: 1, max: 36 },
+  score_poids_regularite: { nature: 'entier', min: 0, max: 100 },
+  score_poids_cycles_boucles: { nature: 'entier', min: 0, max: 100 },
+  score_poids_retraits: { nature: 'entier', min: 0, max: 100 },
+  score_poids_anciennete: { nature: 'entier', min: 0, max: 100 },
+  score_poids_projets: { nature: 'entier', min: 0, max: 100 },
+  score_points_par_retrait_penalise: { nature: 'entier', min: 0, max: 100 },
+  score_seuil_correct: { nature: 'entier', min: 0, max: 100 },
+  score_seuil_fiable: { nature: 'entier', min: 0, max: 100 },
+  score_seuil_tres_fiable: { nature: 'entier', min: 0, max: 100 },
   // Prêts
   mois_regularite_pret: { nature: 'entier', min: 0, max: 120 },
   multiplicateur_pret: { nature: 'entier', min: 1, max: 100 },

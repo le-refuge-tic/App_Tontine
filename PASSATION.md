@@ -4,6 +4,61 @@
 
 ---
 
+## Session du 14/12/2026 (suite) — score de fiabilité (CODÉ, PR)
+
+### Contexte
+- Refonte des cycles commitée sur `main` (`ff7cfdb`) à la demande de Pédro.
+- Base **locale** `tontine_dev` (PC de Refuge TIC) : migrations
+  `PlusieursPays` → `ScoreFiabilite` exécutées, `npm run seed` relancé
+  (26 paramètres). Backend lancé en local ; essai de l'API des cycles :
+  dates (14/12 → 13/01, 31 jours, coefficients 31), refus des dates hors
+  limites, `jours-rattrapables` supprimé. Le paiement réel ne marche pas en
+  local (`APP_PUBLIC_URL` vide → FedaPay 400), déjà le cas avant.
+- Corrections après cet essai (dans la PR) : `GET /cycles/prochain` renvoie
+  un corps vide sans cycle prévu → `api/cycles.ts` le ramène à `null`
+  (sinon React Query échoue : carte « nouveau cycle ? » et rappels jamais
+  affichés) ; Cotiser affiche « Prochain cycle prévu » au lieu du bouton
+  quand un cycle est déjà prévu.
+- Expo Go : pas besoin de compte pour `--lan` (scanner le QR code).
+
+### Décisions de Pédro (score)
+1. Critères et poids proposés : OK. 2. Vu par les membres et l'admin.
+3. Affichage seulement. 4. Historique pour l'admin seulement (le membre ne
+voit que son score actuel). 5. Paramètres modifiables.
+
+### Code
+- Backend : `src/score/` (`calcul-score.ts` + spec, `score.service.ts` + spec,
+  `score.controller.ts`, `score.module.ts`, entité `ScoreFiabilite`),
+  migration `1796500000000-ScoreFiabilite` (table + 10 paramètres `score_*`),
+  règles, indispensables, seed ; `retirerMois` et `moisEntiersEntre`
+  (`dates.util.ts`).
+- Routes : `GET /membres/moi/score` (membre), `GET /admin/membres/:id/score`
+  (admin : `actuel` + `historique` des 180 derniers jours) ; tâche de nuit
+  `30 1 * * *` (UTC) pour l'historique.
+- Mobile : `api/score.ts`, type `ScoreFiabilite`, `useMonScore`,
+  `components/CarteScoreFiabilite.tsx` (jauge, niveau, détail par critère
+  avec conseil), dans le Profil (pas pour l'admin) ; démo : `scoreDemo` (72).
+
+### Vérifications (sorties réelles, 14/12/2026)
+- Backend : `npx tsc -p tsconfig.build.json --noEmit` → exit 0 ;
+  `npx eslint src test` → exit 0 ; `npx jest` → 22 suites, **405 tests
+  passés**.
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+- API locale : `GET /membres/moi/score` (nouveau membre) → 200
+  `en_construction` ; route admin avec un jeton membre → 403 ; admin → 200
+  avec `historique: []`.
+- **Pas testé** sur téléphone, ni avec un membre ayant un cycle terminé.
+
+### Par où reprendre
+1. Pédro : relire et fusionner la PR `feat/score-fiabilite`.
+2. Neon : `npm run migration:run` (CyclesJourAuJour + ScoreFiabilite) puis
+   `npm run seed` ; déployer backend + nouvelle APK ensemble.
+3. Tester sur téléphone : cycles (voir session précédente) et carte du score
+   dans le Profil.
+4. Ensuite : étude OTP, puis tontine de groupe (règles de M. Roland).
+
+---
+
 ## Session du 14/12/2026 — décisions sur les cycles (rien codé)
 
 ### Réponses de Pédro

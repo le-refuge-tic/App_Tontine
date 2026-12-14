@@ -35,7 +35,9 @@ export async function obtenirProchainCycle(): Promise<ProchainCycle | null> {
     await delaiDemo();
     return prochainCycleDemo();
   }
-  return requete<ProchainCycle | null>("/cycles/prochain");
+  // Sans cycle à venir, le serveur répond 200 avec un corps vide : `requete`
+  // renvoie alors undefined, que React Query refuse. On le ramène à null.
+  return (await requete<ProchainCycle | null>("/cycles/prochain")) ?? null;
 }
 
 /**

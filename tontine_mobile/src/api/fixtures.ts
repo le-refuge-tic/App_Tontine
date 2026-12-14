@@ -12,6 +12,7 @@ import type {
   Membre,
   MoyenPaiement,
   ReglesMise,
+  ScoreFiabilite,
   Notification,
   Pays,
   Portefeuille,
@@ -323,6 +324,19 @@ export function prochaineTransactionDemo(id: number): Transaction | null {
   etatsTransactions.set(id, etat);
   return fabriqueTransaction(id, etat.montant, etat.type, etat.tentatives >= 2 ? "reussi" : "en_attente");
 }
+
+// ── Score de fiabilité (démo) ─────────────────────────────────────────────
+export const scoreDemo: ScoreFiabilite = {
+  score: 72,
+  niveau: "fiable",
+  criteres: [
+    { cle: "regularite", points: 41.9, maximum: 50 },
+    { cle: "cycles_boucles", points: 10, maximum: 20 },
+    { cle: "retraits", points: 10, maximum: 15 },
+    { cle: "anciennete", points: 4, maximum: 10 },
+    { cle: "projets", points: 5, maximum: 5 },
+  ],
+};
 
 // ── Prochain cycle (démo) ─────────────────────────────────────────────────
 let _prochainCycleDemo: ProchainCycle | null = null;

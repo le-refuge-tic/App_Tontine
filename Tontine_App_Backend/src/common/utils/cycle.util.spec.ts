@@ -11,6 +11,8 @@ import {
   calculerDateFinCycle,
   decomposerISO,
   ecartJours,
+  moisEntiersEntre,
+  retirerMois,
   formatISO,
   nombreJoursMois,
   nbJoursCycle,
@@ -107,6 +109,15 @@ describe('cycle du jour au jour (décision du 14/12/2026)', () => {
     ['2027-03-31', '2027-04-30'],
   ])('un cycle qui commence le %s finit le %s', (debut, fin) => {
     expect(calculerDateFinCycle(debut)).toBe(fin);
+  });
+
+  it('retirerMois et moisEntiersEntre (score de fiabilité)', () => {
+    expect(retirerMois('2026-12-14', 6)).toBe('2026-06-14');
+    expect(retirerMois('2027-03-31', 1)).toBe('2027-02-28');
+    expect(retirerMois('2027-01-15', 2)).toBe('2026-11-15');
+    expect(moisEntiersEntre('2026-01-15', '2026-12-14')).toBe(10);
+    expect(moisEntiersEntre('2026-01-15', '2026-12-15')).toBe(11);
+    expect(moisEntiersEntre('2026-12-15', '2026-01-15')).toBe(0);
   });
 
   it('nbJoursCycle accepte un cycle sur deux mois', () => {

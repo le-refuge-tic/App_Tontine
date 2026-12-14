@@ -103,6 +103,57 @@ const parametres: Array<{ cle: string; valeur: string; description: string }> =
       description:
         'Second rappel « nouveau cycle ? » : nombre de jours avant la fin du cycle',
     },
+    // ---- Score de fiabilité ----
+    {
+      cle: 'score_periode_mois',
+      valeur: '6',
+      description: 'Score de fiabilité : période prise en compte (mois)',
+    },
+    {
+      cle: 'score_poids_regularite',
+      valeur: '50',
+      description: 'Score : poids de la régularité (jours payés / jours dus)',
+    },
+    {
+      cle: 'score_poids_cycles_boucles',
+      valeur: '20',
+      description: 'Score : poids des cycles bouclés (31 jours payés)',
+    },
+    {
+      cle: 'score_poids_retraits',
+      valeur: '15',
+      description: 'Score : poids de la discipline de retrait',
+    },
+    {
+      cle: 'score_poids_anciennete',
+      valeur: '10',
+      description: "Score : poids de l'ancienneté (1 point par mois)",
+    },
+    {
+      cle: 'score_poids_projets',
+      valeur: '5',
+      description: 'Score : poids des projets (objectif atteint)',
+    },
+    {
+      cle: 'score_points_par_retrait_penalise',
+      valeur: '5',
+      description: 'Score : points perdus par retrait pénalisé',
+    },
+    {
+      cle: 'score_seuil_correct',
+      valeur: '40',
+      description: 'Score : niveau « Correct » à partir de',
+    },
+    {
+      cle: 'score_seuil_fiable',
+      valeur: '70',
+      description: 'Score : niveau « Fiable » à partir de',
+    },
+    {
+      cle: 'score_seuil_tres_fiable',
+      valeur: '85',
+      description: 'Score : niveau « Très fiable » à partir de',
+    },
     // ---- FedaPay ----
     {
       cle: 'pourcentage_frais_fedapay',
