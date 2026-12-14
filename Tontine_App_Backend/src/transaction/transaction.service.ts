@@ -1,6 +1,13 @@
-﻿import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+﻿import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { Between, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { Transaction } from './entities/transaction.entity';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
@@ -33,13 +40,19 @@ import { PaysService } from '../pays/pays.service';
  */
 const STATUTS_FEDAPAY_PAYES: readonly string[] = ['approved', 'transferred'];
 
+/** Âge des dépôts en attente vérifiés par la tâche automatique. */
+const VERIFICATION_AGE_MIN_MS = 2 * 60 * 1000; // avant : l'app suit déjà le dépôt
+const VERIFICATION_AGE_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+/** Nombre maximal de dépôts vérifiés à chaque passage. */
+const VERIFICATION_MAX_DEPOTS = 100;
+
 export interface PageOptions {
   skip?: number;
   take?: number;
 }
 
 @Injectable()
-export class TransactionService {
+export class TransactionService implements OnApplicationBootstrap {
   private readonly logger = new Logger(TransactionService.name);
 
   constructor(
@@ -93,17 +106,68 @@ export class TransactionService {
    */
   async findOneAJour(id: number, membreId?: number): Promise<Transaction> {
     const t = await this.findOne(id, membreId);
+    return (await this.confirmerSiPaye(t)) ? this.findOne(id, membreId) : t;
+  }
+
+  /**
+   * Au démarrage du serveur, rattrape les paiements confirmés pendant son
+   * arrêt (hébergement gratuit : il s'endort). N'attend pas la fin, pour ne pas
+   * retarder le démarrage.
+   */
+  onApplicationBootstrap(): void {
+    void this.verifierDepotsEnAttente();
+  }
+
+  /**
+   * Toutes les 5 minutes : vérifie chez FedaPay les dépôts restés en attente
+   * et confirme ceux qui sont payés, même si le membre a quitté l'écran de
+   * paiement et que le webhook n'est jamais arrivé.
+   */
+  @Cron('*/5 * * * *', {
+    name: 'verification-depots-en-attente',
+    waitForCompletion: true,
+  })
+  async verifierDepotsEnAttente(): Promise<void> {
+    try {
+      const maintenant = Date.now();
+      const depots = await this.repo.find({
+        where: {
+          type: TypeTransaction.DEPOT,
+          statut: StatutTransaction.EN_ATTENTE,
+          idFedapay: Not(IsNull()),
+          dateOperation: Between(
+            new Date(maintenant - VERIFICATION_AGE_MAX_MS),
+            new Date(maintenant - VERIFICATION_AGE_MIN_MS),
+          ),
+        },
+        order: { dateOperation: 'DESC' },
+        take: VERIFICATION_MAX_DEPOTS,
+      });
+      for (const depot of depots) await this.confirmerSiPaye(depot);
+    } catch (err: unknown) {
+      this.logger.error(
+        `Vérification des dépôts en attente impossible : ${(err as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * Confirme un dépôt en attente s'il est payé chez FedaPay. Renvoie vrai s'il
+   * l'est. Ne lève jamais d'erreur.
+   */
+  private async confirmerSiPaye(t: Transaction): Promise<boolean> {
+    const { id } = t;
     if (
       t.type !== TypeTransaction.DEPOT ||
       t.statut !== StatutTransaction.EN_ATTENTE ||
       !t.idFedapay
     ) {
-      return t;
+      return false;
     }
 
     try {
       const { statut } = await this.fedapayClient.lireTransaction(t.idFedapay);
-      if (!STATUTS_FEDAPAY_PAYES.includes(statut)) return t;
+      if (!STATUTS_FEDAPAY_PAYES.includes(statut)) return false;
 
       // `confirmer` pose un verrou et ne fait rien si le webhook est déjà passé.
       await this.repo.manager.transaction((manager) =>
@@ -112,15 +176,15 @@ export class TransactionService {
       this.logger.warn(
         `Transaction ${id} confirmée par relecture FedaPay (webhook non reçu).`,
       );
+      return true;
     } catch (err: unknown) {
       // FedaPay injoignable ou confirmation annulée : le dépôt reste en
-      // attente, la prochaine demande de statut réessaiera.
+      // attente, la prochaine vérification réessaiera.
       this.logger.error(
         `Vérification FedaPay impossible pour la transaction ${id} : ${(err as Error).message}`,
       );
-      return t;
+      return false;
     }
-    return this.findOne(id, membreId);
   }
 
   /**

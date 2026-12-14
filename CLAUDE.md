@@ -297,7 +297,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Plusieurs pays, lot 1 (voir section 4).
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
-- Dernier compte : **399 tests**, 23 suites (`npm test`, 14/12/2026).
+- Dernier compte : **402 tests**, 23 suites (`npm test`, 14/12/2026).
 - Dernière migration : `1796300000000-AcceptationsDocuments`, exécutée sur Neon
   (les migrations ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
@@ -351,18 +351,20 @@ Plus tard : épargne obligatoire (détails) et prêts.
   les dépôts fonctionnent. Code : `src/fedapay/fedapay-client.impl.ts`.
 - **Filet sans webhook (14/12/2026, commité `44d4720`)** : `GET /transactions/:id`
   (`findOneAJour`) vérifie chez FedaPay un dépôt `en_attente` et le confirme s'il
-  est payé. FedaPay **désactive le webhook** après 10 échecs : si les dépôts ne
+  est payé. Tâche `verifierDepotsEnAttente` (toutes les 5 min et au démarrage ;
+  non commitée) : même vérification pour tous les dépôts en attente de moins de
+  7 jours. FedaPay **désactive le webhook** après 10 échecs : si les dépôts ne
   se confirment plus, regarder d'abord s'il est actif (cas du 14/12).
 - ⚠️ Retour dans l'app : ne marche pas dans Expo Go (14/12), cause non confirmée.
   Laissé de côté par Pédro : il préfère un **formulaire de paiement dans l'app**
   (plan accepté, voir ci-dessous).
-- **Paiement direct (14/12/2026, serveur + app codés, non commités, pas encore
-  essayés avec FedaPay)** : les 3 routes de dépôt acceptent `moyenPaiementId` et
+- **Paiement direct (14/12/2026, commité `16b9858`, testé par Pédro en
+  sandbox)** : les 3 routes de dépôt acceptent `moyenPaiementId` et
   `telephonePaiement` → demande envoyée sur le téléphone (`urlPaiement` null).
   Sans moyen : page FedaPay comme avant. Sandbox : mode `momo_test`, numéro
   64000001 ou 66000001 = réussite. Code : `src/fedapay/paiement-direct.ts`.
   Mobile : `FormulairePaiement` + `usePaiementDepot` dans les 3 écrans de dépôt.
-  Reste : essai dans Expo Go (Render déployé d'abord). Détail : `PASSATION.md`.
+  Reste : nouvelle APK. Détail : `PASSATION.md`.
 - Retour de paiement : route `paiement-retour` (commit `ec87a53`).
 - **Retour automatique dans l'app (12/12/2026, commité)** : le mobile
   envoie `urlRetour` (`Linking.createURL("paiement-retour")` : `tontinemobile://…`

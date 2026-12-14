@@ -4,7 +4,28 @@
 
 ---
 
-## Session du 14/12/2026 (suite 2) — paiement direct, serveur + app (CODÉ, non commité)
+## Session du 14/12/2026 (suite 3) — vérification automatique des dépôts (CODÉ, non commité)
+
+- **Paiement direct testé par Pédro dans Expo Go : ça marche** (dépôts 9 à 12
+  `reussi`, dépôt 8 refusé → `echoue`). `momo_test` est le bon mode en sandbox.
+  Commité : `16b9858`.
+- Problème : dépôts 4, 5 et 6 (faits pendant la panne du webhook) payés chez
+  FedaPay d'après Pédro, mais toujours `en_attente`. `findOneAJour` ne joue que
+  si l'app demande ce dépôt précis ; l'écran d'attente quitté, plus personne ne
+  le demande.
+- Correction : `TransactionService.verifierDepotsEnAttente`, toutes les
+  5 minutes **et au démarrage du serveur** (Render s'endort : la tâche ne tourne
+  pas pendant ce temps). Dépôts `en_attente` de 2 min à 7 jours, 100 au plus.
+  Pas de migration.
+- `npm test` → 23 suites, **402 tests passés** (3 nouveaux) ;
+  `npx eslint src test` → exit 0 ; `npx tsc -p tsconfig.build.json --noEmit` → exit 0.
+- À vérifier après déploiement : 4, 5 et 6 passent à `reussi`.
+- Reste : dépôt expiré chez FedaPay (`expired`, ex. dépôt 2) → toujours
+  `en_attente` ; à traiter avec « Annuler le dépôt ».
+
+---
+
+## Session du 14/12/2026 (suite 2) — paiement direct, serveur + app (CODÉ, commité `16b9858`, testé)
 
 Plan accepté par Pédro : formulaire de paiement dans l'app, sans page FedaPay,
 numéro modifiable (choix A). Serveur d'abord, essai sur Render, écrans ensuite.

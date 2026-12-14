@@ -7,10 +7,11 @@ import type { PaysService } from '../pays/pays.service';
 import { Transaction } from './entities/transaction.entity';
 import { TransactionService } from './transaction.service';
 
-describe('TransactionService.findOneAJour', () => {
+describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
   const manager = {} as EntityManager;
   let tx: Transaction;
   let lireTransaction: jest.Mock;
+  let find: jest.Mock;
   let confirmer: jest.SpyInstance;
   let service: TransactionService;
 
@@ -23,7 +24,9 @@ describe('TransactionService.findOneAJour', () => {
       membre: { id: 1 },
     } as Transaction;
     lireTransaction = jest.fn();
+    find = jest.fn();
     const repo = {
+      find,
       findOne: jest.fn(() => Promise.resolve({ ...tx })),
       manager: {
         transaction: (f: (m: EntityManager) => Promise<void>) => f(manager),
@@ -84,6 +87,34 @@ describe('TransactionService.findOneAJour', () => {
     Object.assign(tx, champs);
     await service.findOneAJour(5, 1);
     expect(lireTransaction).not.toHaveBeenCalled();
+  });
+
+  describe('tâche automatique', () => {
+    const depot = (id: number) => ({ ...tx, id, idFedapay: String(id) });
+
+    it('confirme les dépôts payés, même si la lecture d’un autre échoue', async () => {
+      find.mockResolvedValue([depot(4), depot(5), depot(6)]);
+      lireTransaction.mockImplementation((id: string) => {
+        if (id === '4') return Promise.reject(new Error('Réseau KO'));
+        return Promise.resolve({
+          statut: id === '5' ? 'pending' : 'approved',
+        });
+      });
+      await service.verifierDepotsEnAttente();
+      expect(confirmer).toHaveBeenCalledTimes(1);
+      expect(confirmer).toHaveBeenCalledWith(6, manager);
+    });
+
+    it('ne lève pas d’erreur si la base est injoignable', async () => {
+      find.mockRejectedValue(new Error('Base KO'));
+      await expect(service.verifierDepotsEnAttente()).resolves.toBeUndefined();
+    });
+
+    it('se lance au démarrage du serveur', () => {
+      find.mockResolvedValue([]);
+      service.onApplicationBootstrap();
+      expect(find).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("refuse la transaction d'un autre membre sans appeler FedaPay", async () => {
