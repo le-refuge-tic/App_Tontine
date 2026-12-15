@@ -222,27 +222,36 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   (piste principale : pawaPay). **Décision : on reste sur FedaPay** le temps que
   Pédro en parle avec M. Roland.
 
-### Nouvelles demandes de l'équipe de M. Roland (reçues le 12/12/2026) — RIEN CODÉ
+### Nouvelles demandes de l'équipe de M. Roland (reçues le 12/12/2026) — état au 15/12/2026
+**Codés : 1, 2, 4, 5, 6, 7, 8. Pas codés : 3, 9, 10.**
 Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
-1. Amélioration de l'interface (liste précise à obtenir).
+1. Amélioration de l'interface. → **CODÉ** (nouveau design, 15/12) ; quelques écrans
+   à vérifier sur téléphone.
 2. Acceptation des **CGU** et de la **politique de confidentialité** à l'inscription
    (textes à fournir par M. Roland ; version + date d'acceptation à garder).
+   → **CODÉ**, avec des textes **brouillons** à faire relire par un juriste.
 3. Choisir un fournisseur d'**OTP** : étude faite le 14/12/2026, voir
    `ETUDE_OTP.md` (avis : WhatsApp via Meta, SMS en secours, code géré par notre
    serveur ; devis Wirepick à demander). **Pédro veut WhatsApp** (14/12) et
    commencer avec le numéro de test de Meta. Accord de M. Roland à obtenir.
-4. **Mise de départ ≥ 500 F** (aujourd'hui `mise_minimale` = 200 dans
-   `ParametreSysteme` : changer la valeur, pas le code).
+   → **PAS CODÉ** (étude seulement).
+4. **Mise de départ ≥ 500 F** (avant : `mise_minimale` = 200 dans
+   `ParametreSysteme` : changer la valeur, pas le code). → **CODÉ** (vaut 500).
 5. **Cycle « du jour au jour »** (ex. du 15 au 15 du mois suivant), toujours
    31 jours de cotisation. ⚠️ **Changement de plan** : remplace le cycle =
-   mois calendaire.
+   mois calendaire. → **CODÉ** : du 15 au **14** inclus (M. Roland avait écrit
+   « du 15 au 15 » : à lui signaler).
 6. **Suppression des rattrapages** : un cycle terminé est bouclé.
-   ⚠️ **Changement de plan** : le rattrapage existe aujourd'hui.
+   ⚠️ **Changement de plan** : le rattrapage existait avant. → **CODÉ** : jours perdus
+   **dès la fin du cycle**, même sans nouveau cycle (M. Roland avait écrit « une fois
+   un autre mois commencé » : à lui signaler).
 7. **Paiement en avance** des échéances suivantes (voire tout le cycle d'un coup).
-8. **Score de fiabilité** des membres (règles à définir).
+   → **CODÉ**, cycle en cours seulement.
+8. **Score de fiabilité** des membres (règles à définir). → **CODÉ**, affichage
+   seulement.
 9. **Tontine de groupe** (5, 10 ou 15 « mains » par groupe, une personne peut
-   avoir plusieurs mains).
-10. **Épargne obligatoire** (détails à venir de M. Roland).
+   avoir plusieurs mains). → **PAS CODÉ**, règles de M. Roland attendues.
+10. **Épargne obligatoire** (détails à venir de M. Roland). → **PAS CODÉ**.
 Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 (backend + mobile, voir « Cotisation » plus haut).
 
