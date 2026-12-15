@@ -51,7 +51,7 @@ pénalité après un cycle bouclé tardivement).
 - Vérifié par simulation avant/après, `tsc` et `lint` → exit 0. À confirmer sur
   téléphone.
 
-### Animations trop fortes — CORRIGÉ, NON COMMITÉ
+### Animations trop fortes — CORRIGÉ, commité (`02e222a`)
 - Vu par Pédro : le petit message (« numéro déjà utilisé »…) rebondissait de haut
   en bas. Cause : ressorts très peu freinés (`damping` 18 avec la masse 4 par
   défaut de Reanimated 4).
@@ -61,7 +61,7 @@ pénalité après un cycle bouclé tardivement).
 - Revus, déjà sans rebond, inchangés : `FeuilleBasse`, succès, entrées d'écran.
 - `tsc` et `lint` → exit 0. À regarder sur téléphone.
 
-### Numéro vérifié dès « Continuer » et code à 5 chiffres — CODÉ, NON COMMITÉ
+### Numéro vérifié dès « Continuer » et code à 5 chiffres — EN LIGNE (`02e222a`), migration exécutée sur Neon
 - Vu par Pédro : « un compte existe déjà » n'arrivait qu'après le choix du code.
   Nouvelle route `POST /auth/verifier-numero` (10 essais par minute), appelée
   par « Continuer ». Serveur injoignable → le membre reste sur le formulaire.
@@ -73,7 +73,7 @@ pénalité après un cycle bouclé tardivement).
   passés** ; eslint, tsc, lint mobile → exit 0. Essai réel sur base jetable :
   numéro libre 204, trop court 400, pris 409, code à 4 chiffres 400, à 5 → 201,
   migration → `codeRetraitDefini: false`. **Pas testé sur téléphone.**
-- Ordre : push → Render déployé → `npm run migration:run` → Expo Go.
+- Fait le 15/12 : push, Render déployé, migration sur Neon. Reste : Expo Go.
   L'ancienne APK ne marche plus (accepté par Pédro).
 
 ### Préoccupations de Pédro et questions ouvertes (rien codé)
@@ -98,8 +98,7 @@ pénalité après un cycle bouclé tardivement).
   rappels sont locaux). Pas encore vérifié sur téléphone.
 
 ### Reste à faire
-1. Pédro : commit + push (numéro, code à 5 chiffres, animations si pas déjà fait),
-   attendre Render, puis `npm run migration:run`.
+1. Pédro : commiter `CLAUDE.md` et `PASSATION.md` (notes seulement).
 2. Tests dans Expo Go (`npx expo start --tunnel --clear`) : jour de départ,
    paiement en avance, score, retrait total puis « Pas de cycle en cours ».
 3. Réponse de M. Roland → un seul plan (A ou B + choix du cycle), accord de

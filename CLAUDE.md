@@ -331,7 +331,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   `code-retrait.util.ts` (serveur) et `utils/codeRetrait.ts` (mobile).
 - **5 chiffres exactement** (demande de Pédro du 15/12/2026, avant : 4 à 6 ; ⚠️
   changement de plan) : `FORMAT_CODE_RETRAIT` (serveur), `LONGUEUR_CODE_RETRAIT`
-  (mobile). Non commité au 15/12.
+  (mobile). En ligne depuis le 15/12 (`02e222a`).
 - `POST /auth/verifier-numero` (public, 204 / 400 / 409) : appelé par « Continuer »
   à l'inscription, **avant** le choix du code. `inscrire` refait le contrôle.
 - `GET /auth/moi` → `codeRetraitDefini`. `false` (ancien membre, code effacé par
@@ -401,8 +401,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   (renumérotées le 14/12 pour passer après celles de Pédro), **exécutées sur
   Neon le 15/12**.
   Puis `1796800000000-CodeRetraitCinqChiffres` (efface les anciens codes de
-  retrait) : **pas encore exécutée sur Neon**, à lancer par exception **après**
-  le déploiement de Render.
+  retrait), **exécutée sur Neon le 15/12** après le déploiement de Render.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
