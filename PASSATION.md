@@ -31,8 +31,9 @@ seulement : aucun calcul, aucune route, aucune migration.
 - Membre de test avec des jours manqués : `npm run seed:membre-solde -- --jours-manques`
   (testé sur base jetable ; 499 tests passés). Même numéro que l'autre membre de
   test : à lancer sur une base où il n'existe pas.
-- Remise à zéro de Neon demandée par Pédro : **pas encore faite** (`db:reset` refuse
-  une base en ligne sans `--force`, accord demandé). Ensuite, lancer ce seed.
+- **Neon remise à zéro le 15/12** (accord de Pédro, `npm run db:reset -- --force --yes`) :
+  21 migrations, 26 paramètres, compte admin, puis le membre avec des jours manqués.
+  Tous les anciens comptes ont disparu.
 - **Onglets** : barre fixée en bas (`BarreOnglets`, remplace `BarreOngletsFlottante`).
 - Présentation et bienvenue sur fond bleu nuit ; vraies touches au clavier du code ;
   projets, rapport, retraits, paiements, Paramètres, notifications adaptés.
