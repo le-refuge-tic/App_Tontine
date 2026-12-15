@@ -43,6 +43,10 @@ export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur,
     setCode((c) => c.slice(0, -1));
   };
 
+  // Points rouges (vides) juste après une erreur. Dès le premier chiffre, ils
+  // redeviennent normaux : sinon la nouvelle saisie ne se voit pas.
+  const enErreur = !!erreur && code.length === 0;
+
   return (
     <View style={styles.conteneur}>
       {titre ? <Text style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire, textAlign: "center" }]}>{titre}</Text> : null}
@@ -50,7 +54,7 @@ export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur,
 
       <View style={styles.points}>
         {Array.from({ length: longueur }).map((_, i) => (
-          <View key={i} style={[styles.point, i < code.length && styles.pointPlein, erreur && styles.pointErreur]} />
+          <View key={i} style={[styles.point, enErreur && styles.pointErreur, i < code.length && styles.pointPlein]} />
         ))}
       </View>
       {erreur ? <Text style={[theme.typographie.legende, { color: theme.couleurs.danger, textAlign: "center" }]}>{erreur}</Text> : null}
@@ -102,7 +106,6 @@ const styles = StyleSheet.create({
   },
   pointErreur: {
     borderColor: theme.couleurs.danger,
-    backgroundColor: theme.couleurs.danger,
   },
   pave: {
     flexDirection: "row",

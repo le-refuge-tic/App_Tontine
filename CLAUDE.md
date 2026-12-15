@@ -433,8 +433,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    (`f97c498`) ; (2 ter) OTP par WhatsApp : plan à présenter ;
    (3) refonte des cycles → **en ligne** (PR #1, 15/12), pas encore testée sur
    téléphone : **tests dans Expo Go d'abord**, APK après le plan sur les
-   retraits (questions 3 et 4, section 4) ; correction du retrait total → **CODÉE le
-   15/12 (non commitée)** ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
+   retraits (questions 3 et 4, section 4) ; correction du retrait total → **commitée**
+   (`649808d`) ; clavier du code après une erreur → **corrigé, non commité** ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
    (4) score de fiabilité → **en ligne** (PR #1), puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.

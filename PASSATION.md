@@ -17,7 +17,7 @@
 mais ne termine que le cycle en cours. ⚠️ Changement de plan : avant, il
 clôturait la souscription.
 
-### Correction — CODÉE, NON COMMITÉE
+### Correction — CODÉE, commitée par Pédro (`649808d`)
 - Bug : cycle 2 réservé + retrait total → souscription clôturée, mais cycle 2
   activé quand même : invisible et impayable pour le membre, puis compté comme
   non payé dans son score.
@@ -42,6 +42,15 @@ clôturait la souscription.
 Voir « Limites connues des cycles » dans `CLAUDE.md` (Render endormi ;
 pénalité après un cycle bouclé tardivement).
 
+### Clavier du code de retrait « bloqué » après une erreur — CORRIGÉ, NON COMMITÉ
+- Vu par Pédro à l'inscription (code trop simple). La saisie marchait, mais les
+  4 points restaient rouges et pleins : les nouveaux chiffres ne se voyaient pas.
+- `components/ClavierCode.tsx` : après une erreur, points vides à bord rouge ;
+  ils se remplissent normalement dès le premier chiffre. Vaut aussi pour les
+  codes différents et le code faux au moment d'un retrait.
+- Vérifié par simulation avant/après, `tsc` et `lint` → exit 0. À confirmer sur
+  téléphone.
+
 ### Préoccupations de Pédro et questions ouvertes (rien codé)
 1. **Retrait partiel avant les 31 jours.** Pédro pensait que le cycle se ferme ;
    le code le laisse continuer. Question A (fermer) ou B (continuer) **envoyée à
@@ -64,7 +73,7 @@ pénalité après un cycle bouclé tardivement).
   rappels sont locaux). Pas encore vérifié sur téléphone.
 
 ### Reste à faire
-1. Pédro : relire, commiter, pousser (Render se déploie seul).
+1. Pédro : commiter la correction du clavier (mobile seulement).
 2. Tests dans Expo Go (`npx expo start --tunnel --clear`) : jour de départ,
    paiement en avance, score, retrait total puis « Pas de cycle en cours ».
 3. Réponse de M. Roland → un seul plan (A ou B + choix du cycle), accord de
