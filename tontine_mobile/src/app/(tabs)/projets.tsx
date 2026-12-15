@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
@@ -33,6 +33,7 @@ import type { EpargneVue } from "@/api/types";
 const DELAI_ENTREE_CARTE_MS = 60;
 
 export default function Projets() {
+  const { bottom } = useSafeAreaInsets();
   const epargnes = useEpargnes();
   const [rafraichit, setRafraichit] = useState(false);
 
@@ -61,7 +62,7 @@ export default function Projets() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.liste}
+        contentContainerStyle={[styles.liste, { paddingBottom: 110 + bottom }]}
         refreshControl={
           <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
         }
@@ -164,7 +165,6 @@ const styles = StyleSheet.create({
   liste: {
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 8,
-    paddingBottom: 110,
     gap: theme.espacements.interCarte,
   },
   boutonVide: {

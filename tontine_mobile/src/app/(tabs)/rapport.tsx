@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ControleSegmente, type OptionSegmente } from "@/components/ControleSegmente";
 import { EnTeteEcran } from "@/components/EnTeteEcran";
 import { LigneOperation } from "@/components/LigneOperation";
@@ -66,6 +66,7 @@ function grouperParJour(ecritures: EcritureComptable[]) {
 }
 
 export default function Rapport() {
+  const { bottom } = useSafeAreaInsets();
   const maintenant = maintenantComposants();
   const moisCourant: Mois = { annee: maintenant.annee, mois: maintenant.mois };
   const [filtre, setFiltre] = useState<Filtre>("tout");
@@ -180,7 +181,7 @@ export default function Rapport() {
           refreshControl={
             <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
           }
-          contentContainerStyle={styles.liste}
+          contentContainerStyle={[styles.liste, { paddingBottom: 110 + bottom }]}
           stickySectionHeadersEnabled={false}
           showsVerticalScrollIndicator={false}
         />
@@ -284,7 +285,6 @@ const styles = StyleSheet.create({
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    paddingBottom: 110,
     flexGrow: 1,
   },
   tuiles: {

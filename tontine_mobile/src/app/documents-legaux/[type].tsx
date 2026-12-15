@@ -16,9 +16,8 @@ export default function DocumentLegalEcran() {
   const document = documents.data?.find((d) => d.type === type);
 
   return (
-    <Ecran>
+    <Ecran entete={<BandeauRetour titre={document?.titre} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={document?.titre} />
         {documents.isPending ? (
           <View style={styles.squelettes}>
             <Squelette height={22} width="70%" />

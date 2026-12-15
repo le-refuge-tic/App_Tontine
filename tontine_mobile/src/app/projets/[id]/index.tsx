@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
@@ -37,6 +37,7 @@ import {
 } from "@/constants/libelles";
 
 export default function DetailProjet() {
+  const { bottom } = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const idNum = Number(id);
   const epargneQ = useEpargne(isNaN(idNum) ? null : idNum);
@@ -90,7 +91,7 @@ export default function DetailProjet() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.liste}
+        contentContainerStyle={[styles.liste, { paddingBottom: 48 + bottom }]}
         refreshControl={
           <RefreshControl
             refreshing={rafraichit}
@@ -234,7 +235,6 @@ const styles = StyleSheet.create({
   liste: {
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 8,
-    paddingBottom: 48,
     gap: theme.espacements.interBloc,
   },
   cartePrincipale: {

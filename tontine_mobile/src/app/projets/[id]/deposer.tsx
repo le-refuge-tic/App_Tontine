@@ -119,10 +119,8 @@ export default function DeposerProjet() {
   }
 
   return (
-    <Ecran paddingBas={24}>
+    <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_DEPOSER} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_DEPOSER} />
-
         <Carte>
           <ChampMontant
             label={LIB_MONTANT_DEPOT(symboleDeviseCourant())}

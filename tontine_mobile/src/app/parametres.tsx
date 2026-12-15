@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErreurApi } from "@/api";
 import { ouvrirDocumentLegal } from "@/components/AcceptationConditions";
 import { BandeauRetour } from "@/components/BandeauRetour";
@@ -77,6 +77,7 @@ import { formaterTelephoneAffichage } from "@/utils/telephone";
 type Feuille = "nom" | "password" | "code" | null;
 
 export default function Parametres() {
+  const { bottom } = useSafeAreaInsets();
   const { membre, seDeconnecter } = useAuth();
   const { afficher } = useToast();
   const autresAppareils = useDeconnecterAutresAppareils();
@@ -126,11 +127,10 @@ export default function Parametres() {
   return (
     <>
       <SafeAreaView style={styles.racine} edges={["top"]}>
-        <ScrollView contentContainerStyle={styles.liste} showsVerticalScrollIndicator={false}>
-          <View style={styles.entete}>
-            <BandeauRetour titre={LIB_PARAMETRES} />
-          </View>
-
+        <View style={styles.entete}>
+          <BandeauRetour titre={LIB_PARAMETRES} />
+        </View>
+        <ScrollView contentContainerStyle={[styles.liste, { paddingBottom: 48 + bottom }]} showsVerticalScrollIndicator={false}>
           <Carte style={styles.identite}>
             <View style={styles.avatar}>
               <Text style={[theme.typographie.montantMoyen, styles.initiale]}>
@@ -356,10 +356,11 @@ const styles = StyleSheet.create({
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    paddingBottom: 48,
+    paddingTop: 8,
     gap: 20,
   },
   entete: {
+    paddingHorizontal: theme.espacements.contenu,
     paddingTop: 8,
   },
   identite: {

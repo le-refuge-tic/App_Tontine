@@ -419,6 +419,10 @@ export const LIB_RETRAIT_ARRETE_CYCLE =
 export const LIB_JOUR_DE_DEPART = "Jour de départ";
 export const LIB_CYCLE_IRA_DU_AU = (debut: string, fin: string) =>
   `Ton cycle ira du ${debut} au ${fin} (31 jours de paiement).`;
+export const LIB_TON_CYCLE = "Ton cycle";
+export const LIB_CYCLE_DEBUT = "Début";
+export const LIB_CYCLE_FIN = "Fin";
+export const LIB_CYCLE_31_JOURS = "31 jours de paiement";
 export const LIB_NOUVEAU_CYCLE = "Nouveau cycle";
 export const LIB_COMMENCER_NOUVEAU_CYCLE = "Commencer un nouveau cycle";
 export const LIB_LANCER_CYCLE = "Lancer le cycle";

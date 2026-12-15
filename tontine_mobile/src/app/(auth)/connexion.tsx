@@ -66,9 +66,8 @@ export default function Connexion() {
   };
 
   return (
-    <Ecran>
+    <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_CONNEXION} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_CONNEXION} />
         <View style={styles.formulaire}>
           <Text style={[theme.typographie.titre, styles.titre]}>{LIB_BON_RETOUR}</Text>
           <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>

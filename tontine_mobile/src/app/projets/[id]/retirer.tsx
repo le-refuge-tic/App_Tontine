@@ -105,9 +105,8 @@ export default function RetirerProjet() {
 
   if (epargneQ.isPending || epargneQ.isError) {
     return (
-      <Ecran>
+      <Ecran entete={<BandeauRetour titre={LIB_RETIRER_DU_PROJET} />}>
         <View style={styles.contenu}>
-          <BandeauRetour titre={LIB_RETIRER_DU_PROJET} />
           {epargneQ.isPending ? (
             <>
               <SqueletteSoldeRetrait />
@@ -130,10 +129,8 @@ export default function RetirerProjet() {
 
   return (
     <>
-      <Ecran defilement paddingBas={48}>
+      <Ecran defilement paddingBas={48} entete={<BandeauRetour titre={LIB_RETIRER_DU_PROJET} />}>
         <View style={styles.contenu}>
-          <BandeauRetour titre={LIB_RETIRER_DU_PROJET} />
-
           <Animated.View entering={FadeIn.duration(260)}>
             <CarteSoldeRetrait libelle={`${LIB_SOLDE_PROJET} · ${epargneQ.data.nom}`} montant={solde} />
           </Animated.View>

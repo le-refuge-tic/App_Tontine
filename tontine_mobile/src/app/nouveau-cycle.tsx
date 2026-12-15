@@ -84,9 +84,8 @@ export default function NouveauCycle() {
   };
 
   return (
-    <Ecran defilement>
+    <Ecran defilement entete={<BandeauRetour titre={LIB_NOUVEAU_CYCLE} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_NOUVEAU_CYCLE} />
         <Text style={[theme.typographie.corps2, styles.sousTitre]}>{LIB_NOUVEAU_CYCLE_SOUS_TITRE}</Text>
 
         <Text style={[theme.typographie.corps2Medium, styles.label]}>{LIB_JOUR_DE_DEPART}</Text>

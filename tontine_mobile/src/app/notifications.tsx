@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatVide } from "@/components/EtatVide";
@@ -27,6 +27,7 @@ const ICONES_NOTIFICATION: Record<TypeNotification, NomIcone> = {
 };
 
 export default function NotificationsEcran() {
+  const { bottom } = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = useNotifications();
   const marquerLue = useMarquerLue();
   const [rafraichit, setRafraichit] = useState(false);
@@ -48,7 +49,7 @@ export default function NotificationsEcran() {
         <EtatErreur message={LIB_ERREUR_NOTIFICATIONS} onReessayer={refetch} />
       ) : (
         <ScrollView
-          contentContainerStyle={styles.liste}
+          contentContainerStyle={[styles.liste, { paddingBottom: 32 + bottom }]}
           refreshControl={<RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />}
           showsVerticalScrollIndicator={false}
         >
@@ -104,7 +105,6 @@ const styles = StyleSheet.create({
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    paddingBottom: 32,
     gap: 4,
   },
   ligne: {

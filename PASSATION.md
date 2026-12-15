@@ -51,6 +51,27 @@ pénalité après un cycle bouclé tardivement).
 - Vérifié par simulation avant/après, `tsc` et `lint` → exit 0. À confirmer sur
   téléphone.
 
+### En-tête fixe — CODÉ, commité le 15/12
+- Demande de Pédro : ne plus devoir remonter pour toucher la flèche. Nouvelle
+  propriété `entete` de `Ecran` : connexion, inscription (et son code), nouveau
+  cycle, textes légaux, projets (nouveau, déposer, modifier, retirer) ;
+  Paramètres aussi. Notifications et détail d'un projet : déjà fixes.
+- Choix de la mise : flèche retirée, titre fixe gardé.
+- `tsc`, `lint` → exit 0. À voir sur téléphone.
+
+### Dates du cycle plus visibles — CODÉ, commité le 15/12
+- Demande de Pédro : la phrase « Ton cycle ira du… au… » passait inaperçue.
+  Encadré vert foncé sous le calendrier (`ResumeCycle`, `SelecteurDateDepart`) :
+  début → fin en grand, « 31 jours de paiement ». Choix de la mise **et**
+  nouveau cycle. `tsc`, `lint` → exit 0. À voir sur téléphone.
+
+### Bas des pages collé au bord — CORRIGÉ, commité le 15/12
+- Vu par Pédro : bouton « Continuer » de l'inscription collé en bas, mal visible.
+  `Ecran` ne tenait compte que du haut de l'écran.
+- `Ecran` ajoute la hauteur de la barre du téléphone ; + 24 px sur inscription et
+  connexion ; même chose sur Paramètres, notifications, projets (liste, détail)
+  et rapport. Mobile seulement. `tsc`, `lint` → exit 0. À voir sur téléphone.
+
 ### Mot de passe vérifié avant le choix du code — CODÉ, commité et poussé le 15/12
 - Vu par Pédro (ancien compte) : un mauvais mot de passe menait quand même au
   choix du code, l'erreur n'arrivait qu'à la fin.

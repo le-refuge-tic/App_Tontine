@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { theme } from "@/theme";
-import { LIB_CYCLE_IRA_DU_AU } from "@/constants/libelles";
+import {
+  LIB_CYCLE_31_JOURS,
+  LIB_CYCLE_DEBUT,
+  LIB_CYCLE_FIN,
+  LIB_CYCLE_IRA_DU_AU,
+  LIB_TON_CYCLE,
+} from "@/constants/libelles";
 import {
   ajouterJoursISO,
   calculerDateFinCycle,
@@ -11,6 +18,7 @@ import {
   moisCourtISO,
 } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
+import { Icone } from "./Icone";
 
 interface Props {
   /** Premier jour possible (AAAA-MM-JJ). */
@@ -26,7 +34,7 @@ const GAP = 8;
 
 /**
  * Choix du jour de départ d'un cycle, sur le calendrier : une case par jour
- * possible. Affiche dessous les dates du cycle obtenu.
+ * possible. Affiche dessous, bien en évidence, les dates du cycle obtenu.
  */
 export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }: Props) {
   const [largeur, setLargeur] = useState(0);
@@ -61,8 +69,40 @@ export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }:
           );
         })}
       </View>
-      <Text style={[theme.typographie.corps2, styles.resume]}>
-        {LIB_CYCLE_IRA_DU_AU(formaterDateCourte(valeur), formaterDateCourte(calculerDateFinCycle(valeur)))}
+      <ResumeCycle debut={formaterDateCourte(valeur)} fin={formaterDateCourte(calculerDateFinCycle(valeur))} />
+    </View>
+  );
+}
+
+/** Encadré foncé : début → fin du cycle. Les dates réapparaissent en fondu quand elles changent. */
+function ResumeCycle({ debut, fin }: { debut: string; fin: string }) {
+  return (
+    <View style={styles.resume} accessible accessibilityLiveRegion="polite" accessibilityLabel={LIB_CYCLE_IRA_DU_AU(debut, fin)}>
+      <View style={styles.resumeEntete}>
+        <Icone nom="calendar" taille={18} couleur={theme.couleurs.or} />
+        <Text style={[theme.typographie.titre3, styles.resumeTitre]}>{LIB_TON_CYCLE}</Text>
+      </View>
+      <Animated.View key={debut} entering={FadeIn.duration(260)} style={styles.resumeDates}>
+        <DateResume libelle={LIB_CYCLE_DEBUT} date={debut} />
+        <Icone nom="arrow-forward" taille={22} couleur={theme.couleurs.or} />
+        <DateResume libelle={LIB_CYCLE_FIN} date={fin} />
+      </Animated.View>
+      <Text style={[theme.typographie.corps2Medium, styles.resumeNote]}>{LIB_CYCLE_31_JOURS}</Text>
+    </View>
+  );
+}
+
+function DateResume({ libelle, date }: { libelle: string; date: string }) {
+  return (
+    <View style={styles.resumeDate}>
+      <Text style={[theme.typographie.legende, styles.resumeNote]}>{libelle}</Text>
+      <Text
+        style={[theme.typographie.montantMoyen, styles.resumeTitre]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.15}
+      >
+        {date}
       </Text>
     </View>
   );
@@ -70,7 +110,7 @@ export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }:
 
 const styles = StyleSheet.create({
   conteneur: {
-    gap: 12,
+    gap: 16,
   },
   grille: {
     flexDirection: "row",
@@ -97,6 +137,30 @@ const styles = StyleSheet.create({
     marginTop: -2,
   },
   resume: {
-    color: theme.couleurs.texteSecondaire,
+    backgroundColor: theme.couleurs.primaireFonce,
+    borderRadius: theme.rayons.case,
+    padding: 16,
+    gap: 12,
+  },
+  resumeEntete: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  resumeTitre: {
+    color: theme.couleurs.blanc,
+  },
+  resumeDates: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  resumeDate: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  resumeNote: {
+    color: theme.couleurs.texteSurFonceFort,
   },
 });

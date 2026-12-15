@@ -37,9 +37,8 @@ export default function ModifierProjet() {
 
   if (epargneQ.isPending) {
     return (
-      <Ecran paddingBas={24}>
+      <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_MODIFIER_PROJET} />}>
         <View style={styles.contenu}>
-          <BandeauRetour titre={LIB_MODIFIER_PROJET} />
           <CarteSquelette />
         </View>
       </Ecran>
@@ -48,9 +47,8 @@ export default function ModifierProjet() {
 
   if (epargneQ.isError || !epargneQ.data) {
     return (
-      <Ecran paddingBas={24}>
+      <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_MODIFIER_PROJET} />}>
         <View style={styles.contenu}>
-          <BandeauRetour titre={LIB_MODIFIER_PROJET} />
           <EtatErreur
             message={LIB_ERREUR_PROJET}
             onReessayer={() => epargneQ.refetch()}
@@ -117,10 +115,8 @@ function Formulaire({ epargne, idNum }: { epargne: EpargneVue; idNum: number }) 
   };
 
   return (
-    <Ecran paddingBas={24}>
+    <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_MODIFIER_PROJET} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_MODIFIER_PROJET} />
-
         <Champ
           label={LIB_NOM_PROJET}
           value={nom}

@@ -3,7 +3,6 @@ import { EtatErreur } from "@/components/EtatErreur";
 import { Squelette } from "@/components/Squelette";
 import { StyleSheet, Text, View } from "react-native";
 import { Ecran } from "@/components/Ecran";
-import { BandeauRetour } from "@/components/BandeauRetour";
 import { Carte } from "@/components/Carte";
 import { SelecteurMise } from "@/components/SelecteurMise";
 import { SelecteurDateDepart } from "@/components/SelecteurDateDepart";
@@ -76,9 +75,8 @@ export default function ChoisirMise() {
   };
 
   return (
-    <Ecran defilement>
+    <Ecran defilement entete={<Text style={[theme.typographie.titre2, styles.titre]} accessibilityRole="header">{LIB_CHOISIR_MA_MISE}</Text>}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_CHOISIR_MA_MISE} />
         <View style={styles.formulaire}>
           <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_COMBIEN_COTISEZ}</Text>
           <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>

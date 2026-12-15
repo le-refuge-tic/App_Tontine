@@ -78,6 +78,11 @@ Ne contient aucun secret : ne jamais y en ajouter.
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
 - Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`
   (pas de `withSpring` / `springify`).
+- En-tête avec flèche : toujours **fixe**, par `<Ecran entete={<BandeauRetour … />}>`
+  (jamais dans le contenu qui défile).
+- Bas d'écran : `Ecran` ajoute toujours la barre de navigation du téléphone
+  (`paddingBas` vient en plus). Page avec son propre `ScrollView` : ajouter
+  `useSafeAreaInsets().bottom` à la marge basse.
 - Dire **« verrouillé »** (jamais « retenu ») pour le fonds de caisse.
 - **Aucun taux écrit en dur**, ni côté mobile ni côté serveur. Les taux sont lus
   dans `ParametreSysteme` : `penalite_epargne_anticipee`, `retenue_epargne_echeance`

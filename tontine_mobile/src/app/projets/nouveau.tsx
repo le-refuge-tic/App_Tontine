@@ -184,10 +184,8 @@ export default function NouveauProjet() {
   const montantNombre = Number(montant) || 0;
 
   return (
-    <Ecran paddingBas={24}>
+    <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_NOUVEAU_PROJET} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_NOUVEAU_PROJET} />
-
         <Carte style={styles.carte}>
           <Champ
             label={LIB_NOM_PROJET}

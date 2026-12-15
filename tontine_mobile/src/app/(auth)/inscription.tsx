@@ -130,9 +130,8 @@ export default function Inscription() {
 
   if (etape === "code") {
     return (
-      <Ecran>
+      <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_CODE_RETRAIT_TITRE} onRetour={() => setEtape("formulaire")} />}>
         <View style={styles.contenu}>
-          <BandeauRetour titre={LIB_CODE_RETRAIT_TITRE} onRetour={() => setEtape("formulaire")} />
           <View style={styles.formulaire}>
             <ChoixCodeRetrait onValide={(code) => void soumettre(code)} enCours={envoi} />
           </View>
@@ -142,9 +141,8 @@ export default function Inscription() {
   }
 
   return (
-    <Ecran>
+    <Ecran paddingBas={24} entete={<BandeauRetour titre={LIB_CREER_MON_COMPTE} />}>
       <View style={styles.contenu}>
-        <BandeauRetour titre={LIB_CREER_MON_COMPTE} />
         <View style={styles.formulaire}>
           <Text style={[theme.typographie.titre, styles.titre]}>{LIB_BIENVENUE_PARMI_NOUS}</Text>
           <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>
