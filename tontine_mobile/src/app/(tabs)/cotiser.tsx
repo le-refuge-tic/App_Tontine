@@ -231,7 +231,7 @@ export default function Cotiser() {
                     <Bouton
                       libelle={toutSelectionne ? LIB_TOUT_DESELECTIONNER : LIB_PAYER_TOUT_LE_CYCLE}
                       onPress={basculerTout}
-                      variante="fantome"
+                      variante="secondaire"
                       iconeGauche={toutSelectionne ? "close-circle-outline" : "checkmark-done-outline"}
                       style={styles.boutonTout}
                     />
@@ -332,8 +332,7 @@ const styles = StyleSheet.create({
     borderColor: theme.couleurs.primaireTresClair,
   },
   boutonTout: {
-    marginTop: 12,
-    alignSelf: "flex-start",
+    marginTop: 16,
   },
   texteBoucle: {
     flex: 1,

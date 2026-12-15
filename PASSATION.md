@@ -28,6 +28,9 @@ seulement : aucun calcul, aucune route, aucune migration.
 - Mois retiré sous les chiffres des deux calendriers (demande de Pédro) ; dates du
   cycle ajoutées au-dessus du carnet dans Cotiser.
 - Jour manqué : gris **hachuré** (`Hachures`, `react-native-svg`), plus de chiffre barré.
+- Cotiser, « Sélectionner tout le reste du cycle » : vrai bouton à bordure, pleine
+  largeur ; l'icône ne passe plus seule au-dessus du texte (corrigé dans `Bouton`,
+  donc pour tous les boutons).
 - Membre de test avec des jours manqués : `npm run seed:membre-solde -- --jours-manques`
   (testé sur base jetable ; 499 tests passés). Même numéro que l'autre membre de
   test : à lancer sur une base où il n'existe pas.

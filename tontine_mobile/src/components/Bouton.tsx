@@ -132,8 +132,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    // Pas de retour à la ligne ici : l'icône se retrouvait seule au-dessus d'un
+    // texte long. C'est le texte qui passe sur deux lignes s'il le faut.
     gap: 8,
-    flexWrap: "wrap",
   },
   libelle: {
     flexShrink: 1,
