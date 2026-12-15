@@ -23,6 +23,7 @@ import { theme } from "@/theme";
 import {
   LIB_COMMENCER_NOUVEAU_CYCLE,
   LIB_COTISER,
+  LIB_DU_AU,
   LIB_COTISER_SOUS_TITRE,
   LIB_CYCLE_BOUCLE,
   LIB_ERREUR_CARNET,
@@ -214,6 +215,9 @@ export default function Cotiser() {
             ) : cycle.data && cycle.data.jours.length > 0 ? (
               <Animated.View entering={FadeInDown.duration(300).delay(60)}>
                 <Carte>
+                  <Text style={[theme.typographie.corps2Medium, styles.textePrimaire, styles.dates]}>
+                    {LIB_DU_AU(formaterDateCourte(cycle.data.dateDebut), formaterDateCourte(cycle.data.dateFin))}
+                  </Text>
                   {estBoucle ? null : (
                     <Text style={[theme.typographie.corps2Medium, styles.labelCarnet]}>{LIB_TOUCHER_JOURS_A_PAYER}</Text>
                   )}
@@ -314,6 +318,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
+  },
+  dates: {
+    marginBottom: 4,
   },
   labelCarnet: {
     color: theme.couleurs.texteSecondaire,

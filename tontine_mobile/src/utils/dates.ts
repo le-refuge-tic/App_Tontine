@@ -225,8 +225,3 @@ export function calculerDateFinCycle(dateDebut: string): string {
 export function jourDuMoisISO(iso: string): number {
   return Number(iso.split("-")[2]);
 }
-
-/** Mois court ("janv", "févr"…) d'une date AAAA-MM-JJ. */
-export function moisCourtISO(iso: string): string {
-  return MOIS_COURTS[Number(iso.split("-")[1]) - 1] ?? "";
-}

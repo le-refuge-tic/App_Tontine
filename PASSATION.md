@@ -22,6 +22,17 @@ seulement : aucun calcul, aucune route, aucune migration.
   affiche « Pas de cycle en cours ».
 - **Carnet** : payé bleu nuit, aujourd'hui orange, manqué gris barré, choisi orange
   plein avec coche. Avant, un jour manqué ressemblait à un jour à venir.
+- **Retours d'un collègue (15/12)** : zone pleine gardée ; onglet actif = fond sur
+  l'icône **et** le texte ; jours à venir plus discrets (blanc, bordure fine, légende
+  « À venir »), **pas gris** : le gris veut dire « manqué ».
+- Mois retiré sous les chiffres des deux calendriers (demande de Pédro) ; dates du
+  cycle ajoutées au-dessus du carnet dans Cotiser.
+- Jour manqué : gris **hachuré** (`Hachures`, `react-native-svg`), plus de chiffre barré.
+- Membre de test avec des jours manqués : `npm run seed:membre-solde -- --jours-manques`
+  (testé sur base jetable ; 499 tests passés). Même numéro que l'autre membre de
+  test : à lancer sur une base où il n'existe pas.
+- Remise à zéro de Neon demandée par Pédro : **pas encore faite** (`db:reset` refuse
+  une base en ligne sans `--force`, accord demandé). Ensuite, lancer ce seed.
 - **Onglets** : barre fixée en bas (`BarreOnglets`, remplace `BarreOngletsFlottante`).
 - Présentation et bienvenue sur fond bleu nuit ; vraies touches au clavier du code ;
   projets, rapport, retraits, paiements, Paramètres, notifications adaptés.

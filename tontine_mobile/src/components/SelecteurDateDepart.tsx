@@ -15,7 +15,6 @@ import {
   ecartJoursISO,
   formaterDateCourte,
   jourDuMoisISO,
-  moisCourtISO,
 } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
@@ -45,9 +44,8 @@ export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }:
   return (
     <View style={styles.conteneur}>
       <View onLayout={(e) => setLargeur(e.nativeEvent.layout.width)} style={[styles.grille, largeur ? null : styles.cache]}>
-        {dates.map((date, i) => {
+        {dates.map((date) => {
           const choisi = date === valeur;
-          const avecMois = i === 0 || jourDuMoisISO(date) === 1;
           const couleurTexte = choisi ? theme.couleurs.texteSurDecision : theme.couleurs.textePrimaire;
           return (
             <Pressable
@@ -63,7 +61,6 @@ export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }:
             >
               <View style={[styles.cellule, choisi ? styles.celluleChoisie : null]}>
                 <Text style={[theme.typographie.corpsMedium, { color: couleurTexte }]}>{jourDuMoisISO(date)}</Text>
-                {avecMois ? <Text style={[styles.mois, { color: couleurTexte }]}>{moisCourtISO(date)}</Text> : null}
               </View>
             </Pressable>
           );
@@ -131,10 +128,6 @@ const styles = StyleSheet.create({
   celluleChoisie: {
     backgroundColor: theme.couleurs.decision,
     borderColor: theme.couleurs.decision,
-  },
-  mois: {
-    ...theme.typographie.badge,
-    marginTop: -2,
   },
   resume: {
     backgroundColor: theme.couleurs.primaire,

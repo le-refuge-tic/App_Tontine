@@ -45,17 +45,15 @@ export function BarreOnglets({ state, navigateToTab, insets }: BarreOngletsProps
                 hapticSelection();
                 navigateToTab(route.key);
               }}
-              style={styles.onglet}
+              style={[styles.onglet, estActif && styles.ongletActif]}
               accessibilityRole="button"
               accessibilityState={{ selected: estActif }}
             >
-              <View style={[styles.rondIcone, estActif && styles.rondIconeActif]}>
-                <Icone
-                  nom={estActif ? conf.iconeActive : conf.icone}
-                  taille={22}
-                  couleur={estActif ? theme.couleurs.primaire : theme.couleurs.texteSecondaire}
-                />
-              </View>
+              <Icone
+                nom={estActif ? conf.iconeActive : conf.icone}
+                taille={22}
+                couleur={estActif ? theme.couleurs.primaire : theme.couleurs.texteSecondaire}
+              />
               <Text
                 style={[
                   estActif ? theme.typographie.badge : theme.typographie.legende2,
@@ -86,6 +84,7 @@ const styles = StyleSheet.create({
     borderTopColor: theme.couleurs.bordure,
     paddingTop: 8,
     paddingHorizontal: 8,
+    gap: 4,
     ...theme.ombres.onglets,
   },
   onglet: {
@@ -94,15 +93,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 2,
     minHeight: 52,
+    borderRadius: theme.rayons.case,
   },
-  rondIcone: {
-    width: 52,
-    height: 30,
-    borderRadius: theme.rayons.pilule,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rondIconeActif: {
+  // Le fond couvre l'icône et le texte ensemble.
+  ongletActif: {
     backgroundColor: theme.couleurs.primaireTresClair,
   },
 });

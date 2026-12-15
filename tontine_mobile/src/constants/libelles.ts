@@ -220,7 +220,7 @@ export const LIB_JOUR_SUR = (jour: number, total: number) => `Jour ${jour} sur $
 export const LIB_RETIRABLE = "Retirable";
 export const LIB_BLOQUE = "Bloqué";
 export const LIB_LEGENDE_PAYE = "Payé";
-export const LIB_LEGENDE_A_PAYER = "À payer";
+export const LIB_LEGENDE_A_VENIR = "À venir";
 /** Jour passé non payé : payable jusqu'à la fin du cycle, mais le manquement se voit. */
 export const LIB_LEGENDE_MANQUE = "Manqué";
 export const LIB_LEGENDE_CHOISI = "Choisi";

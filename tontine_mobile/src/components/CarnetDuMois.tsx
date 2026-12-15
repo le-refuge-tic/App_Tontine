@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
-import { LIB_AUJOURDHUI, LIB_LEGENDE_A_PAYER, LIB_LEGENDE_CHOISI, LIB_LEGENDE_MANQUE, LIB_LEGENDE_PAYE } from "@/constants/libelles";
-import { dateJourLocalISO, formaterDateCourte, jourDuMoisISO, moisCourtISO } from "@/utils/dates";
+import { LIB_AUJOURDHUI, LIB_LEGENDE_A_VENIR, LIB_LEGENDE_CHOISI, LIB_LEGENDE_MANQUE, LIB_LEGENDE_PAYE } from "@/constants/libelles";
+import { dateJourLocalISO, formaterDateCourte, jourDuMoisISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
+import { Hachures } from "./Hachures";
 import { Icone } from "./Icone";
 import type { JourCotisation } from "@/api/types";
 
@@ -21,8 +22,7 @@ const GAP = 8;
 
 /**
  * Carnet du cycle : une case par jour du cycle, dans l'ordre des dates. Chaque
- * case affiche le jour du mois ; le mois est rappelé sur la première case et
- * au 1er de chaque mois.
+ * case affiche seulement le jour du mois (pas de mois : cases trop petites).
  */
 export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes = [], onToggleJour }: Props) {
   const [largeur, setLargeur] = useState(0);
@@ -38,15 +38,13 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
   return (
     <View onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}>
       <View style={[styles.grille, largeur ? null : styles.cache]}>
-        {tries.map((jour, i) => {
+        {tries.map((jour) => {
           const selectionnable = modeSelection && jour.statut === "a_payer";
-          const nouveauMois = i === 0 || jourDuMoisISO(jour.datePrevue) === 1;
           return (
             <Cellule
               key={jour.id}
               jour={jour}
               taille={cellule}
-              mois={nouveauMois ? moisCourtISO(jour.datePrevue) : null}
               estAujourdhui={jour.datePrevue === aujourdhui}
               manque={estManque(jour)}
               modeSelection={modeSelection}
@@ -67,10 +65,8 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
 interface PropsCellule {
   jour: JourCotisation;
   taille: number;
-  /** Mois court affiché sous le numéro (première case, 1er du mois), sinon null. */
-  mois: string | null;
   estAujourdhui: boolean;
-  /** Jour passé non payé : gris, numéro barré. */
+  /** Jour passé non payé : gris hachuré. */
   manque: boolean;
   modeSelection: boolean;
   selectionne: boolean;
@@ -78,13 +74,15 @@ interface PropsCellule {
   onAppui: () => void;
 }
 
-function Cellule({ jour, taille, mois, estAujourdhui, manque, modeSelection, selectionne, selectionnable, onAppui }: PropsCellule) {
+function Cellule({ jour, taille, estAujourdhui, manque, modeSelection, selectionne, selectionnable, onAppui }: PropsCellule) {
   const c = theme.couleurs;
   const paye = jour.statut === "paye" || jour.statut === "rattrape";
   let fond: string = c.surface;
-  let bordure: string = c.bordureForte;
-  let texteCouleur: string = c.texteSecondaire;
-  let etat: string = LIB_LEGENDE_A_PAYER;
+  // Par défaut : jour à venir, volontairement discret (bordure fine, chiffre léger).
+  let bordure: string = c.bordure;
+  let texteCouleur: string = c.texteInactif;
+  const aVenir = !selectionne && !paye && !manque && !estAujourdhui;
+  let etat: string = LIB_LEGENDE_A_VENIR;
 
   if (selectionne) {
     fond = c.decision;
@@ -123,15 +121,15 @@ function Cellule({ jour, taille, mois, estAujourdhui, manque, modeSelection, sel
       accessibilityRole={selectionnable ? "checkbox" : undefined}
       accessibilityState={selectionnable ? { checked: selectionne } : undefined}
     >
-      <View style={[styles.cellule, { backgroundColor: fond, borderColor: bordure }]}>
+      <View style={[styles.cellule, { backgroundColor: fond, borderColor: bordure }, aVenir && styles.celluleAVenir]}>
+        {manque && !selectionne ? <Hachures taille={taille} /> : null}
         {paye || selectionne ? (
           <Icone nom="checkmark" taille={16} couleur={texteCouleur} />
         ) : (
-          <Text style={[theme.typographie.corpsMedium, { color: texteCouleur }, manque && styles.barre]}>
+          <Text style={[aVenir ? theme.typographie.corps : theme.typographie.corpsMedium, { color: texteCouleur }]}>
             {jourDuMoisISO(jour.datePrevue)}
           </Text>
         )}
-        {mois ? <Text style={[styles.mois, { color: texteCouleur }]}>{mois}</Text> : null}
       </View>
       {jour.coefficient > 1 ? (
         <View style={styles.badge} pointerEvents="none">
@@ -149,7 +147,7 @@ function Legende({ avecManques, modeSelection }: { avecManques: boolean; modeSel
   const items: { fond: string; bordure: string; libelle: string }[] = [
     { fond: c.primaire, bordure: c.primaire, libelle: LIB_LEGENDE_PAYE },
     { fond: modeSelection ? c.decisionClair : c.decision, bordure: c.decision, libelle: LIB_AUJOURDHUI },
-    { fond: c.surface, bordure: c.bordureForte, libelle: LIB_LEGENDE_A_PAYER },
+    { fond: c.surface, bordure: c.bordure, libelle: LIB_LEGENDE_A_VENIR },
   ];
   if (avecManques) items.push({ fond: c.manque, bordure: c.manque, libelle: LIB_LEGENDE_MANQUE });
   if (modeSelection) items.push({ fond: c.decision, bordure: c.decision, libelle: LIB_LEGENDE_CHOISI });
@@ -157,7 +155,9 @@ function Legende({ avecManques, modeSelection }: { avecManques: boolean; modeSel
     <View style={styles.legende}>
       {items.map((it) => (
         <View key={it.libelle} style={styles.legendeItem}>
-          <View style={[styles.legendePoint, { backgroundColor: it.fond, borderColor: it.bordure }]} />
+          <View style={[styles.legendePoint, { backgroundColor: it.fond, borderColor: it.bordure }]}>
+            {it.libelle === LIB_LEGENDE_MANQUE ? <Hachures taille={14} ecart={4} /> : null}
+          </View>
           <Text style={[theme.typographie.legende, { color: c.texteSecondaire }]}>{it.libelle}</Text>
         </View>
       ))}
@@ -182,12 +182,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  mois: {
-    ...theme.typographie.badge,
-    marginTop: -2,
-  },
-  barre: {
-    textDecorationLine: "line-through",
+  celluleAVenir: {
+    borderWidth: 1,
   },
   badge: {
     position: "absolute",
@@ -222,5 +218,6 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 4,
     borderWidth: 1.5,
+    overflow: "hidden",
   },
 });

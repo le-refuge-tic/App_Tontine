@@ -51,7 +51,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
   `npx tsc -p tsconfig.build.json --noEmit`.
 - Migrations : `npm run migration:run`. Seed : `npm run seed`.
 - Membre de test avec un solde (sans FedaPay) : `npm run seed:membre-solde`
-  (lit `SEED_MEMBRE_PHONE` et `SEED_MEMBRE_PASSWORD` dans le `.env`). Ses
+  (option `-- --jours-manques` : cycle en cours avec des jours manqués ;
+  lit `SEED_MEMBRE_PHONE` et `SEED_MEMBRE_PASSWORD` dans le `.env`). Ses
   écritures du mois précédent sont datées dans le passé via le champ `date`
   de `EcritureComptable.enregistrer`, réservé aux seeds.
 
@@ -79,7 +80,7 @@ Ne contient aucun secret : ne jamais y en ajouter.
   par écran), le jour d'aujourd'hui, les choix actifs et le point de la cloche. Sur l'orange, texte
   `texteSurDecision` (jamais blanc, illisible). Zone foncée : `FondFonce` +
   `BarreEtatClaire`. Cartes à bordure, sans ombre.
-  **Carnet** : jour passé non payé = gris, numéro barré, légende « Manqué »
+  **Carnet** : jour passé non payé = gris hachuré, légende « Manqué »
   (demande de Pédro), mais toujours payable jusqu'à la fin du cycle.
   Vibrations : uniquement via `utils/haptics.ts` (une seule par geste ; ne pas
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
@@ -478,8 +479,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   (`fedapay@1.2.5`) — pas de correctif sans risquer de casser FedaPay.
 - Mobile : 6 « moderate » (14/12/2026) : `minimatch` via Expo (le correctif
   rétrograderait Expo 58 → 52, outils de développement) et `css-what` via
-  `react-native-svg` (déjà présent ; module jamais importé dans `src/`, voir
-  la taille de l'APK dans `PASSATION.md`).
+  `react-native-svg` (utilisé par `Hachures.tsx` : ne pas le désinstaller).
 
 ## 7. FedaPay
 

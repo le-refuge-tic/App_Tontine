@@ -20,8 +20,8 @@ export const couleurs = {
   textePrimaire: "#10213F",
   /** Texte secondaire. */
   texteSecondaire: "#5B6B82",
-  /** Texte d'exemple dans un champ vide, icônes inactives. */
-  texteInactif: "#76849A",
+  /** Texte d'exemple dans un champ vide, icônes inactives, jours à venir. */
+  texteInactif: "#69778D",
 
   /** Bleu nuit : titres, icônes, liens, jours payés, onglet actif. */
   primaire: "#10213F",

@@ -21,7 +21,9 @@ import {
 } from '../../common/enums';
 import { construireCycle } from '../../common/utils/cycle.util';
 import {
+  ajouterJours,
   aujourdhuiLocal,
+  calculerDateFinCycle,
   dateLocaleISO,
   dernierJourMoisISO,
   premierJourMoisISO,
@@ -45,9 +47,18 @@ import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
  * déjà. Refuse de s'exécuter en production.
  *
  *   npm run seed:membre-solde
+ *
+ * Avec `--jours-manques` : un seul cycle, commencé il y a 14 jours, dont
+ * certains jours passés n'ont pas été payés (carnet : jours « manqués »).
+ *
+ *   npm run seed:membre-solde -- --jours-manques
  */
 const MISE = 1000;
 const NOM = 'Membre Test Retrait';
+const AVEC_JOURS_MANQUES = process.argv.includes('--jours-manques');
+/** Ancienneté du cycle et rangs des jours non payés, avec `--jours-manques`. */
+const JOURS_DEPUIS_DEPART = 14;
+const RANGS_MANQUES: readonly number[] = [3, 7, 8, 12];
 
 /** Résultat de la création d'un cycle payé. */
 interface CycleCotise {
@@ -69,6 +80,7 @@ async function creerCycleCotise(
   statut: StatutCycle,
   fuseau: string,
   dateEcriture?: Date,
+  rangsManques: readonly number[] = [],
 ): Promise<CycleCotise> {
   const cycle = construireCycle({
     souscription,
@@ -81,7 +93,10 @@ async function creerCycleCotise(
   cycle.statut = statut;
   let cotise = 0;
   for (const jour of cycle.jourCotisations) {
-    if (jour.datePrevue <= bornes.payeJusquAu) {
+    if (
+      jour.datePrevue <= bornes.payeJusquAu &&
+      !rangsManques.includes(jour.numeroJour)
+    ) {
       jour.montantPaye = jour.montantDu;
       jour.statut = StatutJourCotisation.PAYE;
       cotise += jour.montantDu;
@@ -120,7 +135,7 @@ async function creerCycleCotise(
   return { cycle: cycleSauve, cotise, fonds: cycleSauve.fondsCaisseRetenu };
 }
 
-/** Crée le membre, son portefeuille et sa souscription démarrée le mois dernier. */
+/** Crée le membre et sa souscription active. */
 async function creerMembreEtSouscription(
   manager: EntityManager,
   phone: string,
@@ -153,6 +168,53 @@ async function creerMembreEtSouscription(
   );
   souscription.membre = membre;
   return souscription;
+}
+
+/** `--jours-manques` : un cycle en cours avec des jours passés non payés. */
+async function remplirAvecJoursManques(
+  manager: EntityManager,
+  phone: string,
+  motDePasse: string,
+  pays: Pays,
+): Promise<void> {
+  const aujourdhui = dateLocaleISO(pays.fuseau);
+  const debut = ajouterJours(aujourdhui, -JOURS_DEPUIS_DEPART);
+  const souscription = await creerMembreEtSouscription(
+    manager,
+    phone,
+    motDePasse,
+    debut,
+    pays.code,
+  );
+  const { cycle, cotise, fonds } = await creerCycleCotise(
+    manager,
+    souscription,
+    1,
+    {
+      debut,
+      fin: calculerDateFinCycle(debut),
+      // Le jour même reste à payer.
+      payeJusquAu: ajouterJours(aujourdhui, -1),
+    },
+    StatutCycle.EN_COURS,
+    pays.fuseau,
+    undefined,
+    RANGS_MANQUES,
+  );
+  const portefeuilleRepo = manager.getRepository(Portefeuille);
+  await portefeuilleRepo.save(
+    portefeuilleRepo.create({
+      soldeCotisation: cotise,
+      soldeEpargne: 0,
+      soldeBloque: 0,
+      membre: { id: souscription.membre.id },
+    }),
+  );
+  console.log(
+    `Seed membre-solde : membre « ${NOM} » créé, avec des jours manqués.\n` +
+      `  Cycle en cours (${cycle.dateDebut} → ${cycle.dateFin}) : ${cotise} cotisés, ${fonds} de fonds de caisse.\n` +
+      `  Jours manqués : ${RANGS_MANQUES.map((r) => ajouterJours(debut, r - 1)).join(', ')}.`,
+  );
 }
 
 async function remplir(
@@ -265,7 +327,9 @@ async function run(): Promise<void> {
       return;
     }
     await dataSource.transaction((manager) =>
-      remplir(manager, phone, motDePasse, pays),
+      AVEC_JOURS_MANQUES
+        ? remplirAvecJoursManques(manager, phone, motDePasse, pays)
+        : remplir(manager, phone, motDePasse, pays),
     );
   } finally {
     await dataSource.destroy();
