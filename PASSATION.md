@@ -51,6 +51,12 @@ pénalité après un cycle bouclé tardivement).
 - Vérifié par simulation avant/après, `tsc` et `lint` → exit 0. À confirmer sur
   téléphone.
 
+### Jour de départ périmé — CORRIGÉ, commité le 15/12
+- Page laissée ouverte jusqu'au lendemain : le jour choisi restait la veille, le
+  serveur refusait. Hook `useAujourdhui` (date relue au retour dans l'app) ; un
+  jour passé est remplacé par le premier jour possible. Choix de la mise et
+  nouveau cycle. `tsc`, `lint` → exit 0. Pas testé sur téléphone.
+
 ### En-tête fixe — CODÉ, commité le 15/12
 - Demande de Pédro : ne plus devoir remonter pour toucher la flèche. Nouvelle
   propriété `entete` de `Ecran` : connexion, inscription (et son code), nouveau

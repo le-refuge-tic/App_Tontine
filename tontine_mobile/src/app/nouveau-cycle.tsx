@@ -34,7 +34,8 @@ import {
 } from "@/hooks/useRequetes";
 import { ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { ajouterJoursISO, dateJourLocalISO } from "@/utils/dates";
+import { useAujourdhui } from "@/hooks/useAujourdhui";
+import { ajouterJoursISO } from "@/utils/dates";
 import { hapticSucces } from "@/utils/haptics";
 
 type ChoixMise = "garder" | "changer";
@@ -50,12 +51,13 @@ export default function NouveauCycle() {
   const lancer = useLancerNouveauCycle();
   const { afficher } = useToast();
 
-  const aujourdhui = dateJourLocalISO();
+  const aujourdhui = useAujourdhui();
   // Au plus tôt le lendemain de la fin du cycle en cours (aujourd'hui sans cycle).
   const auPlusTot = cycle.data ? ajouterJoursISO(cycle.data.dateFin, 1) : aujourdhui;
   const auPlusTard = ajouterJoursISO(aujourdhui, DELAI_MAX_DEPART_JOURS);
   const [dateChoisie, setDate] = useState<string | null>(null);
-  const dateDebut = dateChoisie ?? auPlusTot;
+  // Jour choisi devenu trop tôt (page laissée ouverte jusqu'au lendemain) → premier jour possible.
+  const dateDebut = dateChoisie !== null && dateChoisie >= auPlusTot ? dateChoisie : auPlusTot;
 
   const miseActuelle = cycle.data?.miseBase ?? souscription.data?.miseBase;
   const miseMinimale = regles.data?.miseMinimale;

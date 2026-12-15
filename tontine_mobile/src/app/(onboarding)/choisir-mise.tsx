@@ -30,7 +30,8 @@ import {
   LIB_VERROUILLE_CHAQUE_CYCLE,
 } from "@/constants/libelles";
 import { DELAI_MAX_DEPART_JOURS, MISE_INITIALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
-import { ajouterJoursISO, dateJourLocalISO } from "@/utils/dates";
+import { useAujourdhui } from "@/hooks/useAujourdhui";
+import { ajouterJoursISO } from "@/utils/dates";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { useCreerSouscription, useReglesMise } from "@/hooks/useRequetes";
 import { ErreurApi } from "@/api";
@@ -52,8 +53,10 @@ export default function ChoisirMise() {
   const mise = miseChoisie ?? Math.max(MISE_INITIALE, miseMinimale ?? 0);
   const [regularite, setRegularite] = useState<Regularite>("jour");
   // Jour de départ du premier cycle : d'aujourd'hui à DELAI_MAX_DEPART_JOURS plus tard.
-  const aujourdhui = dateJourLocalISO();
-  const [dateDebut, setDateDebut] = useState(aujourdhui);
+  const aujourdhui = useAujourdhui();
+  const [dateChoisie, setDateDebut] = useState<string | null>(null);
+  // Jour choisi devenu passé (page laissée ouverte jusqu'au lendemain) → aujourd'hui.
+  const dateDebut = dateChoisie !== null && dateChoisie >= aujourdhui ? dateChoisie : aujourdhui;
   const creer = useCreerSouscription();
   const { afficher } = useToast();
 
