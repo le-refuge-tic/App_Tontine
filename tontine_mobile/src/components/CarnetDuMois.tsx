@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
 import { LIB_AUJOURDHUI, LIB_LEGENDE_A_VENIR, LIB_LEGENDE_CHOISI, LIB_LEGENDE_MANQUE, LIB_LEGENDE_PAYE } from "@/constants/libelles";
 import { dateJourLocalISO, formaterDateCourte, jourDuMoisISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
+import { GrilleCalendrier } from "./GrilleCalendrier";
 import { Hachures } from "./Hachures";
 import { Icone } from "./Icone";
 import type { JourCotisation } from "@/api/types";
@@ -18,16 +18,13 @@ interface Props {
   onToggleJour?: (jourId: number) => void;
 }
 
-const GAP = 8;
-
 /**
- * Carnet du cycle : une case par jour du cycle, dans l'ordre des dates. Chaque
- * case affiche seulement le jour du mois (pas de mois : cases trop petites).
+ * Carnet du cycle : une case par jour du cycle, rangée sous son jour de la
+ * semaine. Chaque case affiche le jour du mois ; le nom du mois est écrit au
+ * début de chaque mois (voir `GrilleCalendrier`).
  */
 export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes = [], onToggleJour }: Props) {
-  const [largeur, setLargeur] = useState(0);
   const aujourdhui = dateJourLocalISO();
-  const cellule = Math.max(0, Math.floor((largeur - 6 * GAP) / 7));
   const selectionnes = new Set(joursSelectionnes);
   const tries = [...jours].sort((a, b) => a.datePrevue.localeCompare(b.datePrevue));
   // Jour passé non payé : il reste payable jusqu'à la fin du cycle, mais le
@@ -36,15 +33,16 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
     j.statut === "perdu" || (j.statut === "a_payer" && j.datePrevue < aujourdhui);
 
   return (
-    <View onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}>
-      <View style={[styles.grille, largeur ? null : styles.cache]}>
-        {tries.map((jour) => {
+    <View>
+      <GrilleCalendrier
+        jours={tries}
+        lireDate={(jour) => jour.datePrevue}
+        rendreJour={(jour, taille) => {
           const selectionnable = modeSelection && jour.statut === "a_payer";
           return (
             <Cellule
-              key={jour.id}
               jour={jour}
-              taille={cellule}
+              taille={taille}
               estAujourdhui={jour.datePrevue === aujourdhui}
               manque={estManque(jour)}
               modeSelection={modeSelection}
@@ -53,8 +51,8 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
               onAppui={() => selectionnable && onToggleJour?.(jour.id)}
             />
           );
-        })}
-      </View>
+        }}
+      />
       <Legende avecManques={tries.some(estManque)} modeSelection={modeSelection} />
     </View>
   );
@@ -166,14 +164,6 @@ function Legende({ avecManques, modeSelection }: { avecManques: boolean; modeSel
 }
 
 const styles = StyleSheet.create({
-  grille: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: GAP,
-  },
-  cache: {
-    opacity: 0,
-  },
   cellule: {
     flex: 1,
     borderRadius: theme.rayons.case,

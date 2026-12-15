@@ -4,6 +4,21 @@
 
 ---
 
+## Session du 15/12/2026 (suite 2) — calendriers avec marche entre deux mois (CODÉ, commité)
+
+Demande de Pédro, d'après le calendrier de l'iPhone. Mobile seulement.
+- ⚠️ **Changement d'affichage** : les cases ne se suivent plus depuis la gauche ;
+  chaque date est sous son jour de la semaine (L M M J V S D). Le nouveau mois
+  commence une ligne plus bas, avec son nom et un trait.
+- Nouveau : `components/GrilleCalendrier.tsx`, `utils/calendrier.ts`. Utilisés par
+  `CarnetDuMois` (accueil, Cotiser) et `SelecteurDateDepart` (choix de la mise,
+  nouveau cycle). Couleurs, hachures et sélection inchangées.
+- `npx tsc --noEmit` et `npm run lint` → exit 0. Rangement simulé sur 6 périodes
+  (1er du mois un lundi, un dimanche, départ le 31, trois mois) : correct.
+  **Testé par Pédro sur téléphone : OK.**
+
+---
+
 ## Session du 15/12/2026 (suite) — nouveau design de l'app (CODÉ, commité)
 
 Demandé par ceux qui veulent l'app. Plan et palette acceptés par Pédro. Mobile

@@ -221,6 +221,17 @@ export function calculerDateFinCycle(dateDebut: string): string {
   return depuisUTC(Date.UTC(annee!, mois!, jour!) - MS_PAR_JOUR);
 }
 
+/** Jour de la semaine d'une date AAAA-MM-JJ : 0 = lundi … 6 = dimanche. */
+export function jourDeLaSemaineISO(iso: string): number {
+  return (new Date(versUTC(iso)).getUTCDay() + 6) % 7;
+}
+
+/** "Déc" (depuis AAAA-MM ou AAAA-MM-JJ). */
+export function nomMoisCourt(iso: string): string {
+  const nom = MOIS_COURTS[Number(iso.split("-")[1]) - 1]!;
+  return nom.charAt(0).toUpperCase() + nom.slice(1);
+}
+
 /** Numéro du jour dans le mois (1-31) d'une date AAAA-MM-JJ. */
 export function jourDuMoisISO(iso: string): number {
   return Number(iso.split("-")[2]);

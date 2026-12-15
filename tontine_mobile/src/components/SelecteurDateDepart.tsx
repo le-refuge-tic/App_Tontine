@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { theme } from "@/theme";
@@ -17,6 +16,7 @@ import {
   jourDuMoisISO,
 } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
+import { GrilleCalendrier } from "./GrilleCalendrier";
 import { Icone } from "./Icone";
 
 interface Props {
@@ -29,32 +29,29 @@ interface Props {
   onChange: (date: string) => void;
 }
 
-const GAP = 8;
-
 /**
  * Choix du jour de départ d'un cycle, sur le calendrier : une case par jour
  * possible. Affiche dessous, bien en évidence, les dates du cycle obtenu.
  */
 export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }: Props) {
-  const [largeur, setLargeur] = useState(0);
-  const cellule = Math.max(0, Math.floor((largeur - 6 * GAP) / 7));
   const nombre = Math.max(0, ecartJoursISO(auPlusTot, auPlusTard)) + 1;
   const dates = Array.from({ length: nombre }, (_, i) => ajouterJoursISO(auPlusTot, i));
 
   return (
     <View style={styles.conteneur}>
-      <View onLayout={(e) => setLargeur(e.nativeEvent.layout.width)} style={[styles.grille, largeur ? null : styles.cache]}>
-        {dates.map((date) => {
+      <GrilleCalendrier
+        jours={dates}
+        lireDate={(date) => date}
+        rendreJour={(date, taille) => {
           const choisi = date === valeur;
           const couleurTexte = choisi ? theme.couleurs.texteSurDecision : theme.couleurs.textePrimaire;
           return (
             <Pressable
-              key={date}
               onPress={() => {
                 hapticSelection();
                 onChange(date);
               }}
-              style={{ width: cellule, height: cellule }}
+              style={{ width: taille, height: taille }}
               accessibilityRole="radio"
               accessibilityState={{ selected: choisi }}
               accessibilityLabel={formaterDateCourte(date)}
@@ -64,8 +61,8 @@ export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }:
               </View>
             </Pressable>
           );
-        })}
-      </View>
+        }}
+      />
       <ResumeCycle debut={formaterDateCourte(valeur)} fin={formaterDateCourte(calculerDateFinCycle(valeur))} />
     </View>
   );
@@ -108,14 +105,6 @@ function DateResume({ libelle, date }: { libelle: string; date: string }) {
 const styles = StyleSheet.create({
   conteneur: {
     gap: 16,
-  },
-  grille: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: GAP,
-  },
-  cache: {
-    opacity: 0,
   },
   cellule: {
     flex: 1,

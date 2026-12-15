@@ -82,6 +82,9 @@ Ne contient aucun secret : ne jamais y en ajouter.
   `BarreEtatClaire`. Cartes à bordure, sans ombre.
   **Carnet** : jour passé non payé = gris hachuré, légende « Manqué »
   (demande de Pédro), mais toujours payable jusqu'à la fin du cycle.
+  **Calendriers** (carnet et jour de départ) : toujours par `GrilleCalendrier`
+  (lundi → dimanche, chaque date sous son jour ; nouveau mois une ligne plus
+  bas avec son nom, rangement dans `utils/calendrier.ts`).
   Vibrations : uniquement via `utils/haptics.ts` (une seule par geste ; ne pas
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
 - Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`

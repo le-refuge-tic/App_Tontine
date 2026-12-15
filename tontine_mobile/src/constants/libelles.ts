@@ -113,6 +113,8 @@ export const LIB_AUJOURDHUI = "Aujourd'hui";
 export const LIB_AUCUNE_ECHEANCE = "Aucune échéance à venir";
 export const LIB_A_PAYER = "À payer";
 export const LIB_PAYER_ECHEANCE = (montant: string) => `Payer l'échéance de ${montant}`;
+/** En-tête des calendriers, du lundi au dimanche. */
+export const LIB_INITIALES_JOURS = ["L", "M", "M", "J", "V", "S", "D"];
 export const LIB_CARNET_DU_MOIS = "Carnet du cycle";
 export const LIB_PAS_DE_CYCLE = "Pas de cycle en cours";
 export const LIB_PAS_DE_CYCLE_MSG = "Commence un nouveau cycle pour reprendre ta cotisation.";
