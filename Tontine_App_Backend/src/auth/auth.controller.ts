@@ -15,6 +15,7 @@ import { ConnexionDto } from './dto/connexion.dto';
 import { RafraichirDto } from './dto/rafraichir.dto';
 import { ChangerPasswordDto } from './dto/changer-password.dto';
 import { DefinirCodeRetraitDto } from './dto/definir-code-retrait.dto';
+import { VerifierPasswordDto } from './dto/verifier-password.dto';
 import { VerifierCodeRetraitDto } from './dto/verifier-code-retrait.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
@@ -131,6 +132,21 @@ export class AuthController {
   })
   deconnecterAutresAppareils(@UtilisateurCourant() membre: Membre) {
     return this.authService.deconnecterAutresAppareils(membre);
+  }
+
+  @Throttle(THROTTLE_AUTH)
+  @Post('verifier-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Vérifie le mot de passe avant le choix d’un nouveau code de retrait. 403 s’il est faux, 429 après trop d’essais.',
+  })
+  verifierPassword(
+    @UtilisateurCourant() membre: Membre,
+    @Body() dto: VerifierPasswordDto,
+  ) {
+    return this.authService.verifierPassword(membre.id, dto.password);
   }
 
   @Throttle(THROTTLE_AUTH)

@@ -247,6 +247,10 @@ export function useMarquerLue() {
   });
 }
 
+export function useVerifierPassword() {
+  return useMutation({ mutationFn: (password: string) => auth.verifierPassword(password) });
+}
+
 export function useDefinirCodeRetrait() {
   const { modifierMembreLocal } = useAuth();
   return useMutation({

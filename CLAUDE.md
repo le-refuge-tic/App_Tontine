@@ -334,6 +334,9 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   (mobile). En ligne depuis le 15/12 (`02e222a`).
 - `POST /auth/verifier-numero` (public, 204 / 400 / 409) : appelé par « Continuer »
   à l'inscription, **avant** le choix du code. `inscrire` refait le contrôle.
+- `POST /auth/verifier-password` (connecté, 204 / 403 / 429) : appelé avant le choix
+  d'un nouveau code (`DefinirCodeRetrait`). Règle : **vérifier chaque étape
+  avant de passer à la suivante**, pas tout à la fin.
 - `GET /auth/moi` → `codeRetraitDefini`. `false` (ancien membre, code effacé par
   l'admin) → écran `definir-code-retrait` imposé par `GateNavigation`.
 - **Mot de passe ou code faux sur une route connectée = 403, jamais 401** : pour
@@ -393,7 +396,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **497 tests**, 27 suites (`npm test`) + **23 tests
+- Dernier compte : **499 tests**, 27 suites (`npm test`) + **23 tests
   d'intégrité** (`npm run test:integrite`), 15/12/2026.
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;

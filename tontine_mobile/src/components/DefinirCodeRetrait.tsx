@@ -8,7 +8,7 @@ import {
   LIB_ERREUR_DEFINIR_CODE,
   LIB_MOT_DE_PASSE,
 } from "@/constants/libelles";
-import { useDefinirCodeRetrait } from "@/hooks/useRequetes";
+import { useDefinirCodeRetrait, useVerifierPassword } from "@/hooks/useRequetes";
 import { theme } from "@/theme";
 import { hapticErreur, hapticSucces } from "@/utils/haptics";
 import { Bouton } from "./Bouton";
@@ -19,20 +19,27 @@ import { useToast } from "./Toast";
 /**
  * Définir ou changer son code de retrait : mot de passe, puis nouveau code
  * saisi deux fois. Utilisé par la page Paramètres et par l'écran imposé aux
- * membres sans code. Le mot de passe n'est vérifié qu'à l'envoi : une erreur
- * ramène donc à la première étape.
+ * membres sans code. Le mot de passe est vérifié avant de passer au code, puis
+ * de nouveau à l'envoi (une erreur ramène alors à la première étape).
  */
 export function DefinirCodeRetrait({ onTermine }: { onTermine?: () => void }) {
   const definir = useDefinirCodeRetrait();
+  const verifier = useVerifierPassword();
   const { afficher } = useToast();
   const [password, setPassword] = useState("");
   const [etape, setEtape] = useState<"password" | "code">("password");
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const continuer = () => {
-    if (password.length === 0) return;
+  const continuer = async () => {
+    if (password.length === 0 || verifier.isPending) return;
     setErreur(null);
-    setEtape("code");
+    try {
+      await verifier.mutateAsync(password);
+      setEtape("code");
+    } catch (e) {
+      setErreur(e instanceof ErreurApi ? e.message : LIB_ERREUR_DEFINIR_CODE);
+      hapticErreur();
+    }
   };
 
   const enregistrer = async (code: string) => {
@@ -60,9 +67,9 @@ export function DefinirCodeRetrait({ onTermine }: { onTermine?: () => void }) {
         onChangeText={setPassword}
         iconeGauche="lock-closed-outline"
         erreur={erreur}
-        onSubmitEditing={continuer}
+        onSubmitEditing={() => void continuer()}
       />
-      <Bouton libelle={LIB_CONTINUER} desactive={password.length === 0} onPress={continuer} />
+      <Bouton libelle={LIB_CONTINUER} chargement={verifier.isPending} desactive={password.length === 0} onPress={() => void continuer()} />
     </View>
   );
 }

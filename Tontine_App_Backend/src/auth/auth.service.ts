@@ -369,6 +369,14 @@ export class AuthService {
   //  Définir / changer le code de retrait
   // ─────────────────────────────────────────────
 
+  /**
+   * Contrôle fait avant le choix du nouveau code de retrait.
+   * `definirCodeRetrait` redemande et revérifie le mot de passe.
+   */
+  async verifierPassword(membreId: number, password: string): Promise<void> {
+    await this.confirmerPassword(membreId, password, 'Mot de passe incorrect.');
+  }
+
   async definirCodeRetrait(
     membreId: number,
     dto: DefinirCodeRetraitDto,

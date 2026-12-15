@@ -123,6 +123,15 @@ export async function modifierNom(membreId: number, nom: string): Promise<string
   return (await requete<Membre>(`/membres/${membreId}`, { method: "PATCH", body: { nom } })).nom;
 }
 
+/** POST /auth/verifier-password — avant le choix d'un nouveau code : erreur 403 si le mot de passe est faux. */
+export async function verifierPassword(password: string): Promise<void> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return;
+  }
+  await requete<never>("/auth/verifier-password", { method: "POST", body: { password } });
+}
+
 /** POST /auth/code-retrait — définit ou change le code de retrait. */
 export async function definirCodeRetrait(params: { password: string; codeRetrait: string }): Promise<void> {
   if (EST_MODE_DEMO) {

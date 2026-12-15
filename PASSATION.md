@@ -51,6 +51,16 @@ pénalité après un cycle bouclé tardivement).
 - Vérifié par simulation avant/après, `tsc` et `lint` → exit 0. À confirmer sur
   téléphone.
 
+### Mot de passe vérifié avant le choix du code — CODÉ, commité et poussé le 15/12
+- Vu par Pédro (ancien compte) : un mauvais mot de passe menait quand même au
+  choix du code, l'erreur n'arrivait qu'à la fin.
+- Nouvelle route `POST /auth/verifier-password` (même compteur d'essais que la
+  connexion), appelée par « Continuer » dans `DefinirCodeRetrait` (écran imposé
+  et Paramètres). Pas de migration.
+- `npm test` → 27 suites, **499 passés** ; eslint, tsc, lint mobile → exit 0.
+  Essai réel sur base jetable : faux 403, bon 204, sans jeton 401.
+- Pousser et attendre Render **avant** de tester. Pas testé sur téléphone.
+
 ### Animations trop fortes — CORRIGÉ, commité (`02e222a`)
 - Vu par Pédro : le petit message (« numéro déjà utilisé »…) rebondissait de haut
   en bas. Cause : ressorts très peu freinés (`damping` 18 avec la masse 4 par

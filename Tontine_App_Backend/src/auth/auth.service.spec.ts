@@ -540,6 +540,31 @@ describe('AuthService', () => {
 
   // ─── definirCodeRetrait ──────────────────────────────────────────────────
 
+  describe('verifierPassword', () => {
+    it('accepte le bon mot de passe, sans rien modifier', async () => {
+      const membre = await fabriqueMembre({ passwordBrut: 'Password1' });
+      membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
+
+      await expect(
+        service.verifierPassword(1, 'Password1'),
+      ).resolves.toBeUndefined();
+      expect(membreRepoMock.update).not.toHaveBeenCalled();
+    });
+
+    it('compte un mot de passe faux et répond 403', async () => {
+      const membre = await fabriqueMembre({ tentativesConnexionEchouees: 1 });
+      membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
+
+      await expect(service.verifierPassword(1, 'Mauvais1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(membreRepoMock.update).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ tentativesConnexionEchouees: 2 }),
+      );
+    });
+  });
+
   describe('definirCodeRetrait', () => {
     it('refuse un code de retrait identique au password (comparaison brut)', async () => {
       const membre = await fabriqueMembre({ passwordBrut: 'Password1' });
