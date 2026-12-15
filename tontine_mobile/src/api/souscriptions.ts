@@ -39,12 +39,13 @@ export async function obtenirRegles(): Promise<ReglesMise> {
 }
 
 /**
- * POST /souscriptions — crée la souscription pour le membre connecté.
- * Le serveur déduit le membre depuis le jeton JWT.
+ * POST /souscriptions — crée la souscription pour le membre connecté, avec le
+ * jour de départ du premier cycle. Le serveur déduit le membre depuis le jeton JWT.
  */
 export async function creerSouscription(params: {
   miseBase: number;
   regularite: Regularite;
+  dateDebut: string;
 }): Promise<Souscription> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
@@ -52,6 +53,6 @@ export async function creerSouscription(params: {
   }
   return requete<Souscription>("/souscriptions", {
     method: "POST",
-    body: { miseBase: params.miseBase, regularite: params.regularite },
+    body: { miseBase: params.miseBase, regularite: params.regularite, dateDebut: params.dateDebut },
   });
 }

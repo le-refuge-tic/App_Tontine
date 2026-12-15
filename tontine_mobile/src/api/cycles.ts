@@ -1,7 +1,7 @@
 import { EST_MODE_DEMO } from "@/constants/env";
-import { delaiDemo, cycleDemo, fabriquerJoursRattrapablesDemo } from "./fixtures";
+import { delaiDemo, cycleDemo, lancerCycleDemo, prochainCycleDemo } from "./fixtures";
 import { requete, ErreurApi } from "./client";
-import type { Cycle, CycleAvecJours, JourRattrapable } from "./types";
+import type { Cycle, CycleAvecJours, ProchainCycle } from "./types";
 
 /** GET /cycles — cycles du membre connecté (sans jours chargés). */
 export async function listerCycles(): Promise<Cycle[]> {
@@ -29,14 +29,28 @@ export async function obtenirCycleEnCours(): Promise<CycleAvecJours | null> {
   }
 }
 
-/**
- * GET /cycles/jours-rattrapables — jours « perdu » du membre (tous cycles),
- * avec leur cycle. Utilisé pour la liste de rattrapage sur l'écran Cotiser.
- */
-export async function obtenirJoursRattrapables(): Promise<JourRattrapable[]> {
+/** GET /cycles/prochain — cycle déjà lancé qui commence plus tard, ou null. */
+export async function obtenirProchainCycle(): Promise<ProchainCycle | null> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
-    return fabriquerJoursRattrapablesDemo();
+    return prochainCycleDemo();
   }
-  return requete<JourRattrapable[]>("/cycles/jours-rattrapables");
+  // Sans cycle à venir, le serveur répond 200 avec un corps vide : `requete`
+  // renvoie alors undefined, que React Query refuse. On le ramène à null.
+  return (await requete<ProchainCycle | null>("/cycles/prochain")) ?? null;
+}
+
+/**
+ * POST /cycles/nouveau — lance le cycle suivant au jour de départ choisi.
+ * `miseBase` facultative : absente = mise actuelle. Le serveur contrôle les dates.
+ */
+export async function lancerNouveauCycle(params: {
+  dateDebut: string;
+  miseBase?: number;
+}): Promise<ProchainCycle> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return lancerCycleDemo(params.dateDebut, params.miseBase ?? cycleDemo.miseBase);
+  }
+  return requete<ProchainCycle>("/cycles/nouveau", { method: "POST", body: params });
 }

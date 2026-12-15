@@ -6,6 +6,7 @@ import { Ecran } from "@/components/Ecran";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Carte } from "@/components/Carte";
 import { SelecteurMise } from "@/components/SelecteurMise";
+import { SelecteurDateDepart } from "@/components/SelecteurDateDepart";
 import { ControleSegmente, type OptionSegmente } from "@/components/ControleSegmente";
 import { Bouton } from "@/components/Bouton";
 import { Icone, type NomIcone } from "@/components/Icone";
@@ -20,6 +21,7 @@ import {
   LIB_ERREUR_DEMARRER_COTISATION,
   LIB_ERREUR_REGLES_MISE,
   LIB_FONDS_CAISSE_NON_RENDU,
+  LIB_JOUR_DE_DEPART,
   LIB_MISE_MINIMUM,
   LIB_NOTE_31_JOURS,
   LIB_REGULARITE,
@@ -28,7 +30,8 @@ import {
   LIB_REGULARITE_SEMAINE,
   LIB_VERROUILLE_CHAQUE_CYCLE,
 } from "@/constants/libelles";
-import { MISE_INITIALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
+import { DELAI_MAX_DEPART_JOURS, MISE_INITIALE, PAS_MISE, PUCES_MISE } from "@/constants/app";
+import { ajouterJoursISO, dateJourLocalISO } from "@/utils/dates";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { useCreerSouscription, useReglesMise } from "@/hooks/useRequetes";
 import { ErreurApi } from "@/api";
@@ -49,6 +52,9 @@ export default function ChoisirMise() {
   const [miseChoisie, setMise] = useState<number | null>(null);
   const mise = miseChoisie ?? Math.max(MISE_INITIALE, miseMinimale ?? 0);
   const [regularite, setRegularite] = useState<Regularite>("jour");
+  // Jour de départ du premier cycle : d'aujourd'hui à DELAI_MAX_DEPART_JOURS plus tard.
+  const aujourdhui = dateJourLocalISO();
+  const [dateDebut, setDateDebut] = useState(aujourdhui);
   const creer = useCreerSouscription();
   const { afficher } = useToast();
 
@@ -59,7 +65,7 @@ export default function ChoisirMise() {
   const commencer = async () => {
     if (!miseValide) return;
     try {
-      await creer.mutateAsync({ miseBase: mise, regularite });
+      await creer.mutateAsync({ miseBase: mise, regularite, dateDebut });
       hapticSucces();
       // Ne pas naviguer ici : GateNavigation détecte la nouvelle souscription
       // dès que useEtatSouscription repasse à "oui" et redirige vers l'accueil.
@@ -70,7 +76,7 @@ export default function ChoisirMise() {
   };
 
   return (
-    <Ecran>
+    <Ecran defilement>
       <View style={styles.contenu}>
         <BandeauRetour titre={LIB_CHOISIR_MA_MISE} />
         <View style={styles.formulaire}>
@@ -96,6 +102,18 @@ export default function ChoisirMise() {
             {LIB_REGULARITE}
           </Text>
           <ControleSegmente options={OPTIONS_REGULARITE} valeur={regularite} onChange={(v) => setRegularite(v as Regularite)} />
+
+          <Text style={[theme.typographie.corps2Medium, styles.label, { color: theme.couleurs.texteSecondaire }]}>
+            {LIB_JOUR_DE_DEPART}
+          </Text>
+          <Carte>
+            <SelecteurDateDepart
+              auPlusTot={aujourdhui}
+              auPlusTard={ajouterJoursISO(aujourdhui, DELAI_MAX_DEPART_JOURS)}
+              valeur={dateDebut}
+              onChange={setDateDebut}
+            />
+          </Carte>
 
           <Carte style={styles.recap}>
             <LigneRecap icone="cash-outline" label={LIB_A_CHAQUE_PAIEMENT} valeur={formaterMontant(mise)} />

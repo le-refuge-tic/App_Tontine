@@ -82,13 +82,77 @@ const parametres: Array<{ cle: string; valeur: string; description: string }> =
       cle: 'penalite_retrait_cotisation',
       valeur: '5',
       description:
-        'Pénalité (%) sur un retrait de cotisation avant le dernier jour du cycle',
+        "Pénalité (%) sur l'argent d'un cycle non bouclé (31 jours pas tous payés)",
     },
     {
       cle: 'retenue_retrait_cotisation',
       valeur: '0',
       description:
-        'Retenue (%) sur un retrait de cotisation à terme (dernier jour du cycle ou après). 0 = aucune retenue (décision M. Roland)',
+        "Retenue (%) sur l'argent d'un cycle bouclé. 0 = aucune retenue (décision M. Roland)",
+    },
+    // ---- Fin de cycle ----
+    {
+      cle: 'rappel_fin_cycle_1',
+      valeur: '5',
+      description:
+        'Premier rappel « nouveau cycle ? » : nombre de jours avant la fin du cycle',
+    },
+    {
+      cle: 'rappel_fin_cycle_2',
+      valeur: '2',
+      description:
+        'Second rappel « nouveau cycle ? » : nombre de jours avant la fin du cycle',
+    },
+    // ---- Score de fiabilité ----
+    {
+      cle: 'score_periode_mois',
+      valeur: '6',
+      description: 'Score de fiabilité : période prise en compte (mois)',
+    },
+    {
+      cle: 'score_poids_regularite',
+      valeur: '50',
+      description: 'Score : poids de la régularité (jours payés / jours dus)',
+    },
+    {
+      cle: 'score_poids_cycles_boucles',
+      valeur: '20',
+      description: 'Score : poids des cycles bouclés (31 jours payés)',
+    },
+    {
+      cle: 'score_poids_retraits',
+      valeur: '15',
+      description: 'Score : poids de la discipline de retrait',
+    },
+    {
+      cle: 'score_poids_anciennete',
+      valeur: '10',
+      description: "Score : poids de l'ancienneté (1 point par mois)",
+    },
+    {
+      cle: 'score_poids_projets',
+      valeur: '5',
+      description: 'Score : poids des projets (objectif atteint)',
+    },
+    {
+      cle: 'score_points_par_retrait_penalise',
+      valeur: '5',
+      description: 'Score : points perdus par retrait pénalisé',
+    },
+    {
+      cle: 'score_seuil_correct',
+      valeur: '40',
+      description: 'Score : niveau « Correct » à partir de',
+    },
+    {
+      cle: 'score_seuil_fiable',
+      valeur: '70',
+      description: 'Score : niveau « Fiable » à partir de',
+    },
+    {
+      cle: 'score_seuil_tres_fiable',
+      valeur: '85',
+      description: 'Score : niveau « Très fiable » à partir de',
     },
     // ---- FedaPay ----
     {

@@ -19,7 +19,7 @@ export interface RapportMensuel {
   };
 }
 export type StatutSouscription = "active" | "cloturee";
-export type StatutCycle = "en_cours" | "termine";
+export type StatutCycle = "a_venir" | "en_cours" | "termine";
 export type StatutJourCotisation = "a_payer" | "paye" | "perdu" | "rattrape";
 export type TypeTransaction = "depot" | "retrait";
 export type StatutTransaction = "en_attente" | "reussi" | "echoue" | "annule";
@@ -40,7 +40,7 @@ export type TypeEcriture =
   | "gage_preleve"
   | "pret_octroye"
   | "remboursement";
-export type TypeNotification = "rappel_paiement" | "retrait_effectue" | "depot_confirme";
+export type TypeNotification = "rappel_paiement" | "retrait_effectue" | "fin_cycle" | "depot_confirme";
 export type Role = "membre" | "admin";
 export type StatutMembre = "actif" | "suspendu" | "cloture";
 
@@ -153,6 +153,20 @@ export interface Cycle {
 
 export interface CycleAvecJours extends Cycle {
   jours: JourCotisation[];
+  /** Vrai si les 31 jours sont payés : retrait sans pénalité. */
+  estBoucle: boolean;
+  /** Jours avant la fin où rappeler « nouveau cycle ? » (paramètres du serveur). */
+  joursRappel: number[];
+}
+
+/** Cycle déjà lancé qui commence plus tard (GET /cycles/prochain). */
+export interface ProchainCycle {
+  id: number;
+  numero: number;
+  miseBase: number;
+  dateDebut: string; // AAAA-MM-JJ
+  dateFin: string;
+  statut: StatutCycle;
 }
 
 export interface JourCotisation {
@@ -246,13 +260,15 @@ export interface ApercuRetraitCotisation {
   montant: number;
   /** Taux en pourcentage (ex. 5 ou 2.75), à afficher via formaterTaux. */
   tauxApplicable: number;
-  /** Vrai si une partie du montant est pénalisée (avant le dernier jour du cycle). */
+  /** Vrai si une partie du montant est pénalisée (argent de cycles non bouclés). */
   estAnticipe: boolean;
   /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle. */
   dateEcheance: string | null;
-  /** Part venant des cycles terminés (jamais pénalisée). */
+  /** Vrai si le cycle en cours a ses 31 jours payés (null sans cycle en cours). */
+  cycleEnCoursBoucle: boolean | null;
+  /** Part venant de cycles bouclés (jamais pénalisée). */
   montantSansPenalite: number;
-  /** Part versée pendant le cycle en cours et pénalisée. */
+  /** Part venant de cycles non bouclés, pénalisée. */
   montantPenalise: number;
   retenue: number;
   frais: number;
@@ -312,26 +328,6 @@ export interface ResultatDepotEpargne {
   urlPaiement: string | null;
 }
 
-/**
- * Jour rattrapable tel que renvoyé par GET /cycles/jours-rattrapables.
- * Différent de JourCotisation : contient un champ `cycle` imbriqué.
- */
-export interface JourRattrapable {
-  id: number;
-  numeroJour: number;
-  datePrevue: string;
-  coefficient: number;
-  montantDu: number;
-  montantPaye: number;
-  statut: StatutJourCotisation;
-  cycle: {
-    id: number;
-    numero: number;
-    dateDebut: string;
-    dateFin: string;
-  };
-}
-
 export interface PaireJetons {
   accessToken: string;
   refreshToken: string;
@@ -351,4 +347,23 @@ export interface TableauDeBord {
   soldeBloque: number;
   fondsCaisseRetenu: number;
   retirable: number;
+}
+
+/** Niveau du score de fiabilité (GET /membres/moi/score). */
+export type NiveauScore =
+  | "en_construction"
+  | "indisponible"
+  | "a_construire"
+  | "correct"
+  | "fiable"
+  | "tres_fiable";
+
+export type CleCritereScore = "regularite" | "cycles_boucles" | "retraits" | "anciennete" | "projets";
+
+/** Score de fiabilité actuel du membre, calculé par le serveur. */
+export interface ScoreFiabilite {
+  /** 0 à 100, null si en construction ou indisponible. */
+  score: number | null;
+  niveau: NiveauScore;
+  criteres: { cle: CleCritereScore; points: number; maximum: number }[];
 }

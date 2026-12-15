@@ -99,9 +99,16 @@ export class Transaction {
   })
   tauxRetenue!: number | null;
 
-  /** Retrait de cotisation : vrai si demandé avant le dernier jour du cycle. Null sinon. */
+  /** Retrait de cotisation : vrai si une pénalité s'applique (argent de cycles non bouclés). Null sinon. */
   @Column({ type: 'boolean', nullable: true })
   estAnticipe!: boolean | null;
+
+  /**
+   * Retrait de cotisation : part du montant prise sur l'argent de cycles non
+   * bouclés, donc pénalisée. Sert à ne pas pénaliser deux fois le même argent.
+   */
+  @Column({ type: 'int', default: 0 })
+  montantPenalise!: number;
 
   /**
    * Épargne ciblée par cette transaction (dépôt ou retrait d'épargne).

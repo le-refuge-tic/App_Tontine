@@ -11,6 +11,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CycleService } from './cycle.service';
 import { CreateCycleDto } from './dto/create-cycle.dto';
 import { UpdateCycleDto } from './dto/update-cycle.dto';
+import { NouveauCycleDto } from './dto/nouveau-cycle.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Role } from '../common/enums/role.enum';
@@ -41,13 +42,25 @@ export class CycleController {
     return this.service.enCours(courant.id);
   }
 
-  @Get('jours-rattrapables')
+  @Get('prochain')
   @ApiOperation({
     summary:
-      'Jours « perdu » du membre (tous cycles confondus), avec leur cycle.',
+      'Prochain cycle déjà lancé par le membre (statut « à venir »), ou null.',
   })
-  joursRattrapables(@UtilisateurCourant() courant: Membre) {
-    return this.service.joursRattrapables(courant.id);
+  prochain(@UtilisateurCourant() courant: Membre) {
+    return this.service.prochain(courant.id);
+  }
+
+  @Post('nouveau')
+  @ApiOperation({
+    summary:
+      'Lance le cycle suivant du membre : jour de départ choisi, mise facultative.',
+  })
+  lancerNouveau(
+    @UtilisateurCourant() courant: Membre,
+    @Body() dto: NouveauCycleDto,
+  ) {
+    return this.service.lancerNouveau(courant.id, dto);
   }
 
   @Get(':id')

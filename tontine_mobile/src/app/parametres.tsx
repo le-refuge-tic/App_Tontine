@@ -6,6 +6,7 @@ import { ouvrirDocumentLegal } from "@/components/AcceptationConditions";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Bouton } from "@/components/Bouton";
 import { Carte } from "@/components/Carte";
+import { CarteScoreFiabilite } from "@/components/CarteScoreFiabilite";
 import { Champ } from "@/components/Champ";
 import { ChoixDansListe } from "@/components/ChoixDansListe";
 import { DefinirCodeRetrait } from "@/components/DefinirCodeRetrait";
@@ -144,6 +145,9 @@ export default function Parametres() {
               <Squelette width={160} height={20} />
             )}
           </Carte>
+
+          {/* Score de fiabilité (membres seulement : l'admin le voit dans Swagger) */}
+          {membre && membre.role !== "admin" ? <CarteScoreFiabilite /> : null}
 
           {membre ? (
             <GroupeReglages titre={LIB_SECTION_COMPTE}>

@@ -1,5 +1,5 @@
 import { DELAI_DEMO_MS } from "@/constants/app";
-import { dateJourLocalISO } from "@/utils/dates";
+import { calculerDateFinCycle } from "@/utils/dates";
 import type {
   ApercuRetraitCotisation,
   ApercuRetraitEpargne,
@@ -8,10 +8,11 @@ import type {
   EcritureComptable,
   EpargneVue,
   JourCotisation,
-  JourRattrapable,
+  ProchainCycle,
   Membre,
   MoyenPaiement,
   ReglesMise,
+  ScoreFiabilite,
   Notification,
   Pays,
   Portefeuille,
@@ -163,10 +164,9 @@ export function fabriquerJoursDemo(): JourCotisation[] {
       statut = "paye";
       coefficient = 2; // jour doublé
       montantPaye = 1000;
-    } else if (n >= 3 && n <= 11) {
-      statut = "perdu";
     }
-    // n === 12 : aujourd'hui (à payer). n >= 13 : à payer.
+    // n de 3 à 11 : en retard, encore payables jusqu'à la fin du cycle.
+    // n === 12 : aujourd'hui (à payer). n >= 13 : à venir (paiement en avance).
 
     jours.push({
       id: n,
@@ -192,6 +192,8 @@ export const cycleDemo: CycleAvecJours = {
   fondsCaisseRetenu: 500,
   statut: "en_cours",
   jours: fabriquerJoursDemo(),
+  estBoucle: false,
+  joursRappel: [5, 2],
 };
 
 // ── Portefeuille ──────────────────────────────────────────────────────────
@@ -268,7 +270,7 @@ export const notificationsDemo: Notification[] = [
   {
     id: 2,
     type: "rappel_paiement",
-    message: "Vous avez 9 jours de cotisation en retard. Rattrapez-les quand vous voulez.",
+    message: "Vous avez 9 jours de cotisation en retard dans ce cycle. Payez-les avant la fin du cycle.",
     lue: false,
     date: "2026-11-10T18:00:00Z",
   },
@@ -334,21 +336,37 @@ export function prochaineTransactionDemo(id: number): Transaction | null {
   return fabriqueTransaction(id, etat.montant, etat.type, etat.tentatives >= 2 ? "reussi" : "en_attente");
 }
 
-// ── Jours rattrapables (démo) ─────────────────────────────────────────────
-// Les jours 3 à 11 du cycle démo sont « perdu » (voir fabriquerJoursDemo).
-export function fabriquerJoursRattrapablesDemo(): JourRattrapable[] {
-  const jours = fabriquerJoursDemo();
-  return jours
-    .filter((j) => j.statut === "perdu")
-    .map((j): JourRattrapable => ({
-      ...j,
-      cycle: {
-        id: cycleDemo.id,
-        numero: cycleDemo.numero,
-        dateDebut: cycleDemo.dateDebut,
-        dateFin: cycleDemo.dateFin,
-      },
-    }));
+// ── Score de fiabilité (démo) ─────────────────────────────────────────────
+export const scoreDemo: ScoreFiabilite = {
+  score: 72,
+  niveau: "fiable",
+  criteres: [
+    { cle: "regularite", points: 41.9, maximum: 50 },
+    { cle: "cycles_boucles", points: 10, maximum: 20 },
+    { cle: "retraits", points: 10, maximum: 15 },
+    { cle: "anciennete", points: 4, maximum: 10 },
+    { cle: "projets", points: 5, maximum: 5 },
+  ],
+};
+
+// ── Prochain cycle (démo) ─────────────────────────────────────────────────
+let _prochainCycleDemo: ProchainCycle | null = null;
+
+export function prochainCycleDemo(): ProchainCycle | null {
+  return _prochainCycleDemo;
+}
+
+/** Simule POST /cycles/nouveau : le cycle commence après celui de démo. */
+export function lancerCycleDemo(dateDebut: string, miseBase: number): ProchainCycle {
+  _prochainCycleDemo = {
+    id: 2,
+    numero: 2,
+    miseBase,
+    dateDebut,
+    dateFin: calculerDateFinCycle(dateDebut),
+    statut: "a_venir",
+  };
+  return _prochainCycleDemo;
 }
 
 // ── Épargnes / Projets (démo) ─────────────────────────────────────────────
@@ -466,12 +484,12 @@ export function appliquerRetraitDemo(id: number, montant: number): void {
 }
 
 /**
- * Simule GET /retraits/apercu en mode démo : pénalité avant le dernier jour du
- * cycle de démo, retenue à terme, pas de frais. Tout le solde de démo a été
- * versé pendant le cycle en cours : la pénalité porte donc sur tout le montant.
+ * Simule GET /retraits/apercu en mode démo, pas de frais. Tout le solde de
+ * démo vient du cycle en cours : s'il n'est pas bouclé, la pénalité porte sur
+ * tout le montant.
  */
 export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotisation {
-  const estAnticipe = dateJourLocalISO() < cycleDemo.dateFin;
+  const estAnticipe = !cycleDemo.estBoucle;
   const tauxApplicable = estAnticipe ? tauxDemo.penaliteAnticipee : tauxDemo.retenueCotisationATerme;
   const retenue = Math.ceil((montant * tauxApplicable) / 100);
   const net = montant - retenue;
@@ -480,6 +498,7 @@ export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotis
     tauxApplicable,
     estAnticipe,
     dateEcheance: cycleDemo.dateFin,
+    cycleEnCoursBoucle: cycleDemo.estBoucle,
     montantSansPenalite: estAnticipe ? 0 : montant,
     montantPenalise: estAnticipe ? montant : 0,
     retenue,

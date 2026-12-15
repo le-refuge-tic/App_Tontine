@@ -23,8 +23,9 @@ import { ActionAdmin } from '../admin/entities/action-admin.entity';
 import { Pays } from '../pays/entities/pays.entity';
 import { MoyenPaiement } from '../pays/entities/moyen-paiement.entity';
 import { AcceptationDocument } from '../documents-legaux/entities/acceptation-document.entity';
+import { ScoreFiabilite } from '../score/entities/score-fiabilite.entity';
 
-/** Liste centralisée des 22 entités du projet (19 métier + 3 techniques). */
+/** Liste centralisée des 23 entités du projet (20 métier + 3 techniques). */
 export const entities = [
   Membre,
   Souscription,
@@ -48,6 +49,7 @@ export const entities = [
   Pays,
   MoyenPaiement,
   AcceptationDocument,
+  ScoreFiabilite,
 ];
 
 /**

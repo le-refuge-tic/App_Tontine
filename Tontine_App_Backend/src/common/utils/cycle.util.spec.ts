@@ -3,10 +3,16 @@ import {
   repartirCoefficients,
   calculerProchaineEcheance,
   construireCycle,
+  estCycleBoucle,
   TOTAL_JOURS_CYCLE,
 } from './cycle.util';
 import {
+  ajouterJours,
+  calculerDateFinCycle,
   decomposerISO,
+  ecartJours,
+  moisEntiersEntre,
+  retirerMois,
   formatISO,
   nombreJoursMois,
   nbJoursCycle,
@@ -82,6 +88,56 @@ describe('dates util', () => {
 });
 
 // ─── construireCycle ────────────────────────────────────────────────────────
+
+describe('cycle du jour au jour (décision du 14/12/2026)', () => {
+  it('ajouterJours et ecartJours traversent les mois et les années', () => {
+    expect(ajouterJours('2026-12-31', 1)).toBe('2027-01-01');
+    expect(ajouterJours('2028-03-01', -1)).toBe('2028-02-29');
+    expect(ecartJours('2026-12-10', '2026-12-15')).toBe(5);
+    expect(ecartJours('2026-12-15', '2026-12-10')).toBe(-5);
+  });
+
+  it.each([
+    ['2027-01-15', '2027-02-14'],
+    ['2026-12-01', '2026-12-31'],
+    ['2026-12-20', '2027-01-19'],
+    ['2027-02-15', '2027-03-14'],
+    ['2027-01-31', '2027-02-28'],
+    ['2027-01-29', '2027-02-28'],
+    ['2028-01-29', '2028-02-28'],
+    ['2028-01-30', '2028-02-29'],
+    ['2027-03-31', '2027-04-30'],
+  ])('un cycle qui commence le %s finit le %s', (debut, fin) => {
+    expect(calculerDateFinCycle(debut)).toBe(fin);
+  });
+
+  it('retirerMois et moisEntiersEntre (score de fiabilité)', () => {
+    expect(retirerMois('2026-12-14', 6)).toBe('2026-06-14');
+    expect(retirerMois('2027-03-31', 1)).toBe('2027-02-28');
+    expect(retirerMois('2027-01-15', 2)).toBe('2026-11-15');
+    expect(moisEntiersEntre('2026-01-15', '2026-12-14')).toBe(10);
+    expect(moisEntiersEntre('2026-01-15', '2026-12-15')).toBe(11);
+    expect(moisEntiersEntre('2026-12-15', '2026-01-15')).toBe(0);
+  });
+
+  it('nbJoursCycle accepte un cycle sur deux mois', () => {
+    expect(nbJoursCycle('2027-01-15', '2027-02-14')).toBe(31);
+    expect(nbJoursCycle('2027-02-15', '2027-03-14')).toBe(28);
+    expect(() => nbJoursCycle('2027-02-15', '2027-02-14')).toThrow();
+  });
+
+  it('estCycleBoucle : vrai seulement si tous les jours sont payés', () => {
+    const paye = { statut: StatutJourCotisation.PAYE };
+    expect(estCycleBoucle([paye, paye])).toBe(true);
+    expect(
+      estCycleBoucle([paye, { statut: StatutJourCotisation.A_PAYER }]),
+    ).toBe(false);
+    expect(estCycleBoucle([paye, { statut: StatutJourCotisation.PERDU }])).toBe(
+      false,
+    );
+    expect(estCycleBoucle([])).toBe(false);
+  });
+});
 
 describe('construireCycle', () => {
   const souscription = { id: 1 } as never;

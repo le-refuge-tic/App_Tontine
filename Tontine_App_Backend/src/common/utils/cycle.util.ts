@@ -2,7 +2,7 @@ import { Cycle } from '../../cycle/entities/cycle.entity';
 import { JourCotisation } from '../../jour-cotisation/entities/jour-cotisation.entity';
 import { Souscription } from '../../souscription/entities/souscription.entity';
 import { Regularite, StatutCycle, StatutJourCotisation } from '../enums';
-import { decomposerISO, formatISO, nbJoursCycle } from './dates.util';
+import { ajouterJours, decomposerISO, nbJoursCycle } from './dates.util';
 
 /** Règle d'or : la somme des coefficients d'un cycle vaut toujours 31. */
 export const TOTAL_JOURS_CYCLE = 31;
@@ -91,6 +91,8 @@ export interface ParametresCycle {
   dateFin: string;
   miseBase: number;
   regularite: Regularite;
+  /** `en_cours` par défaut ; `a_venir` si le cycle commence plus tard. */
+  statut?: StatutCycle;
 }
 
 /**
@@ -106,17 +108,26 @@ export interface ParametresCycle {
  * ci-dessous est le plafond prévu, pas un montant réellement retenu.
  */
 export function construireCycle(params: ParametresCycle): Cycle {
-  const { souscription, numero, dateDebut, dateFin, miseBase, regularite } =
-    params;
-  const { annee, mois, jour: premierJour } = decomposerISO(dateDebut);
+  const {
+    souscription,
+    numero,
+    dateDebut,
+    dateFin,
+    miseBase,
+    regularite,
+    statut = StatutCycle.EN_COURS,
+  } = params;
+  const { jour: premierJour } = decomposerISO(dateDebut);
   const nb = nbJoursCycle(dateDebut, dateFin);
   const coeffs = repartirCoefficients(nb, premierJour);
 
+  // Un cycle peut s'étendre sur deux mois (15/01 → 14/02) : `numeroJour` est
+  // le rang du jour dans le cycle (1, 2, …), la date exacte est `datePrevue`.
   const jours: JourCotisation[] = [];
   for (let i = 0; i < nb; i++) {
     const jour = new JourCotisation();
-    jour.numeroJour = premierJour + i;
-    jour.datePrevue = formatISO(annee, mois, premierJour + i);
+    jour.numeroJour = i + 1;
+    jour.datePrevue = ajouterJours(dateDebut, i);
     jour.coefficient = coeffs[i];
     jour.montantDu = miseBase * coeffs[i];
     jour.montantPaye = 0;
@@ -131,8 +142,26 @@ export function construireCycle(params: ParametresCycle): Cycle {
   cycle.dateDebut = dateDebut;
   cycle.dateFin = dateFin;
   cycle.fondsCaisseRetenu = miseBase;
-  cycle.statut = StatutCycle.EN_COURS;
+  cycle.statut = statut;
+  cycle.rappelsEnvoyes = 0;
   cycle.souscription = souscription;
   cycle.jourCotisations = jours;
   return cycle;
+}
+
+/**
+ * Un cycle est « bouclé » quand ses 31 jours sont payés (décision du
+ * 14/12/2026). L'argent d'un cycle bouclé se retire sans pénalité.
+ */
+export function estCycleBoucle(
+  jours: Pick<JourCotisation, 'statut'>[],
+): boolean {
+  return (
+    jours.length > 0 &&
+    jours.every(
+      (j) =>
+        j.statut === StatutJourCotisation.PAYE ||
+        j.statut === StatutJourCotisation.RATTRAPE,
+    )
+  );
 }
