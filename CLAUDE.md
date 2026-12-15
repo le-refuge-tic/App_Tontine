@@ -223,7 +223,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   Pédro en parle avec M. Roland.
 
 ### Nouvelles demandes de l'équipe de M. Roland (reçues le 12/12/2026) — état au 15/12/2026
-**Codés : 1, 2, 4, 5, 6, 7, 8. Pas codés : 3, 9, 10.**
+**Codés : 1, 2, 4, 5, 6, 7, 8. Pas codés : 3, 9, 10, 11.**
 Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 1. Amélioration de l'interface. → **CODÉ** (nouveau design, 15/12) ; quelques écrans
    à vérifier sur téléphone.
@@ -252,6 +252,10 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 9. **Tontine de groupe** (5, 10 ou 15 « mains » par groupe, une personne peut
    avoir plusieurs mains). → **PAS CODÉ**, règles de M. Roland attendues.
 10. **Épargne obligatoire** (détails à venir de M. Roland). → **PAS CODÉ**.
+11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
+   comptes et fiche détaillée (score, transactions, groupes), historique complet des
+   transactions, alerte **avant** les gros décaissements (≥ 500 000 F « par exemple »,
+   à décider). → **PAS CODÉ**, plan proposé dans `PASSATION.md`, accord attendu.
 Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 (backend + mobile, voir « Cotisation » plus haut).
 
@@ -483,7 +487,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
    Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
 4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
    `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
-5. Plus tard : tableau de bord admin (interface), notifications push, épargne
+5. **Site administrateur** (section 4, point 11) : lot 1 prêt à démarrer, accord de
+   Pédro attendu.
+6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
 ### Dépendances : failles restantes (acceptées pour l'instant)

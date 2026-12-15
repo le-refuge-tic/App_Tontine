@@ -4,6 +4,40 @@
 
 ---
 
+## Session du 15/12/2026 (suite 3) — interface administrateur web (PLAN PROPOSÉ, rien codé)
+
+Demande : `CLAUDE.md`, section 4, point 11. **Accord de Pédro attendu.**
+- Existe déjà (`src/admin/`) : tableau de bord, liste et fiche des membres,
+  déblocage, réinitialisations, statut, transactions (filtres statut, type, dates),
+  score et historique (`GET /admin/membres/:id/score`).
+- Manque : filtre des transactions par membre, lecture du journal
+  `actions_admin`, notifications à l'admin, contrôle des gros retraits. Groupes : pas
+  encore de module.
+- ⚠️ `RetraitService.creer` envoie le payout à FedaPay tout de suite : une simple
+  notification arriverait trop tard pour agir.
+- Proposition : lot 1 = site (React + Vite, dossier `tontine_admin`) sur les routes
+  existantes ; lot 2 = gros retraits mis en attente d'une décision de l'admin, seuil
+  dans `ParametreSysteme` ; lot 3 = groupes, quand ils existeront.
+- Le lot 1 ne dépend d'aucune réponse de M. Roland.
+
+Questions pour M. Roland (lot 2), avec l'avis de Claude :
+1. Valider le retrait ou seulement être prévenu ? Avis : valider.
+2. Seuil de 500 000 F confirmé ? (modifiable sans toucher au code)
+3. Par retrait ou cumulé sur 24 h ? Avis : cumulé (sinon 2 × 300 000 F passent).
+4. Canal de l'alerte ? Avis : site + e-mail pour commencer.
+5. L'admin ne répond pas ? Avis : reste en attente, relance, jamais d'envoi automatique.
+6. Un seul administrateur, ou plusieurs avec des droits différents ?
+
+### Par où reprendre
+1. Pédro : accord (ou non) pour le lot 1 du site admin.
+2. Finir les tests Expo Go : paiement en avance, score, code à 5 chiffres, retraits,
+   « Tout retirer » en dernier.
+3. Envoyer les questions à M. Roland (celles-ci + `CLAUDE.md`, section 4). Claude a
+   proposé de rédiger le message WhatsApp.
+4. Réponse sur les retraits → plan, code, puis nouvelle APK.
+
+---
+
 ## Session du 15/12/2026 (suite 2) — calendriers avec marche entre deux mois (CODÉ, commité)
 
 Demande de Pédro, d'après le calendrier de l'iPhone. Mobile seulement.
