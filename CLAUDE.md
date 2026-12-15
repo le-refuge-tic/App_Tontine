@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 14/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 15/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -107,7 +107,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - Grand livre : `PENALITE` (source caisse `PENALITE`) si `estAnticipe`, sinon
   `RETENUE_EPARGNE`. Voir `confirmerRetraitEpargne` dans `transaction.service.ts`.
 
-### Cotisation — refonte des cycles CODÉE (backend + mobile, commit `ff7cfdb` du 14/12/2026)
+### Cotisation — refonte des cycles CODÉE (backend + mobile, PR #1 fusionnée dans `main` le 15/12/2026, `a1f2e62`)
 - **Cycle du jour au jour** : le membre **choisit son jour de départ**
   (d'aujourd'hui à 30 jours plus tard ; cycle suivant : au plus tôt le
   lendemain de la fin du cycle en cours, ou tout de suite s'il n'y en a plus).
@@ -132,6 +132,14 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   par Pédro le 14/12/2026) : un retrait partiel n'y touche pas, un retrait total
   solde ceux des cycles passés. Toujours le calculer avec `fondsCaisseVerrouilles`
   (`ecriture-comptable/fonds-caisse.util.ts`).
+- **Une tontine = un cycle** (décision de Pédro du 15/12/2026). Le **retrait
+  total** vide tout l'argent disponible (anciens cycles compris) et termine
+  **seulement le cycle en cours** : la souscription reste `active`, un cycle
+  `a_venir` déjà lancé est conservé et démarre à sa date ; sinon le membre en
+  relance un quand il veut. Un retrait (total, ou partiel sur cycle bouclé)
+  n'arrête que le cycle commencé **au plus tard le jour de la demande**
+  (`jourDemande` dans `confirmerRetrait`), même si FedaPay confirme après.
+  ⚠️ **Changement de plan** : avant, le retrait total clôturait la souscription.
 - **Cycle bouclé** = ses 31 jours payés (`estCycleBoucle`, `cycle.util.ts`).
 - **Retrait de cotisation** (décisions du 14/12/2026, remplacent la règle
   « avant le dernier jour » et l'option A du 03/12) : l'argent des cycles
@@ -268,7 +276,7 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
   Format du texte : `## ` intertitre, `- ` liste, sinon paragraphe
   (`TexteDocumentLegal`, sans module Markdown).
 
-### Score de fiabilité — CODÉ (14/12/2026, branche `feat/score-fiabilite`, PR vers `main`)
+### Score de fiabilité — CODÉ (14/12/2026, PR #1 fusionnée dans `main` le 15/12/2026)
 - Décisions de Pédro : critères et poids proposés acceptés ; vu par le
   **membre** (score actuel seulement) et par l'**admin** (score + historique) ;
   **affichage seulement** pour l'instant (pas encore utilisé par les prêts ou
@@ -315,7 +323,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   port 55432, commande en tête de `test/depots.integrite-spec.ts`). À lancer
   après tout changement de `transaction.service.ts`.
 
-### Code de retrait à l'inscription et page Paramètres — CODÉ (14/12/2026, non commité)
+### Code de retrait à l'inscription et page Paramètres — CODÉ (14/12/2026, commité `f97c498`)
 - `codeRetrait` **obligatoire** à `POST /auth/inscription` (étape après le
   formulaire, saisi deux fois). Codes trop simples refusés : même règle dans
   `code-retrait.util.ts` (serveur) et `utils/codeRetrait.ts` (mobile).
@@ -331,6 +339,13 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   téléphone : `utils/preferencesAffichage.ts` (soldes masqués, vibrations).
 - Remis à plus tard par Pédro : contact d'aide, verrouillage par empreinte.
 
+### Limites connues des cycles (15/12/2026, non corrigées)
+- La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
+  rappels d'un cycle attendent le premier passage (hh:05) serveur réveillé.
+- Retrait pénalisé, puis cycle bouclé quand même : une partie de l'argent du
+  cycle suivant peut échapper aux 5 % (voir `calculerArgentPenalisable`).
+  Dépend des questions 3 et 4 ci-dessous : ne pas corriger avant.
+
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
    par un administrateur ? (En attendant, l'admin peut réinitialiser via
@@ -341,6 +356,19 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
    au restant (objectif − montant, dépôts en attente compris, vérifié à la
    création du dépôt) ; C) B + permettre d'**augmenter** l'objectif après le
    1er dépôt (lié au `TODO(decision)` de `modifier`). Avis de Claude : C.
+3. **Retrait partiel sur un cycle non bouclé** (question envoyée par Pédro le
+   15/12/2026) : A) le cycle se **ferme** (règle de Pédro, avis de Claude : A) ;
+   B) il continue (**code actuel**) ; si B, la pénalité déjà payée est-elle gardée
+   ou rendue quand le membre finit ses 31 jours ? Dans tous les cas, un retrait
+   pris seulement sur d'anciens cycles bouclés n'arrête pas un cycle en cours
+   non bouclé (confirmé par Pédro, déjà le cas).
+4. **Choisir le cycle du retrait** (idée de Pédro du 15/12/2026, PAS DÉCIDÉE,
+   rien codé) : le membre choisit de quelle tontine il retire ; solde et
+   pénalité propres à chaque cycle ; proposition : un seul cycle par retrait,
+   « Tout retirer » = vider le cycle choisi (⚠️ changerait la décision du
+   15/12). Demande une migration (retraits reliés à un cycle), le calcul serveur
+   et l'écran Retirer. Plan à présenter **avec** la réponse à la question 3.
+Vocabulaire : « bouclé » = 31 jours payés ; « fermé » = arrêté, complet ou non.
 Plus tard : épargne obligatoire (détails) et prêts.
 
 ## 5. Où en est le projet
@@ -358,13 +386,16 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : voir `PASSATION.md` (session de fusion du 14/12/2026).
+- Dernier compte : **492 tests**, 27 suites (`npm test`) + **23 tests
+  d'intégrité** (`npm run test:integrite`), 15/12/2026.
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
-  (renumérotées le 14/12 pour passer après celles de Pédro), **pas encore
-  exécutées sur Neon**.
-  (les migrations ne se lancent pas seules sur Render : les lancer depuis le
+  (renumérotées le 14/12 pour passer après celles de Pédro), **exécutées sur
+  Neon le 15/12**.
+  ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
+  migrations sur Neon **avant** de pousser
+  (elles ne se lancent pas seules sur Render : les lancer depuis le
   Codespace avec `npm run migration:run`, `.env` pointant sur Neon).
 
 ### Mobile
@@ -400,9 +431,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
    sur téléphone)** ; (2) étude OTP → **FAITE** (`ETUDE_OTP.md`) ;
    (2 bis) code de retrait à l'inscription + page Paramètres → **commité**
    (`f97c498`) ; (2 ter) OTP par WhatsApp : plan à présenter ;
-   (3) refonte des cycles → **codée** (`ff7cfdb`, PR #1), pas encore testée sur
-   téléphone ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
-   (4) score de fiabilité → **codé** (PR #1), puis groupes ;
+   (3) refonte des cycles → **en ligne** (PR #1, 15/12), pas encore testée sur
+   téléphone : **tests dans Expo Go d'abord**, APK après le plan sur les
+   retraits (questions 3 et 4, section 4) ; correction du retrait total → **CODÉE le
+   15/12 (non commitée)** ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
+   (4) score de fiabilité → **en ligne** (PR #1), puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.
    À vérifier en sandbox : codes `mode` FedaPay (`mtn_open` ou `mtn` ?) et

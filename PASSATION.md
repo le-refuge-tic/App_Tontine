@@ -4,6 +4,76 @@
 
 ---
 
+## Session du 15/12/2026 — PR #1 en ligne, retrait total corrigé
+
+### Fait
+- PR #1 (cycles + score) relue, testée, **fusionnée** dans `main` (`a1f2e62`).
+- `CyclesJourAuJour` et `ScoreFiabilite` **exécutées sur Neon** avant la fusion.
+- Render s'est déployé tout seul juste après la fusion (constaté : la nouvelle
+  route `/membres/moi/score` répond). Donc : migrations **avant** tout push.
+
+### Décision de Pédro
+**Une tontine = un cycle.** Le retrait total vide tout l'argent disponible,
+mais ne termine que le cycle en cours. ⚠️ Changement de plan : avant, il
+clôturait la souscription.
+
+### Correction — CODÉE, NON COMMITÉE
+- Bug : cycle 2 réservé + retrait total → souscription clôturée, mais cycle 2
+  activé quand même : invisible et impayable pour le membre, puis compté comme
+  non payé dans son score.
+- `confirmerRetrait` (`transaction.service.ts`) : la souscription reste active,
+  le cycle `a_venir` est gardé. Seul un cycle commencé au plus tard le jour de
+  la **demande** est arrêté (retrait demandé le soir, confirmé le lendemain :
+  le cycle 2 n'est pas touché).
+- Mobile : texte d'avertissement de « Tout retirer » (`libelles.ts`).
+- Pas de migration.
+- `test/depots.integrite-spec.ts` : faux service réparé (`verifierJoursPayables`,
+  3 échecs depuis la PR #1), `ajouterCycle` réutilise la souscription active,
+  2 nouveaux tests (ils échouent bien avec l'ancien code).
+
+### Vérifications (sorties réelles)
+- Backend : `tsc` et `eslint src test` → exit 0 ; `npm test` → 27 suites,
+  **492 tests passés** ; `npm run test:integrite` → **23 tests passés**.
+- Mobile : `npx tsc --noEmit` et `npm run lint` → exit 0, après `npm ci`
+  (nouveau paquet `expo-notifications`), `npx expo customize tsconfig.json`
+  (types des écrans) et suppression de `.expo/cache/eslint` (vieux cache).
+
+### Limites connues (non corrigées)
+Voir « Limites connues des cycles » dans `CLAUDE.md` (Render endormi ;
+pénalité après un cycle bouclé tardivement).
+
+### Préoccupations de Pédro et questions ouvertes (rien codé)
+1. **Retrait partiel avant les 31 jours.** Pédro pensait que le cycle se ferme ;
+   le code le laisse continuer. Question A (fermer) ou B (continuer) **envoyée à
+   M. Roland le 15/12**, réponse attendue. Complément proposé à Pédro (envoi non
+   confirmé) : jours en retard payables seulement jusqu'à la fin du cycle ;
+   si B, pénalité déjà payée gardée ou rendue ; choix du cycle (point 3).
+2. **Pénalité trop faible**, exemple (mise 500) : cycle 1, 10 000 payés, retrait
+   de 9 000 (pénalité 450), puis les 11 jours restants payés. Cycle 2, 10 000
+   payés, tout retiré : pénalité sur 500 au lieu de 9 500 (25 au lieu de 475),
+   car les 9 000 du cycle 1 restent déduits. Réglé par A, ou par le point 3.
+3. **Idée de Pédro : choisir le cycle dont on retire l'argent.** Avis de Claude :
+   bonne idée, suit « une tontine = un cycle ». Détails et changement de plan
+   dans `CLAUDE.md`, « Questions encore sans réponse », n° 4.
+
+### Expo Go
+- L'app utilise Render (`EXPO_PUBLIC_API_URL`) : pousser la correction avant de
+  tester le retrait total.
+- `expo-notifications` affiche un avertissement « Push notifications…
+  unavailable in Expo Go » sur Android : normal d'après le code du paquet (les
+  rappels sont locaux). Pas encore vérifié sur téléphone.
+
+### Reste à faire
+1. Pédro : relire, commiter, pousser (Render se déploie seul).
+2. Tests dans Expo Go (`npx expo start --tunnel --clear`) : jour de départ,
+   paiement en avance, score, retrait total puis « Pas de cycle en cours ».
+3. Réponse de M. Roland → un seul plan (A ou B + choix du cycle), accord de
+   Pédro, puis code.
+4. Nouvelle APK ensuite (l'ancienne appelle `/cycles/jours-rattrapables`,
+   supprimée).
+
+---
+
 ## Session du 14/12/2026 (suite 7) — fusion de `main` dans la PR #1
 
 Pédro avait poussé 5 commits sur `main` (paiement intégré, intégrité et

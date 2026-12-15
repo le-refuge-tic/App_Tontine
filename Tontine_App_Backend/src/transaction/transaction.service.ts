@@ -25,7 +25,6 @@ import { CaisseApplication } from '../caisse-application/entities/caisse-applica
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { JourCotisation } from '../jour-cotisation/entities/jour-cotisation.entity';
 import { Cycle } from '../cycle/entities/cycle.entity';
-import { Souscription } from '../souscription/entities/souscription.entity';
 import { Epargne } from '../epargne/entities/epargne.entity';
 import { Notification } from '../notification/entities/notification.entity';
 import { NotificationService } from '../notification/notification.service';
@@ -37,7 +36,6 @@ import {
   StatutCycle,
   StatutEpargne,
   StatutJourCotisation,
-  StatutSouscription,
   StatutTransaction,
   TypeEcriture,
   TypeNotification,
@@ -623,10 +621,10 @@ export class TransactionService implements OnApplicationBootstrap {
    *    PENALITE_COTISATION ou RETENUE_COTISATION débit (retenue) + caisse.
    * 3. Si retrait total :
    *    a. Écriture supplémentaire RETRAIT débit = soldeCotisation - montantRetrait.
-   *    b. Clôturer la souscription active.
-   *    c. Clôturer le cycle en cours (TERMINE).
-   *    d. Passer les jours A_PAYER en PERDU.
-   *    e. Notification RETRAIT_EFFECTUE.
+   *    b. Passer les jours A_PAYER du cycle en cours en PERDU.
+   *    c. Clôturer ce cycle (TERMINE). La souscription reste active et un
+   *       cycle « à venir » est conservé : une tontine = un cycle.
+   *    d. Notification RETRAIT_EFFECTUE.
    * 4. Recalculer le portefeuille.
    */
   private async confirmerRetrait(
@@ -704,8 +702,16 @@ export class TransactionService implements OnApplicationBootstrap {
     // 2 ter. Décision du 14/12/2026 : un retrait pendant un cycle bouclé
     //        (31 jours payés) arrête ce cycle ; le membre peut en lancer un
     //        nouveau. (Le retrait total, plus bas, clôture de toute façon.)
+    //
+    //        Seul un cycle déjà commencé le jour de la DEMANDE est concerné : si
+    //        FedaPay confirme le lendemain, le cycle suivant, démarré entre-temps,
+    //        n'est pas touché.
+    const jourDemande = dateLocaleISO(
+      await this.paysService.fuseauDuMembre(membreId),
+      transaction.dateOperation,
+    );
     if (!transaction.estRetraitTotal) {
-      await this.arreterCycleBoucle(membreId, manager);
+      await this.arreterCycleBoucle(membreId, jourDemande, manager);
     }
 
     // 3. Traitement spécifique au retrait total.
@@ -736,30 +742,20 @@ export class TransactionService implements OnApplicationBootstrap {
           remboursement: null,
         });
       }
-      // a. Clôturer la souscription active.
-      await manager
-        .getRepository(Souscription)
-        .createQueryBuilder()
-        .update()
-        .set({ statut: StatutSouscription.CLOTUREE })
-        .where('membre_id = :membreId AND statut = :statut', {
-          membreId,
-          statut: StatutSouscription.ACTIVE,
-        })
-        .execute();
-
-      // b. Clôturer le cycle en cours lié à la souscription du membre.
-      //    On cherche les cycles EN_COURS via la souscription du membre.
+      // a. Une tontine = un cycle (décision du 15/12/2026) : le retrait total
+      //    ne termine que le cycle en cours. La souscription reste active et
+      //    un cycle « à venir » déjà lancé est conservé.
       const cyclesEnCours = await manager
         .getRepository(Cycle)
         .createQueryBuilder('c')
         .innerJoin('c.souscription', 's')
         .where('s.membre_id = :membreId', { membreId })
         .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
+        .andWhere('c.date_debut <= :jourDemande', { jourDemande })
         .getMany();
 
       for (const cycle of cyclesEnCours) {
-        // c. Passer les jours A_PAYER en PERDU.
+        // b. Passer les jours A_PAYER en PERDU.
         await manager
           .getRepository(JourCotisation)
           .createQueryBuilder()
@@ -771,13 +767,13 @@ export class TransactionService implements OnApplicationBootstrap {
           })
           .execute();
 
-        // b. Clôturer le cycle.
+        // c. Clôturer le cycle.
         await manager
           .getRepository(Cycle)
           .update(cycle.id, { statut: StatutCycle.TERMINE });
       }
 
-      // e. Notification.
+      // d. Notification.
       try {
         const { symboleDevise } = await this.paysService.duMembre(membreId);
         await this.notificationService.create({
@@ -1034,10 +1030,11 @@ export class TransactionService implements OnApplicationBootstrap {
 
   /**
    * Termine le cycle en cours du membre s'il est bouclé (tous ses jours
-   * payés). Sans effet sinon.
+   * payés). Sans effet sinon, ni sur un cycle commencé après `jourDemande`.
    */
   private async arreterCycleBoucle(
     membreId: number,
+    jourDemande: string,
     manager: EntityManager,
   ): Promise<void> {
     const cycle = await manager
@@ -1047,6 +1044,7 @@ export class TransactionService implements OnApplicationBootstrap {
       .leftJoinAndSelect('c.jourCotisations', 'j')
       .where('s.membre_id = :membreId', { membreId })
       .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
+      .andWhere('c.date_debut <= :jourDemande', { jourDemande })
       .getOne();
     if (cycle && estCycleBoucle(cycle.jourCotisations ?? [])) {
       await manager

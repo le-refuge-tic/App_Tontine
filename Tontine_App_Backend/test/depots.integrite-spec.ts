@@ -12,12 +12,14 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { buildDataSourceOptions } from '../src/config/typeorm.config';
 import {
+  StatutSouscription,
   StatutTransaction,
   TypeEcriture,
   TypeNotification,
   TypeTransaction,
 } from '../src/common/enums';
 import { CycleService } from '../src/cycle/cycle.service';
+import { Cycle } from '../src/cycle/entities/cycle.entity';
 import { DepotService } from '../src/depot/depot.service';
 import { EcritureComptable } from '../src/ecriture-comptable/entities/ecriture-comptable.entity';
 import { Epargne } from '../src/epargne/entities/epargne.entity';
@@ -32,6 +34,8 @@ import { paysServiceFaux } from '../src/pays/pays-service.faux';
 import { PaysService } from '../src/pays/pays.service';
 import { Portefeuille } from '../src/portefeuille/entities/portefeuille.entity';
 import { PortefeuilleService } from '../src/portefeuille/portefeuille.service';
+import { Souscription } from '../src/souscription/entities/souscription.entity';
+import { SouscriptionService } from '../src/souscription/souscription.service';
 import { Transaction } from '../src/transaction/entities/transaction.entity';
 import { TransactionService } from '../src/transaction/transaction.service';
 import { WebhookFedapay } from '../src/webhook-fedapay/entities/webhook-fedapay.entity';
@@ -97,16 +101,23 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
     return { membreId, jours: await ajouterCycle(membreId) };
   }
 
-  /** Nouvelle souscription avec un cycle en cours et 3 jours à payer. */
+  /** Nouveau cycle en cours (3 jours à payer) sur la souscription active, créée au besoin. */
   async function ajouterCycle(membreId: number): Promise<number[]> {
-    const souscriptionId = await inserer(
-      `INSERT INTO souscriptions (mise_base, regularite, date_demarrage, membre_id)
-       VALUES ($1, (enum_range(NULL::souscriptions_regularite_enum))[1], '2026-12-01', $2)`,
-      [MISE, membreId],
+    const [active] = await ds.query<{ id: number }[]>(
+      `SELECT id FROM souscriptions WHERE membre_id = $1 AND statut = 'active'`,
+      [membreId],
     );
+    const souscriptionId =
+      active?.id ??
+      (await inserer(
+        `INSERT INTO souscriptions (mise_base, regularite, date_demarrage, membre_id)
+         VALUES ($1, (enum_range(NULL::souscriptions_regularite_enum))[1], '2026-12-01', $2)`,
+        [MISE, membreId],
+      ));
     const cycleId = await inserer(
       `INSERT INTO cycles (numero, mise_base, regularite, date_debut, date_fin, fonds_caisse_retenu, souscription_id)
-       VALUES (1, $1, (enum_range(NULL::cycles_regularite_enum))[1], '2026-12-01', '2026-12-31', $1, $2)`,
+       VALUES ((SELECT COALESCE(MAX(numero), 0) + 1 FROM cycles WHERE souscription_id = $2),
+               $1, (enum_range(NULL::cycles_regularite_enum))[1], '2026-12-01', '2026-12-31', $1, $2)`,
       [MISE, souscriptionId],
     );
     const jours: number[] = [];
@@ -418,7 +429,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
         get: () => ({ appPublicUrl: 'https://exemple.com', env: 'sandbox' }),
       } as unknown as ConfigService;
       const cycles = {
-        rattraperJours: async (ids: number[]) => {
+        verifierJoursPayables: async (ids: number[]) => {
           const jours = await ds
             .getRepository(JourCotisation)
             .findBy(ids.map((id) => ({ id })));
@@ -566,6 +577,74 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
         fondsCaisseRetenu: MISE,
         retirable: 700,
       });
+    });
+
+    /** Cycles du membre (souscription comprise), du plus ancien au plus récent. */
+    const cyclesDe = (membreId: number) =>
+      ds.query<
+        { id: number; numero: number; statut: string; souscription: string }[]
+      >(
+        `SELECT c.id, c.numero, c.statut, s.statut AS souscription
+           FROM cycles c JOIN souscriptions s ON s.id = c.souscription_id
+          WHERE s.membre_id = $1 ORDER BY c.id`,
+        [membreId],
+      );
+
+    /** Cycle 2 de la même souscription. */
+    const ajouterCycle2 = (membreId: number, debut: string, statut: string) =>
+      inserer(
+        `INSERT INTO cycles (numero, mise_base, regularite, date_debut, date_fin, fonds_caisse_retenu, souscription_id, statut)
+         SELECT 2, $1, c.regularite, $2, '2099-12-31', $1, c.souscription_id, $3
+           FROM cycles c JOIN souscriptions s ON s.id = c.souscription_id
+          WHERE s.membre_id = $4`,
+        [MISE, debut, statut, membreId],
+      );
+
+    it('retrait total avec un cycle réservé : seul le cycle en cours s’arrête, le suivant démarre', async () => {
+      const { membreId, jours } = await creerMembre();
+      await confirmer(await creerDepot(membreId, { jours: [jours[0]] }));
+      await confirmer(await creerDepot(membreId, { jours: [jours[1]] }));
+      const cycle2 = await ajouterCycle2(membreId, '2026-12-02', 'a_venir');
+
+      await retirer(membreId, MISE, true);
+      expect(await cyclesDe(membreId)).toMatchObject([
+        { numero: 1, statut: 'termine', souscription: 'active' },
+        { numero: 2, statut: 'a_venir', souscription: 'active' },
+      ]);
+
+      // Le jour venu, la vraie tâche horaire démarre le cycle réservé.
+      const souscriptions = {
+        trouverActive: () =>
+          ds.getRepository(Souscription).findOneByOrFail({
+            membre: { id: membreId },
+            statut: StatutSouscription.ACTIVE,
+          }),
+      } as unknown as SouscriptionService;
+      const cycles = new CycleService(
+        ds.getRepository(Cycle),
+        ds.getRepository(JourCotisation),
+        souscriptions,
+        paysServiceFaux as PaysService,
+        {
+          getNumber: () => Promise.resolve(2),
+        } as unknown as ParametreSystemeService,
+      );
+      await cycles.cloturerEchus();
+      // Le membre le voit comme son cycle en cours.
+      expect((await cycles.enCours(membreId)).id).toBe(cycle2);
+    });
+
+    it('retrait total demandé avant le cycle 2, confirmé après son départ : le cycle 2 continue', async () => {
+      const { membreId, jours } = await creerMembre();
+      await confirmer(await creerDepot(membreId, { jours: [jours[0]] }));
+      await confirmer(await creerDepot(membreId, { jours: [jours[1]] }));
+      // Démarré après la demande (faite aujourd'hui, en temps réel).
+      await ajouterCycle2(membreId, '2099-12-01', 'en_cours');
+      await retirer(membreId, MISE, true);
+      expect(await cyclesDe(membreId)).toMatchObject([
+        { numero: 1, statut: 'termine' },
+        { numero: 2, statut: 'en_cours' },
+      ]);
     });
 
     it('retrait partiel, puis total, puis nouvelle cotisation : seul le nouveau fonds est déduit', async () => {

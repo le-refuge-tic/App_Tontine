@@ -1084,6 +1084,7 @@ describe('TransactionService.confirmerRetrait', () => {
       _ecritures: ecritures,
       _caisses: caisses,
       _cycleRepo: cycleRepoMock,
+      _souscriptionRepo: souscriptionRepoMock,
     };
   }
 
@@ -1226,10 +1227,11 @@ describe('TransactionService.confirmerRetrait', () => {
     // 1 écriture LIBERATION_FONDS = fondsCaisseRetenu
     expect(ecrituresLib).toHaveLength(1);
     expect(ecrituresLib[0].montant).toBe(500);
-    // Cycle clôturé
+    // Cycle clôturé, mais souscription laissée active (une tontine = un cycle)
     expect(manager._cycleRepo.update).toHaveBeenCalledWith(1, {
       statut: 'termine',
     });
+    expect(manager._souscriptionRepo.createQueryBuilder).not.toHaveBeenCalled();
   });
 
   it('confirme un retrait total sans fonds de caisse : uniquement RETRAIT', async () => {

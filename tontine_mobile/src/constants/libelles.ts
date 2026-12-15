@@ -133,7 +133,7 @@ export const LIB_MONTANT_RETIRABLE = "Montant retirable";
 export const LIB_FONDS_VERROUILLE_DETAIL = (montant: string) => `${montant} verrouillé (fonds de caisse)`;
 export const LIB_ERREUR_SOLDE_RETRAIT = "Impossible de charger votre solde.";
 export const LIB_TOUT_RETIRER_COTISATION_AVERTISSEMENT =
-  "Si vous retirez tout, votre compteur repart à 0 et les mises verrouillées restent à l'application.";
+  "Si vous retirez tout, votre cycle en cours s'arrête et les mises verrouillées restent à l'application. Un prochain cycle déjà prévu est conservé.";
 export const LIB_MONTANT_INVALIDE_COTISATION =
   "Montant invalide ou supérieur au montant retirable.";
 export const LIB_RETRAIT_VERS_MOYEN = (moyen: string) => `Retrait vers ${moyen}`;
