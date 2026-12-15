@@ -10,6 +10,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService, ProfilMembre } from './auth.service';
 import { InscriptionDto } from './dto/inscription.dto';
+import { VerifierNumeroDto } from './dto/verifier-numero.dto';
 import { ConnexionDto } from './dto/connexion.dto';
 import { RafraichirDto } from './dto/rafraichir.dto';
 import { ChangerPasswordDto } from './dto/changer-password.dto';
@@ -36,6 +37,18 @@ export class AuthController {
   @ApiOperation({ summary: "Inscription d'un nouveau membre." })
   inscrire(@Body() dto: InscriptionDto) {
     return this.authService.inscrire(dto);
+  }
+
+  @Public()
+  @Throttle(THROTTLE_AUTH)
+  @Post('verifier-numero')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Vérifie, avant l’inscription, qu’un numéro est valide (400 sinon) et libre (409 sinon).',
+  })
+  verifierNumero(@Body() dto: VerifierNumeroDto) {
+    return this.authService.verifierNumero(dto);
   }
 
   @Public()
@@ -126,7 +139,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Définit ou change le code de retrait (4 à 6 chiffres). 400 si trop simple, 403 si le mot de passe est faux.',
+      'Définit ou change le code de retrait (5 chiffres). 400 si trop simple, 403 si le mot de passe est faux.',
   })
   definirCodeRetrait(
     @UtilisateurCourant() membre: Membre,

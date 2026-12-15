@@ -42,7 +42,7 @@ clôturait la souscription.
 Voir « Limites connues des cycles » dans `CLAUDE.md` (Render endormi ;
 pénalité après un cycle bouclé tardivement).
 
-### Clavier du code de retrait « bloqué » après une erreur — CORRIGÉ, NON COMMITÉ
+### Clavier du code de retrait « bloqué » après une erreur — CORRIGÉ, commité (`52cd5a8`)
 - Vu par Pédro à l'inscription (code trop simple). La saisie marchait, mais les
   4 points restaient rouges et pleins : les nouveaux chiffres ne se voyaient pas.
 - `components/ClavierCode.tsx` : après une erreur, points vides à bord rouge ;
@@ -50,6 +50,31 @@ pénalité après un cycle bouclé tardivement).
   codes différents et le code faux au moment d'un retrait.
 - Vérifié par simulation avant/après, `tsc` et `lint` → exit 0. À confirmer sur
   téléphone.
+
+### Animations trop fortes — CORRIGÉ, NON COMMITÉ
+- Vu par Pédro : le petit message (« numéro déjà utilisé »…) rebondissait de haut
+  en bas. Cause : ressorts très peu freinés (`damping` 18 avec la masse 4 par
+  défaut de Reanimated 4).
+- `constants/animations.ts` (nouveau) : réglages communs, sans rebond. Utilisés
+  par `Toast` (fondu + glissement de 14 px, secousse d'erreur retirée, les autres
+  messages se replacent en douceur), `Bouton`, `Carte`, `CarteHero`.
+- Revus, déjà sans rebond, inchangés : `FeuilleBasse`, succès, entrées d'écran.
+- `tsc` et `lint` → exit 0. À regarder sur téléphone.
+
+### Numéro vérifié dès « Continuer » et code à 5 chiffres — CODÉ, NON COMMITÉ
+- Vu par Pédro : « un compte existe déjà » n'arrivait qu'après le choix du code.
+  Nouvelle route `POST /auth/verifier-numero` (10 essais par minute), appelée
+  par « Continuer ». Serveur injoignable → le membre reste sur le formulaire.
+- Code de retrait : 5 chiffres exactement (Pédro a choisi 5, pas 6).
+- Migration `1796800000000-CodeRetraitCinqChiffres` : efface les anciens codes
+  (hachés, impossibles à convertir) ; l'écran `definir-code-retrait` en
+  redemande un. Pas de retour en arrière possible.
+- Vérifié : `npm test` → 27 suites, **497 passés** ; `test:integrite` → **23
+  passés** ; eslint, tsc, lint mobile → exit 0. Essai réel sur base jetable :
+  numéro libre 204, trop court 400, pris 409, code à 4 chiffres 400, à 5 → 201,
+  migration → `codeRetraitDefini: false`. **Pas testé sur téléphone.**
+- Ordre : push → Render déployé → `npm run migration:run` → Expo Go.
+  L'ancienne APK ne marche plus (accepté par Pédro).
 
 ### Préoccupations de Pédro et questions ouvertes (rien codé)
 1. **Retrait partiel avant les 31 jours.** Pédro pensait que le cycle se ferme ;
@@ -73,7 +98,8 @@ pénalité après un cycle bouclé tardivement).
   rappels sont locaux). Pas encore vérifié sur téléphone.
 
 ### Reste à faire
-1. Pédro : commiter la correction du clavier (mobile seulement).
+1. Pédro : commit + push (numéro, code à 5 chiffres, animations si pas déjà fait),
+   attendre Render, puis `npm run migration:run`.
 2. Tests dans Expo Go (`npx expo start --tunnel --clear`) : jour de départ,
    paiement en avance, score, retrait total puis « Pas de cycle en cours ».
 3. Réponse de M. Roland → un seul plan (A ou B + choix du cycle), accord de

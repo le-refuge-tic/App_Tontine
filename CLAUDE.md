@@ -76,6 +76,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
   Couleurs : uniquement via `theme.couleurs` (aucune couleur en dur).
   Vibrations : uniquement via `utils/haptics.ts` (une seule par geste ; ne pas
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
+- Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`
+  (pas de `withSpring` / `springify`).
 - Dire **« verrouillé »** (jamais « retenu ») pour le fonds de caisse.
 - **Aucun taux écrit en dur**, ni côté mobile ni côté serveur. Les taux sont lus
   dans `ParametreSysteme` : `penalite_epargne_anticipee`, `retenue_epargne_echeance`
@@ -327,6 +329,11 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - `codeRetrait` **obligatoire** à `POST /auth/inscription` (étape après le
   formulaire, saisi deux fois). Codes trop simples refusés : même règle dans
   `code-retrait.util.ts` (serveur) et `utils/codeRetrait.ts` (mobile).
+- **5 chiffres exactement** (demande de Pédro du 15/12/2026, avant : 4 à 6 ; ⚠️
+  changement de plan) : `FORMAT_CODE_RETRAIT` (serveur), `LONGUEUR_CODE_RETRAIT`
+  (mobile). Non commité au 15/12.
+- `POST /auth/verifier-numero` (public, 204 / 400 / 409) : appelé par « Continuer »
+  à l'inscription, **avant** le choix du code. `inscrire` refait le contrôle.
 - `GET /auth/moi` → `codeRetraitDefini`. `false` (ancien membre, code effacé par
   l'admin) → écran `definir-code-retrait` imposé par `GateNavigation`.
 - **Mot de passe ou code faux sur une route connectée = 403, jamais 401** : pour
@@ -386,13 +393,16 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **492 tests**, 27 suites (`npm test`) + **23 tests
+- Dernier compte : **497 tests**, 27 suites (`npm test`) + **23 tests
   d'intégrité** (`npm run test:integrite`), 15/12/2026.
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
   (renumérotées le 14/12 pour passer après celles de Pédro), **exécutées sur
   Neon le 15/12**.
+  Puis `1796800000000-CodeRetraitCinqChiffres` (efface les anciens codes de
+  retrait) : **pas encore exécutée sur Neon**, à lancer par exception **après**
+  le déploiement de Render.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
@@ -434,7 +444,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
    (3) refonte des cycles → **en ligne** (PR #1, 15/12), pas encore testée sur
    téléphone : **tests dans Expo Go d'abord**, APK après le plan sur les
    retraits (questions 3 et 4, section 4) ; correction du retrait total → **commitée**
-   (`649808d`) ; clavier du code après une erreur → **corrigé, non commité** ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
+   (`649808d`) ; clavier du code après une erreur → **commité** (`52cd5a8`) ; animations sans rebond, numéro vérifié dès « Continuer », code de retrait à 5 chiffres → **codés** (état : `PASSATION.md`) ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
    (4) score de fiabilité → **en ligne** (PR #1), puis groupes ;
    (5) épargne obligatoire, prêts.
 1. **Plusieurs pays** (voir section 4) : lots 1 et 2 en ligne et commités.

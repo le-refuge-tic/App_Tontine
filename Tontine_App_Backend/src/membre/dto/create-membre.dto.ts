@@ -6,6 +6,10 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import {
+  FORMAT_CODE_RETRAIT,
+  MESSAGE_FORMAT_CODE_RETRAIT,
+} from '../../common/utils/code-retrait.util';
 
 /**
  * DTO de création d'un membre (usage admin uniquement via le controller /membres).
@@ -40,13 +44,13 @@ export class CreateMembreDto {
   password!: string;
 
   @ApiPropertyOptional({
-    description: 'Code de retrait (4 à 6 chiffres).',
-    example: '1234',
+    description: 'Code de retrait (5 chiffres).',
+    example: '73914',
   })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4,6}$/, {
-    message: 'Le code de retrait doit comporter 4 à 6 chiffres.',
+  @Matches(FORMAT_CODE_RETRAIT, {
+    message: MESSAGE_FORMAT_CODE_RETRAIT,
   })
   codeRetrait?: string;
 }

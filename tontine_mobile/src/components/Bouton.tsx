@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { PRESSION, RELACHEMENT } from "@/constants/animations";
 import { avecHapticLeger } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
 
@@ -67,10 +68,10 @@ export function Bouton({
       accessibilityState={{ disabled: inactif }}
       onPressIn={() => {
         if (inactif) return;
-        echelle.set(withSpring(0.97, { damping: 18, stiffness: 350 }));
+        echelle.set(withTiming(0.97, PRESSION));
       }}
       onPressOut={() => {
-        echelle.set(withSpring(1, { damping: 18, stiffness: 350 }));
+        echelle.set(withTiming(1, RELACHEMENT));
       }}
       style={style}
     >

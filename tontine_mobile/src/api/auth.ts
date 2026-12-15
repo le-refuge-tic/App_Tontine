@@ -31,6 +31,18 @@ export async function inscrire(
 }
 
 /**
+ * POST /auth/verifier-numero — avant le choix du code de retrait : erreur 409 si
+ * un compte existe déjà avec ce numéro, 400 s'il est invalide pour le pays.
+ */
+export async function verifierNumero(params: { phone: string; codePays: string }): Promise<void> {
+  if (EST_MODE_DEMO) {
+    await delaiDemo();
+    return;
+  }
+  await requete<never>("/auth/verifier-numero", { method: "POST", sansAuth: true, body: params });
+}
+
+/**
  * POST /auth/connexion — vérifie phone + password, émet la paire de jetons.
  * `codePays` permet au serveur de reconstruire le numéro complet.
  */

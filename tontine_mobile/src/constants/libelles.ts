@@ -1,3 +1,5 @@
+import { LONGUEUR_CODE_RETRAIT } from "@/utils/codeRetrait";
+
 /**
  * Tous les libellés visibles par l'utilisateur sont définis ici.
  * Pour en changer un, modifiez uniquement ce fichier.
@@ -83,7 +85,7 @@ export const LIB_RETOUR_PROJET = "Retour au projet";
 export const LIB_RETIRER_VERS = (moyen: string) => `Retirer vers ${moyen}`;
 export const LIB_CODE_RETRAIT_TITRE = "Code de retrait";
 export const LIB_CODE_RETRAIT_SOUS_TITRE =
-  "Saisissez votre code à 4 chiffres pour confirmer.";
+  `Saisissez votre code à ${LONGUEUR_CODE_RETRAIT} chiffres pour confirmer.`;
 export const LIB_RETRAIT_ERREUR_DEFAUT = "Code incorrect ou retrait impossible.";
 export const LIB_RETRAIT_EN_COURS = "Retrait en cours…";
 export const LIB_RETRAIT_EN_COURS_MSG = (moyen: string) =>
@@ -357,11 +359,11 @@ export const LIB_NOUVEAU_MDP = "Nouveau mot de passe";
 export const LIB_CONFIRMER = "Confirmer";
 export const LIB_CONTINUER = "Continuer";
 export const LIB_CONFIRMER_MDP_CONTINUER = "Confirmez votre mot de passe pour continuer.";
-export const LIB_CHOISIR_CODE = "Choisissez un code à 4 chiffres";
+export const LIB_CHOISIR_CODE = `Choisissez un code à ${LONGUEUR_CODE_RETRAIT} chiffres`;
 export const LIB_CODE_DEMANDE_RETRAIT = "Ce code sera demandé à chaque retrait.";
 export const LIB_CONFIRMER_CODE = "Confirmez votre code";
 export const LIB_CONFIRMER_CODE_SOUS_TITRE = "Saisissez le même code une deuxième fois.";
-export const LIB_CODE_TROP_SIMPLE = "Code trop facile à deviner. Évitez 1111 ou 1234.";
+export const LIB_CODE_TROP_SIMPLE = "Code trop facile à deviner. Évitez 11111 ou 12345.";
 export const LIB_CODES_DIFFERENTS = "Les deux codes sont différents. Recommencez.";
 export const LIB_CODE_MANQUANT_TITRE = "Créez votre code de retrait";
 export const LIB_CODE_MANQUANT_TEXTE = "Il protège votre argent : il sera demandé à chaque retrait.";

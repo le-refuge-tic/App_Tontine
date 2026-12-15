@@ -3,6 +3,7 @@ import { FeuilleBasse } from "@/components/FeuilleBasse";
 import { ClavierCode } from "@/components/ClavierCode";
 import { theme } from "@/theme";
 import { LIB_CODE_RETRAIT_TITRE, LIB_CODE_RETRAIT_SOUS_TITRE } from "@/constants/libelles";
+import { LONGUEUR_CODE_RETRAIT } from "@/utils/codeRetrait";
 
 interface FeuilleCodeRetraitProps {
   visible: boolean;
@@ -14,7 +15,7 @@ interface FeuilleCodeRetraitProps {
   resume?: string;
 }
 
-/** Feuille basse de saisie du code de retrait (4 chiffres). */
+/** Feuille basse de saisie du code de retrait. */
 export function FeuilleCodeRetrait({ visible, onFermer, erreur, cleReinit, onComplet, resume }: FeuilleCodeRetraitProps) {
   return (
     <FeuilleBasse visible={visible} onClose={onFermer}>
@@ -24,7 +25,7 @@ export function FeuilleCodeRetrait({ visible, onFermer, erreur, cleReinit, onCom
         </View>
       ) : null}
       <ClavierCode
-        longueur={4}
+        longueur={LONGUEUR_CODE_RETRAIT}
         titre={LIB_CODE_RETRAIT_TITRE}
         sousTitre={LIB_CODE_RETRAIT_SOUS_TITRE}
         erreur={erreur}

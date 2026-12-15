@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { PRESSION, RELACHEMENT } from "@/constants/animations";
 import {
   LIB_AFFICHER_SOLDES,
   LIB_JOUR_SUR,
@@ -115,10 +116,10 @@ function BoutonHero({
       onPress={() => avecHapticLeger(onPress)}
       onPressIn={() => {
         if (desactive) return;
-        echelle.set(withSpring(0.96, { damping: 18, stiffness: 320 }));
+        echelle.set(withTiming(0.96, PRESSION));
       }}
       onPressOut={() => {
-        echelle.set(withSpring(1, { damping: 18, stiffness: 320 }));
+        echelle.set(withTiming(1, RELACHEMENT));
       }}
       style={styles.boutonConteneur}
     >

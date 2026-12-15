@@ -1,15 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, {
-  FadeOutUp,
-  SlideInUp,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { theme } from "@/theme";
+import { DEPLACEMENT_MESSAGE, ENTREE_MESSAGE, SORTIE_MESSAGE } from "@/constants/animations";
 import { LIB_FERMER } from "@/constants/libelles";
 import { Icone, type NomIcone } from "./Icone";
 
@@ -64,8 +58,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <Animated.View
             key={t.id}
-            entering={SlideInUp.springify().damping(18)}
-            exiting={FadeOutUp.duration(200)}
+            entering={ENTREE_MESSAGE}
+            exiting={SORTIE_MESSAGE}
+            layout={DEPLACEMENT_MESSAGE}
             style={styles.enveloppe}
           >
             <ToastElement toast={t} onFermer={() => retirer(t.id)} />
@@ -76,30 +71,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Un toast : pastille d'icône colorée, message, bouton fermer. Léger tremblement pour une erreur. */
+/** Un toast : pastille d'icône colorée, message, bouton fermer. */
 function ToastElement({ toast, onFermer }: { toast: ToastItem; onFermer: () => void }) {
-  const decalage = useSharedValue(0);
   const { couleur, fond, icone } = STYLE_TYPE[toast.type];
 
-  useEffect(() => {
-    if (toast.type !== "erreur") return;
-    const amplitude = 5;
-    const duree = 50;
-    decalage.set(
-      withSequence(
-        withTiming(amplitude, { duration: duree }),
-        withTiming(-amplitude, { duration: duree }),
-        withTiming(amplitude / 2, { duration: duree }),
-        withTiming(0, { duration: duree }),
-      ),
-    );
-  }, [decalage, toast.type]);
-
-  const anim = useAnimatedStyle(() => ({ transform: [{ translateX: decalage.value }] }));
-
   return (
-    <Animated.View
-      style={[styles.toast, anim]}
+    <View
+      style={styles.toast}
       accessibilityRole="alert"
       accessibilityLiveRegion="assertive"
     >
@@ -118,7 +96,7 @@ function ToastElement({ toast, onFermer }: { toast: ToastItem; onFermer: () => v
       >
         <Icone nom="close" taille={18} couleur={theme.couleurs.texteSecondaire} />
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 

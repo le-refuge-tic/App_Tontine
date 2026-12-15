@@ -5,8 +5,8 @@ import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
 
 interface Props {
-  /** Nombre de chiffres (4 à 6). */
-  longueur?: number;
+  /** Nombre de chiffres du code. */
+  longueur: number;
   onComplet: (code: string) => void;
   titre?: string;
   sousTitre?: string;
@@ -18,7 +18,7 @@ interface Props {
 
 const TOUCHES: (string | null)[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", null, "0", "effacer"];
 
-export function ClavierCode({ longueur = 4, onComplet, titre, sousTitre, erreur, cleReinit }: Props) {
+export function ClavierCode({ longueur, onComplet, titre, sousTitre, erreur, cleReinit }: Props) {
   const [code, setCode] = useState("");
   // Réinitialise la saisie quand `cleReinit` change (sans effet : ajustement au rendu).
   const [cleVue, setCleVue] = useState(cleReinit);

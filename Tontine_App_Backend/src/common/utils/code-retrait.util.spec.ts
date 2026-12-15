@@ -1,8 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
-import { estCodeTropSimple, refuserCodeTropSimple } from './code-retrait.util';
+import {
+  estCodeTropSimple,
+  FORMAT_CODE_RETRAIT,
+  refuserCodeTropSimple,
+} from './code-retrait.util';
 
 describe('code de retrait', () => {
-  it.each(['0000', '1111', '999999', '1234', '4321', '7890', '0123', '987654'])(
+  it.each(['00000', '11111', '12345', '54321', '67890', '01234', '98765'])(
     'juge %s trop simple',
     (code) => {
       expect(estCodeTropSimple(code)).toBe(true);
@@ -10,8 +14,16 @@ describe('code de retrait', () => {
     },
   );
 
-  it.each(['7391', '1112', '1235', '2580', '135790'])('accepte %s', (code) => {
+  it.each(['73914', '11112', '12346', '25802'])('accepte %s', (code) => {
+    expect(FORMAT_CODE_RETRAIT.test(code)).toBe(true);
     expect(estCodeTropSimple(code)).toBe(false);
     expect(() => refuserCodeTropSimple(code)).not.toThrow();
   });
+
+  it.each(['7391', '739142', '7391a', ''])(
+    'refuse le format « %s »',
+    (code) => {
+      expect(FORMAT_CODE_RETRAIT.test(code)).toBe(false);
+    },
+  );
 });

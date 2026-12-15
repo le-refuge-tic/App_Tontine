@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { PRESSION, RELACHEMENT } from "@/constants/animations";
 import { avecHapticLeger } from "@/utils/haptics";
 
 interface Props {
@@ -16,8 +17,6 @@ interface Props {
   sansPadding?: boolean;
   style?: ViewStyle;
 }
-
-const RESSORT = { damping: 18, stiffness: 320 };
 
 export function Carte({ children, onPress, accessibilityLabel, elevee = false, sansPadding = false, style }: Props) {
   const echelle = useSharedValue(1);
@@ -34,8 +33,8 @@ export function Carte({ children, onPress, accessibilityLabel, elevee = false, s
   return (
     <Pressable
       onPress={() => avecHapticLeger(onPress)}
-      onPressIn={() => echelle.set(withSpring(0.98, RESSORT))}
-      onPressOut={() => echelle.set(withSpring(1, RESSORT))}
+      onPressIn={() => echelle.set(withTiming(0.98, PRESSION))}
+      onPressOut={() => echelle.set(withTiming(1, RELACHEMENT))}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >

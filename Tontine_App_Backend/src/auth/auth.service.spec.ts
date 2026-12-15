@@ -198,7 +198,7 @@ describe('AuthService', () => {
           nom: 'Test',
           phone: '12345',
           password: 'Password1',
-          codeRetrait: '7391',
+          codeRetrait: '73914',
           codePays: 'BJ',
           versionCgu: '1',
           versionConfidentialite: '1',
@@ -216,7 +216,7 @@ describe('AuthService', () => {
           nom: 'Test',
           phone: '0197000000',
           password: 'Password1',
-          codeRetrait: '7391',
+          codeRetrait: '73914',
           codePays: 'BJ',
           versionCgu: '0',
           versionConfidentialite: '1',
@@ -244,7 +244,7 @@ describe('AuthService', () => {
         nom: 'Test',
         phone: '0197000000',
         password: 'Password1',
-        codeRetrait: '7391',
+        codeRetrait: '73914',
         codePays: 'BJ',
         versionCgu: '1',
         versionConfidentialite: '1',
@@ -254,7 +254,7 @@ describe('AuthService', () => {
       const { codeRetrait } = (
         mRepo.create.mock.calls as [{ codeRetrait: string }][]
       )[0][0];
-      expect(await bcrypt.compare('7391', codeRetrait)).toBe(true);
+      expect(await bcrypt.compare('73914', codeRetrait)).toBe(true);
       expect(documentsLegauxMock.verifierVersions).toHaveBeenCalled();
       expect(documentsLegauxMock.enregistrerAcceptations).toHaveBeenCalledWith(
         manager,
@@ -268,7 +268,7 @@ describe('AuthService', () => {
       nom: 'Test',
       phone: '0197000000',
       password: 'Password1',
-      codeRetrait: '7391',
+      codeRetrait: '73914',
       codePays: 'BJ',
       versionCgu: '1',
       versionConfidentialite: '1',
@@ -276,7 +276,7 @@ describe('AuthService', () => {
 
     it('refuse un code de retrait trop simple (400), sans rien créer', async () => {
       await expect(
-        service.inscrire({ ...dto, codeRetrait: '1234' }),
+        service.inscrire({ ...dto, codeRetrait: '12345' }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(membreRepoMock.manager.transaction).not.toHaveBeenCalled();
     });
@@ -290,6 +290,31 @@ describe('AuthService', () => {
         phone: '2290197000000',
       });
       expect(membreRepoMock.manager.transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('verifierNumero', () => {
+    it('accepte un numéro libre, sans rien créer', async () => {
+      await expect(
+        service.verifierNumero({ phone: '0197000000', codePays: 'BJ' }),
+      ).resolves.toBeUndefined();
+      expect(membreRepoMock.existsBy).toHaveBeenCalledWith({
+        phone: '2290197000000',
+      });
+      expect(membreRepoMock.manager.transaction).not.toHaveBeenCalled();
+    });
+
+    it('refuse un numéro déjà inscrit (409)', async () => {
+      membreRepoMock.existsBy.mockResolvedValue(true);
+      await expect(
+        service.verifierNumero({ phone: '0197000000', codePays: 'BJ' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('refuse un numéro de mauvaise longueur (400)', async () => {
+      await expect(
+        service.verifierNumero({ phone: '01970000', codePays: 'BJ' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 
@@ -535,7 +560,7 @@ describe('AuthService', () => {
       await expect(
         service.definirCodeRetrait(1, {
           password: 'Password1',
-          codeRetrait: '7391',
+          codeRetrait: '73914',
         }),
       ).resolves.toBeUndefined();
 
@@ -551,7 +576,7 @@ describe('AuthService', () => {
 
       await service.definirCodeRetrait(1, {
         password: 'Password1',
-        codeRetrait: '7391',
+        codeRetrait: '73914',
       });
 
       expect(membreRepoMock.update).toHaveBeenCalledWith(
@@ -567,7 +592,7 @@ describe('AuthService', () => {
       await expect(
         service.definirCodeRetrait(1, {
           password: 'Password1',
-          codeRetrait: '1111',
+          codeRetrait: '11111',
         }),
       ).rejects.toThrow(BadRequestException);
       expect(membreRepoMock.update).not.toHaveBeenCalled();
@@ -580,7 +605,7 @@ describe('AuthService', () => {
       await expect(
         service.definirCodeRetrait(1, {
           password: 'Mauvais1',
-          codeRetrait: '7391',
+          codeRetrait: '73914',
         }),
       ).rejects.toThrow(ForbiddenException);
       expect(membreRepoMock.update).toHaveBeenCalledTimes(1);
@@ -597,7 +622,7 @@ describe('AuthService', () => {
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
 
       const err = await service
-        .definirCodeRetrait(1, { password: 'Password1', codeRetrait: '7391' })
+        .definirCodeRetrait(1, { password: 'Password1', codeRetrait: '73914' })
         .catch((e: unknown) => e);
       expect((err as HttpException).getStatus()).toBe(
         HttpStatus.TOO_MANY_REQUESTS,

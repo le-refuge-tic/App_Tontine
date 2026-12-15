@@ -24,6 +24,7 @@ import {
   JwtRetraitPayload,
 } from './interfaces/jwt-payload.interface';
 import { InscriptionDto } from './dto/inscription.dto';
+import { VerifierNumeroDto } from './dto/verifier-numero.dto';
 import { ConnexionDto } from './dto/connexion.dto';
 import { ChangerPasswordDto } from './dto/changer-password.dto';
 import { DefinirCodeRetraitDto } from './dto/definir-code-retrait.dto';
@@ -86,22 +87,8 @@ export class AuthService {
   async inscrire(dto: InscriptionDto): Promise<ConnexionResult> {
     // Les textes acceptés doivent être ceux en vigueur (400 sinon).
     this.documentsLegaux.verifierVersions(dto);
-    const pays = await this.paysService.trouverActif(
-      dto.codePays ?? CODE_PAYS_PAR_DEFAUT,
-    );
-    const phone = normaliserPhone(dto.phone, pays);
-    if (!estPhoneValide(phone, pays)) {
-      throw new BadRequestException(
-        `Numéro invalide pour ce pays : ${pays.longueurNumero} chiffres attendus (sans l'indicatif +${pays.indicatif}).`,
-      );
-    }
     refuserCodeTropSimple(dto.codeRetrait);
-    // L'unicité reste garantie par la base ; ce contrôle donne un message clair.
-    if (await this.membreRepo.existsBy({ phone })) {
-      throw new ConflictException(
-        'Un compte existe déjà avec ce numéro. Connectez-vous.',
-      );
-    }
+    const { phone, pays } = await this.numeroLibre(dto);
     const rounds = this.config.get<number>('bcrypt.rounds') ?? 12;
 
     const [hashedPassword, hashedCode] = await Promise.all([
@@ -141,6 +128,35 @@ export class AuthService {
 
     const tokens = await this.emettrePaire(membre);
     return { membre, ...tokens };
+  }
+
+  /**
+   * Contrôle fait dès le formulaire d'inscription, avant le choix du code de
+   * retrait. `inscrire` refait le même contrôle : le numéro peut être pris
+   * entre-temps.
+   */
+  async verifierNumero(dto: VerifierNumeroDto): Promise<void> {
+    await this.numeroLibre(dto);
+  }
+
+  /** Numéro normalisé et son pays. 400 s'il est invalide, 409 s'il est déjà inscrit. */
+  private async numeroLibre(dto: VerifierNumeroDto) {
+    const pays = await this.paysService.trouverActif(
+      dto.codePays ?? CODE_PAYS_PAR_DEFAUT,
+    );
+    const phone = normaliserPhone(dto.phone, pays);
+    if (!estPhoneValide(phone, pays)) {
+      throw new BadRequestException(
+        `Numéro invalide pour ce pays : ${pays.longueurNumero} chiffres attendus (sans l'indicatif +${pays.indicatif}).`,
+      );
+    }
+    // L'unicité reste garantie par la base ; ce contrôle donne un message clair.
+    if (await this.membreRepo.existsBy({ phone })) {
+      throw new ConflictException(
+        'Un compte existe déjà avec ce numéro. Connectez-vous.',
+      );
+    }
+    return { phone, pays };
   }
 
   // ─────────────────────────────────────────────

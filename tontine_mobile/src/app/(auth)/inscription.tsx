@@ -31,7 +31,7 @@ import {
   LIB_MOT_DE_PASSE,
   LIB_NOM_COMPLET,
 } from "@/constants/libelles";
-import { ErreurApi } from "@/api";
+import { auth, ErreurApi } from "@/api";
 import { ChampsPaysTelephone } from "@/components/ChampsPaysTelephone";
 import { useChoixPays } from "@/hooks/useChoixPays";
 import { useDocumentsLegaux, versionsDesDocuments } from "@/hooks/useRequetes";
@@ -88,7 +88,23 @@ export default function Inscription() {
     if (!robuste) { setErreurPassword(LIB_ERREUR_MOT_DE_PASSE); hapticErreur(); return; }
     if (!conditionsAcceptees) { setErreurConditions(true); hapticErreur(); return; }
     if (!versions) { afficher(LIB_ERREUR_DOCUMENTS_LEGAUX, "erreur"); void documents.refetch(); return; }
-    if (codeRetrait === null) { setEtape("code"); return; }
+    if (codeRetrait === null) {
+      // Numéro déjà pris : le dire ici, avant de faire choisir un code.
+      setEnvoi(true);
+      try {
+        await auth.verifierNumero({ phone: phoneNormalise, codePays: pays.code });
+        setEtape("code");
+      } catch (e) {
+        const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_INSCRIPTION;
+        // Sous le champ seulement si le numéro est en cause (pas une panne réseau).
+        if (e instanceof ErreurApi && (e.statut === 400 || e.statut === 409)) setErreurPhone(msg);
+        hapticErreur();
+        afficher(msg, "erreur");
+      } finally {
+        setEnvoi(false);
+      }
+      return;
+    }
 
     setCodeChoisi(codeRetrait);
     setEnvoi(true);
