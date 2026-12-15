@@ -13,7 +13,7 @@ interface Props {
   width?: number | `${number}%`;
   height?: number;
   rayon?: number;
-  /** Couleur du bloc (défaut : bordure ; voileSurFonce sur un fond vert foncé). */
+  /** Couleur du bloc (défaut : bordure ; voileSurFonce sur un fond bleu nuit). */
   couleur?: string;
   style?: ViewStyle;
 }
@@ -78,6 +78,8 @@ const styles = StyleSheet.create({
   carte: {
     backgroundColor: theme.couleurs.surface,
     borderRadius: theme.rayons.carte,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
     padding: 20,
   },
   ligne: {

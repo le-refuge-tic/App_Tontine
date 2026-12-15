@@ -8,6 +8,7 @@
 import { useRef, useState } from "react";
 import {
   FlatList,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -24,6 +25,7 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from "react-native-reanimated";
+import { BarreEtatClaire } from "@/components/BarreEtatClaire";
 import { Bouton } from "@/components/Bouton";
 import { Icone, type NomIcone } from "@/components/Icone";
 import { theme } from "@/theme";
@@ -42,16 +44,13 @@ import {
   LIB_SUIVANT,
 } from "@/constants/libelles";
 import { marquerPresentationVue } from "@/utils/presentation";
-import { hapticSelection, hapticSucces } from "@/utils/haptics";
+import { avecHapticLeger, hapticSelection, hapticSucces } from "@/utils/haptics";
 
 interface PagePresentation {
   cle: string;
   icone: NomIcone;
   titre: string;
   texte: string;
-  /** Couleur du grand cercle et de la pastille centrale (thème uniquement). */
-  couleurFond: string;
-  couleurPastille: string;
 }
 
 const PAGES: PagePresentation[] = [
@@ -60,32 +59,24 @@ const PAGES: PagePresentation[] = [
     icone: "wallet-outline",
     titre: LIB_PRESENTATION_1_TITRE,
     texte: LIB_PRESENTATION_1_TEXTE,
-    couleurFond: theme.couleurs.primaireTresClair,
-    couleurPastille: theme.couleurs.primaire,
   },
   {
     cle: "cotisation",
     icone: "calendar-outline",
     titre: LIB_PRESENTATION_2_TITRE,
     texte: LIB_PRESENTATION_2_TEXTE,
-    couleurFond: theme.couleurs.orClair,
-    couleurPastille: theme.couleurs.or,
   },
   {
     cle: "projets",
     icone: "flag-outline",
     titre: LIB_PRESENTATION_3_TITRE,
     texte: LIB_PRESENTATION_3_TEXTE,
-    couleurFond: theme.couleurs.primaireTresClair,
-    couleurPastille: theme.couleurs.primaireFonce,
   },
   {
     cle: "securite",
     icone: "shield-checkmark-outline",
     titre: LIB_PRESENTATION_4_TITRE,
     texte: LIB_PRESENTATION_4_TEXTE,
-    couleurFond: theme.couleurs.orClair,
-    couleurPastille: theme.couleurs.primaire,
   },
 ];
 
@@ -130,11 +121,18 @@ export default function Presentation() {
 
   return (
     <SafeAreaView style={styles.racine} edges={["top", "bottom"]}>
+      <BarreEtatClaire />
       <View style={styles.entete}>
         {estDernierePage ? (
           <View style={styles.espacePasser} />
         ) : (
-          <Bouton libelle={LIB_PASSER} variante="fantome" plein={false} onPress={terminer} />
+          <Pressable
+            onPress={() => avecHapticLeger(terminer)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.passer, pressed && styles.presse]}
+          >
+            <Text style={[theme.typographie.bouton, styles.titre]}>{LIB_PASSER}</Text>
+          </Pressable>
         )}
       </View>
 
@@ -202,9 +200,9 @@ function Page({ page, index, largeur, defilementX }: PropsAnimees & { page: Page
   return (
     <View style={[styles.page, { width: largeur }]}>
       <Animated.View style={[styles.illustration, styleIllustration]}>
-        <View style={[styles.cercle, { backgroundColor: page.couleurFond }]}>
-          <View style={[styles.pastille, { backgroundColor: page.couleurPastille }]}>
-            <Icone nom={page.icone} taille={56} couleur={theme.couleurs.blanc} />
+        <View style={styles.cercle}>
+          <View style={styles.pastille}>
+            <Icone nom={page.icone} taille={56} couleur={theme.couleurs.primaire} />
           </View>
         </View>
       </Animated.View>
@@ -234,13 +232,21 @@ function Point({ index, largeur, defilementX }: PropsAnimees) {
 const styles = StyleSheet.create({
   racine: {
     flex: 1,
-    backgroundColor: theme.couleurs.fond,
+    backgroundColor: theme.couleurs.primaire,
   },
   entete: {
     flexDirection: "row",
     justifyContent: "flex-end",
     paddingHorizontal: theme.espacements.e12,
     minHeight: 48,
+  },
+  passer: {
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: theme.espacements.e12,
+  },
+  presse: {
+    opacity: 0.6,
   },
   espacePasser: {
     height: 48,
@@ -260,6 +266,7 @@ const styles = StyleSheet.create({
     width: TAILLE_CERCLE,
     height: TAILLE_CERCLE,
     borderRadius: TAILLE_CERCLE / 2,
+    backgroundColor: theme.couleurs.voileSurFonce,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -267,20 +274,20 @@ const styles = StyleSheet.create({
     width: TAILLE_PASTILLE,
     height: TAILLE_PASTILLE,
     borderRadius: TAILLE_PASTILLE / 2,
+    backgroundColor: theme.couleurs.blanc,
     alignItems: "center",
     justifyContent: "center",
-    ...theme.ombres.carte,
   },
   textes: {
     alignItems: "center",
     gap: theme.espacements.e12,
   },
   titre: {
-    color: theme.couleurs.primaireFonce,
+    color: theme.couleurs.blanc,
     textAlign: "center",
   },
   texte: {
-    color: theme.couleurs.texteSecondaire,
+    color: theme.couleurs.texteSurFonceFort,
     textAlign: "center",
   },
   bas: {
@@ -296,6 +303,6 @@ const styles = StyleSheet.create({
   point: {
     height: 8,
     borderRadius: theme.rayons.pilule,
-    backgroundColor: theme.couleurs.primaire,
+    backgroundColor: theme.couleurs.blanc,
   },
 });

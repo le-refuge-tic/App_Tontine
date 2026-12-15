@@ -4,6 +4,44 @@
 
 ---
 
+## Session du 15/12/2026 (suite) — nouveau design de l'app (CODÉ, commité)
+
+Demandé par ceux qui veulent l'app. Plan et palette acceptés par Pédro. Mobile
+seulement : aucun calcul, aucune route, aucune migration.
+⚠️ **Changement de plan** : bleu nuit / blanc cassé / orange remplacent vert et or.
+
+### Fait
+- **Thème** : `couleurs.ts` réécrit (`or`, `orClair`, `primaireFonce`, `grisPerdu`
+  supprimés ; `decision`, `manque`, `succesClair`… ajoutés), contrastes calculés
+  (texte ≥ 4,5). Règles d'usage : `CLAUDE.md`, section 3.
+- **Accueil** : zone bleu nuit du haut de l'écran jusque sous les boutons
+  (demande de Pédro). En-tête disposé comme sa maquette Lovable (initiales + nom
+  complet à gauche → Paramètres ; cloche à droite, point orange si non lues), puis
+  solde, cycle, Cotiser / Retirer (`SoldeAccueil`, remplace `CarteHero`). « Cotiser » n'est orange que s'il reste des jours à payer.
+- **Défaut corrigé** : sans cycle, l'accueil affichait « Jour 1 sur 31 » ; il
+  affiche « Pas de cycle en cours ».
+- **Carnet** : payé bleu nuit, aujourd'hui orange, manqué gris barré, choisi orange
+  plein avec coche. Avant, un jour manqué ressemblait à un jour à venir.
+- **Onglets** : barre fixée en bas (`BarreOnglets`, remplace `BarreOngletsFlottante`).
+- Présentation et bienvenue sur fond bleu nuit ; vraies touches au clavier du code ;
+  projets, rapport, retraits, paiements, Paramètres, notifications adaptés.
+- « Se déconnecter » : rouge clair au lieu de rouge plein.
+
+### Vérifications (sorties réelles)
+- `npx tsc --noEmit` et `npm run lint` → exit 0.
+- App complète assemblée pour Android par Metro : 2 025 modules, aucune erreur.
+- Accueil regardé par Pédro dans Expo Go (deux versions comparées, zone pleine
+  gardée). **Les autres écrans restent à vérifier sur téléphone.**
+
+### À décider
+- Nom : « My Cash » partout depuis le 15/12 (`NOM_APP`, avant « Le Refuge ») ; à faire
+  valider par M. Roland, et disponibilité à vérifier avant le Play Store.
+- Logo : pas encore. Provisoire : carré orange avec « M ».
+- Pédro ne veut pas du « Solde des projets » dans l'accueil.
+- Icône et écran de démarrage : encore les images par défaut d'Expo.
+
+---
+
 ## Session du 15/12/2026 — PR #1 en ligne, retrait total corrigé
 
 ### Fait

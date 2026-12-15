@@ -60,7 +60,7 @@ export function Champ({
   const [visible, setVisible] = useState(false);
   const c = theme.couleurs;
 
-  const bordure = erreur ? c.danger : focus ? c.primaire : c.bordure;
+  const bordure = erreur ? c.danger : focus ? c.primaire : c.bordureForte;
 
   return (
     <View style={style}>
@@ -72,7 +72,7 @@ export function Champ({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={c.grisPerdu}
+          placeholderTextColor={c.texteInactif}
           secureTextEntry={motDePasse && !visible}
           keyboardType={clavier}
           autoCapitalize={autoCapitalize}
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   conteneur: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: theme.rayons.champ,
     paddingHorizontal: 14,
     minHeight: 56,

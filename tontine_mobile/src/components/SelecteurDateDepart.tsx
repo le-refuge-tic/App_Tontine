@@ -48,7 +48,7 @@ export function SelecteurDateDepart({ auPlusTot, auPlusTard, valeur, onChange }:
         {dates.map((date, i) => {
           const choisi = date === valeur;
           const avecMois = i === 0 || jourDuMoisISO(date) === 1;
-          const couleurTexte = choisi ? theme.couleurs.blanc : theme.couleurs.textePrimaire;
+          const couleurTexte = choisi ? theme.couleurs.texteSurDecision : theme.couleurs.textePrimaire;
           return (
             <Pressable
               key={date}
@@ -79,12 +79,12 @@ function ResumeCycle({ debut, fin }: { debut: string; fin: string }) {
   return (
     <View style={styles.resume} accessible accessibilityLiveRegion="polite" accessibilityLabel={LIB_CYCLE_IRA_DU_AU(debut, fin)}>
       <View style={styles.resumeEntete}>
-        <Icone nom="calendar" taille={18} couleur={theme.couleurs.or} />
+        <Icone nom="calendar" taille={18} couleur={theme.couleurs.blanc} />
         <Text style={[theme.typographie.titre3, styles.resumeTitre]}>{LIB_TON_CYCLE}</Text>
       </View>
       <Animated.View key={debut} entering={FadeIn.duration(260)} style={styles.resumeDates}>
         <DateResume libelle={LIB_CYCLE_DEBUT} date={debut} />
-        <Icone nom="arrow-forward" taille={22} couleur={theme.couleurs.or} />
+        <Icone nom="arrow-forward" taille={22} couleur={theme.couleurs.blanc} />
         <DateResume libelle={LIB_CYCLE_FIN} date={fin} />
       </Animated.View>
       <Text style={[theme.typographie.corps2Medium, styles.resumeNote]}>{LIB_CYCLE_31_JOURS}</Text>
@@ -123,21 +123,21 @@ const styles = StyleSheet.create({
   cellule: {
     flex: 1,
     borderRadius: theme.rayons.case,
-    borderWidth: 1,
-    borderColor: theme.couleurs.bordure,
+    borderWidth: 1.5,
+    borderColor: theme.couleurs.bordureForte,
     alignItems: "center",
     justifyContent: "center",
   },
   celluleChoisie: {
-    backgroundColor: theme.couleurs.primaire,
-    borderColor: theme.couleurs.primaire,
+    backgroundColor: theme.couleurs.decision,
+    borderColor: theme.couleurs.decision,
   },
   mois: {
     ...theme.typographie.badge,
     marginTop: -2,
   },
   resume: {
-    backgroundColor: theme.couleurs.primaireFonce,
+    backgroundColor: theme.couleurs.primaire,
     borderRadius: theme.rayons.case,
     padding: 16,
     gap: 12,

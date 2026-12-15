@@ -4,7 +4,9 @@ import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native"
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
-import { CarteHero } from "@/components/CarteHero";
+import { SoldeAccueil } from "@/components/SoldeAccueil";
+import { BarreEtatClaire } from "@/components/BarreEtatClaire";
+import { FondFonce } from "@/components/FondFonce";
 import { BarreRepartition } from "@/components/BarreRepartition";
 import { CarnetDuMois } from "@/components/CarnetDuMois";
 import { LigneOperation } from "@/components/LigneOperation";
@@ -86,6 +88,12 @@ export default function Accueil() {
   const aujourdhui = dateJourLocalISO();
   const jours = cycle.data?.jours ?? [];
   const jourCourant = jours.find((j) => j.datePrevue === aujourdhui)?.numeroJour ?? 1;
+  // null = pas de cycle en cours ; undefined = pas encore chargé (ou erreur).
+  const avancement = cycle.data
+    ? { jour: jourCourant, total: TOTAL_JOURS_CYCLE }
+    : cycle.isSuccess
+      ? null
+      : undefined;
   const prochaine =
     jours.find((j) => j.statut === "a_payer" && j.datePrevue >= aujourdhui) ??
     jours.find((j) => j.statut === "a_payer");
@@ -102,48 +110,51 @@ export default function Accueil() {
     setRafraichit(false);
   };
 
-  const prenom = (membre?.nom ?? "").split(" ")[0] || LIB_PRENOM_DEFAUT;
-
   return (
     <Ecran
       defilement
+      fondHaut={theme.couleurs.primaire}
       paddingBas={96}
       refreshControl={
         <RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />
       }
     >
-      <View style={styles.contenu}>
-        <EnTete prenom={prenom} salutation={salutationDuMoment()} nonLues={nonLues} />
-
-        <Animated.View entering={FadeIn.duration(280)}>
-          {tdb.isPending ? (
-            <SqueletteHero />
-          ) : tdb.data ? (
-            <CarteHero
+      <BarreEtatClaire />
+      <FondFonce vertical style={styles.hautFonce}>
+        <EnTete nom={membre?.nom.trim() || null} salutation={salutationDuMoment()} nonLues={nonLues} />
+        {tdb.isPending ? (
+          <SqueletteHero />
+        ) : tdb.data ? (
+          <Animated.View entering={FadeIn.duration(280)}>
+            <SoldeAccueil
               soldeCotise={tdb.data.soldeCotisation}
-              jourCourant={jourCourant}
-              totalJours={TOTAL_JOURS_CYCLE}
+              avancement={avancement}
+              aPayer={!(cycle.isSuccess && (!cycle.data || cycle.data.estBoucle))}
               soldesMasques={soldes.masques}
               onBasculerSoldes={soldes.basculer}
               onCotiser={() => router.push("/cotiser")}
               onRetirer={() => router.push("/retirer")}
             />
-          ) : (
-            <Carte sansPadding>
-              <EtatErreur message={LIB_ERREUR_SOLDE} onReessayer={() => tdb.refetch()} />
-            </Carte>
-          )}
-        </Animated.View>
+          </Animated.View>
+        ) : null}
+      </FondFonce>
+
+      <View style={styles.contenu}>
+        {tdb.isError && !tdb.data ? (
+          <Carte sansPadding>
+            <EtatErreur message={LIB_ERREUR_SOLDE} onReessayer={() => tdb.refetch()} />
+          </Carte>
+        ) : null}
 
         {tdb.data ? (
-          <View style={styles.repartition}>
+          <Carte>
             <BarreRepartition
               retirable={tdb.data.retirable}
               fondsCaisse={tdb.data.fondsCaisseRetenu}
               bloque={tdb.data.soldeBloque}
               masque={soldes.masques}
             />
-          </View>
+          </Carte>
         ) : null}
 
         {cycle.isSuccess && prochainCycle.isSuccess ? (
@@ -255,6 +266,8 @@ function CarteCycleSuivant({
         libelle={LIB_COMMENCER_NOUVEAU_CYCLE}
         onPress={() => router.push("/nouveau-cycle")}
         iconeGauche="refresh-outline"
+        // Tant qu'il reste des jours à payer, l'action principale est « Cotiser ».
+        variante={cycle && !cycle.estBoucle ? "secondaire" : "primaire"}
       />
     </Carte>
   );
@@ -290,7 +303,7 @@ function CarteEcheance({ prochaine, aujourdhui }: { prochaine: JourCotisation | 
         <Icone
           nom="calendar-outline"
           taille={22}
-          couleur={estAujourdhui ? theme.couleurs.blanc : theme.couleurs.primaire}
+          couleur={estAujourdhui ? theme.couleurs.texteSurDecision : theme.couleurs.primaire}
         />
       </View>
       <View style={styles.echeanceTextes}>
@@ -299,14 +312,26 @@ function CarteEcheance({ prochaine, aujourdhui }: { prochaine: JourCotisation | 
       </View>
       <View style={styles.echeanceDroite}>
         <Text style={[theme.typographie.montantPetit, styles.textePrimaire]}>{montant}</Text>
-        {estAujourdhui ? <Pastille libelle={LIB_A_PAYER} couleur={theme.couleurs.primaire} /> : null}
+        {estAujourdhui ? <Pastille libelle={LIB_A_PAYER} couleur={theme.couleurs.texteSurDecision} fond={theme.couleurs.decision} /> : null}
       </View>
       <Icone nom="chevron-forward" taille={18} couleur={theme.couleurs.texteSecondaire} />
     </Carte>
   );
 }
 
-function EnTete({ prenom, salutation, nonLues }: { prenom: string; salutation: string; nonLues: number }) {
+/** « Afi Mensah » → « AM » ; un seul mot → une lettre. */
+function initiales(nom: string): string {
+  const mots = nom.split(/\s+/);
+  const premiere = mots[0]?.[0] ?? "";
+  const derniere = mots.length > 1 ? (mots[mots.length - 1]?.[0] ?? "") : "";
+  return (premiere + derniere).toUpperCase();
+}
+
+/**
+ * En-tête : initiales et nom du membre (toucher → Paramètres), cloche à droite.
+ * `nom` est null tant que le membre n'est pas chargé.
+ */
+function EnTete({ nom, salutation, nonLues }: { nom: string | null; salutation: string; nonLues: number }) {
   const ouvrirOutilsTest = () => {
     // Outils de test : uniquement en mode dev + mode réel.
     if (__DEV__ && !EST_MODE_DEMO) {
@@ -317,59 +342,70 @@ function EnTete({ prenom, salutation, nonLues }: { prenom: string; salutation: s
 
   return (
     <View style={styles.entete}>
-      <Pressable onLongPress={ouvrirOutilsTest} delayLongPress={800} hitSlop={4} style={styles.enteteGauche}>
-        <Text style={[theme.typographie.corps2, styles.texteSecondaire]} maxFontSizeMultiplier={1.2}>
-          {salutation},
-        </Text>
-        <Text style={[theme.typographie.titre, styles.textePrimaire]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-          {prenom}
-        </Text>
+      <Pressable
+        onPress={() => {
+          hapticSelection();
+          router.push("/parametres");
+        }}
+        onLongPress={ouvrirOutilsTest}
+        delayLongPress={800}
+        hitSlop={4}
+        style={({ pressed }) => [styles.identite, pressed && styles.presse]}
+        accessibilityRole="button"
+        accessibilityLabel={nom ? `${nom}, ${LIB_PARAMETRES}` : LIB_PARAMETRES}
+      >
+        <View style={styles.avatar}>
+          {nom ? (
+            <Text style={[theme.typographie.titre3, styles.initiales]} maxFontSizeMultiplier={1.1}>
+              {initiales(nom)}
+            </Text>
+          ) : (
+            <Icone nom="person" taille={22} couleur={theme.couleurs.primaire} />
+          )}
+        </View>
+        <View style={styles.identiteTextes}>
+          <Text style={[theme.typographie.corps2, styles.salutation]} maxFontSizeMultiplier={1.2}>
+            {salutation},
+          </Text>
+          <Text style={[theme.typographie.titre2, styles.nom]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {nom ?? LIB_PRENOM_DEFAUT}
+          </Text>
+        </View>
       </Pressable>
-      <View style={styles.enteteDroite}>
-        <Pressable
-          onPress={() => {
-            hapticSelection();
-            router.push("/notifications");
-          }}
-          hitSlop={6}
-          style={({ pressed }) => [styles.boutonRond, pressed && styles.presse]}
-          accessibilityRole="button"
-          accessibilityLabel={LIB_NOTIFICATIONS_NON_LUES(nonLues)}
-        >
-          <Icone nom="notifications-outline" taille={22} couleur={theme.couleurs.textePrimaire} />
-          {nonLues > 0 ? (
-            <View style={styles.pastille}>
-              <Text style={styles.pastilleTexte}>{nonLues > 9 ? "9+" : nonLues}</Text>
-            </View>
-          ) : null}
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            hapticSelection();
-            router.push("/parametres");
-          }}
-          hitSlop={6}
-          style={({ pressed }) => pressed && styles.presse}
-          accessibilityRole="button"
-          accessibilityLabel={LIB_PARAMETRES}
-        >
-          <Avatar nom={prenom} />
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-function Avatar({ nom }: { nom: string }) {
-  const initiale = (nom[0] ?? "?").toUpperCase();
-  return (
-    <View style={styles.avatar}>
-      <Text style={[theme.typographie.titre3, { color: theme.couleurs.primaireFonce }]}>{initiale}</Text>
+      <Pressable
+        onPress={() => {
+          hapticSelection();
+          router.push("/notifications");
+        }}
+        hitSlop={6}
+        style={({ pressed }) => [styles.cloche, pressed && styles.presse]}
+        accessibilityRole="button"
+        accessibilityLabel={LIB_NOTIFICATIONS_NON_LUES(nonLues)}
+      >
+        <Icone nom="notifications-outline" taille={24} couleur={theme.couleurs.textePrimaire} />
+        {nonLues > 0 ? <View style={styles.pointNonLu} /> : null}
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Zone bleu nuit du haut de l'écran jusque sous les boutons, bas arrondi.
+  hautFonce: {
+    borderRadius: 0,
+    borderBottomLeftRadius: theme.rayons.feuille,
+    borderBottomRightRadius: theme.rayons.feuille,
+    paddingHorizontal: theme.espacements.contenu,
+    paddingTop: 12,
+    paddingBottom: 24,
+    gap: 20,
+  },
+  salutation: {
+    color: theme.couleurs.texteSurFonce,
+  },
+  nom: {
+    color: theme.couleurs.blanc,
+  },
   contenu: {
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 12,
@@ -385,58 +421,50 @@ const styles = StyleSheet.create({
   entete: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
   },
-  enteteGauche: {
+  identite: {
     flex: 1,
     minWidth: 0,
-    paddingRight: 8,
-  },
-  enteteDroite: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
   },
-  boutonRond: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  identiteTextes: {
+    flex: 1,
+    minWidth: 0,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: theme.couleurs.blanc,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: theme.couleurs.surface,
-    ...theme.ombres.carte,
+  },
+  initiales: {
+    color: theme.couleurs.primaire,
+  },
+  cloche: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: theme.couleurs.blanc,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Point orange : il y a des notifications non lues (leur nombre est lu à voix haute).
+  pointNonLu: {
+    position: "absolute",
+    top: 12,
+    right: 13,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: theme.couleurs.decision,
   },
   presse: {
     opacity: 0.7,
-  },
-  pastille: {
-    position: "absolute",
-    top: 6,
-    right: 6,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: theme.couleurs.danger,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: theme.couleurs.surface,
-  },
-  pastilleTexte: {
-    ...theme.typographie.legende2,
-    color: theme.couleurs.blanc,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: theme.couleurs.primaireTresClair,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  repartition: {
-    marginTop: -4,
   },
   echeance: {
     flexDirection: "row",
@@ -445,7 +473,8 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   echeanceAujourdhui: {
-    backgroundColor: theme.couleurs.primaireTresClair,
+    backgroundColor: theme.couleurs.decisionClair,
+    borderColor: theme.couleurs.decision,
   },
   echeanceIcone: {
     width: 44,
@@ -456,7 +485,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   echeanceIconeAujourdhui: {
-    backgroundColor: theme.couleurs.primaire,
+    backgroundColor: theme.couleurs.decision,
   },
   echeanceTextes: {
     flex: 1,
@@ -465,7 +494,6 @@ const styles = StyleSheet.create({
   },
   cycleSuivant: {
     gap: 14,
-    backgroundColor: theme.couleurs.primaireTresClair,
   },
   dates: {
     marginBottom: 12,

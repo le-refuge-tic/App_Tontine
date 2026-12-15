@@ -46,7 +46,7 @@ export function LigneReglage({ icone, libelle, description, valeur, onPress }: P
           {valeur}
         </Text>
       ) : null}
-      {onPress ? <Icone nom="chevron-forward" taille={18} couleur={theme.couleurs.grisPerdu} /> : null}
+      {onPress ? <Icone nom="chevron-forward" taille={18} couleur={theme.couleurs.texteInactif} /> : null}
     </>
   );
 
@@ -84,7 +84,7 @@ export function LigneInterrupteur({ icone, libelle, description, actif, onChange
           hapticSelection();
         }}
         accessibilityLabel={libelle}
-        trackColor={{ false: theme.couleurs.grisPerdu, true: theme.couleurs.primaire }}
+        trackColor={{ false: theme.couleurs.bordureForte, true: theme.couleurs.decision }}
         thumbColor={theme.couleurs.blanc}
       />
     </View>

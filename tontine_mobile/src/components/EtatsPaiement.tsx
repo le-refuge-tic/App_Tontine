@@ -137,8 +137,8 @@ export function EcranDelaiPaiement({
 }) {
   return (
     <EcranCentre>
-      <View style={[styles.rondeAttente, { backgroundColor: theme.couleurs.orClair }]}>
-        <Icone nom="hourglass-outline" taille={36} couleur={theme.couleurs.or} />
+      <View style={[styles.rondeAttente, { backgroundColor: theme.couleurs.avertissementClair }]}>
+        <Icone nom="hourglass-outline" taille={36} couleur={theme.couleurs.avertissement} />
       </View>
       <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_PAIEMENT_TIMEOUT}</Text>
       <Text style={[theme.typographie.corps2, styles.message]}>{message}</Text>
@@ -154,7 +154,7 @@ export function EcranEchecPaiement({ message, onReessayer }: { message: string; 
   return (
     <EcranCentre>
       <Carte style={styles.carteEchec}>
-        <EtatErreur message={message || LIB_PAIEMENT_ECHEC_DEFAUT} onReessayer={onReessayer} />
+        <EtatErreur message={message || LIB_PAIEMENT_ECHEC_DEFAUT} onReessayer={onReessayer} principal />
       </Carte>
     </EcranCentre>
   );

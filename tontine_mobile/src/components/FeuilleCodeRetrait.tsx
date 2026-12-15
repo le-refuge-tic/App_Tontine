@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   resumeTexte: {
-    color: theme.couleurs.primaireFonce,
+    color: theme.couleurs.textePrimaire,
     textAlign: "center",
   },
 });

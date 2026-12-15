@@ -80,7 +80,7 @@ function ContenuOutilsTest() {
 
         {EST_MODE_DEMO && (
           <Carte style={styles.avertissement}>
-            <Text style={[theme.typographie.corps2, { color: theme.couleurs.or }]}>
+            <Text style={[theme.typographie.corps2, { color: theme.couleurs.avertissement }]}>
               Mode démo actif — les outils de simulation ne font rien en démo.
             </Text>
           </Carte>
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   avertissement: {
-    backgroundColor: theme.couleurs.orClair,
+    backgroundColor: theme.couleurs.avertissementClair,
   },
   code: {
     fontFamily: "PlusJakartaSans_400Regular",

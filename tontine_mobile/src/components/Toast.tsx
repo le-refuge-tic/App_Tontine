@@ -28,9 +28,9 @@ const MAX_TOASTS = 3;
 
 const STYLE_TYPE: Record<TypeToast, { couleur: string; fond: string; icone: NomIcone }> = {
   info: { couleur: theme.couleurs.primaire, fond: theme.couleurs.primaireTresClair, icone: "information-circle" },
-  succes: { couleur: theme.couleurs.succes, fond: theme.couleurs.primaireTresClair, icone: "checkmark-circle" },
-  erreur: { couleur: theme.couleurs.danger, fond: `${theme.couleurs.danger}1A`, icone: "alert-circle" },
-  avertissement: { couleur: theme.couleurs.avertissement, fond: theme.couleurs.orClair, icone: "warning" },
+  succes: { couleur: theme.couleurs.succes, fond: theme.couleurs.succesClair, icone: "checkmark-circle" },
+  erreur: { couleur: theme.couleurs.danger, fond: theme.couleurs.dangerClair, icone: "alert-circle" },
+  avertissement: { couleur: theme.couleurs.avertissement, fond: theme.couleurs.avertissementClair, icone: "warning" },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {

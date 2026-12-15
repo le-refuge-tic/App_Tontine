@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, FadeIn } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
+import { BarreEtatClaire } from "@/components/BarreEtatClaire";
 import { Logo } from "@/components/Logo";
 import { Bouton } from "@/components/Bouton";
 import { Icone, type NomIcone } from "@/components/Icone";
@@ -24,10 +25,11 @@ const ATOUTS: { icone: NomIcone; texte: string }[] = [
 
 export default function Bienvenue() {
   return (
-    <Ecran>
+    <Ecran fondHaut={theme.couleurs.primaire}>
+      <BarreEtatClaire />
       <View style={styles.contenu}>
         <Animated.View entering={FadeIn.duration(500)} style={styles.haut}>
-          <Logo />
+          <Logo surFonce />
         </Animated.View>
 
         <View style={styles.bas}>
@@ -70,16 +72,22 @@ export default function Bienvenue() {
 const styles = StyleSheet.create({
   contenu: {
     flex: 1,
-    paddingHorizontal: theme.espacements.contenu,
-    paddingTop: 40,
-    paddingBottom: 32,
-    justifyContent: "space-between",
   },
+  // Haut bleu nuit avec le logo, prend toute la place laissée par le texte.
   haut: {
+    flexGrow: 1,
+    minHeight: 220,
     alignItems: "center",
-    marginTop: 32,
+    justifyContent: "center",
+    backgroundColor: theme.couleurs.primaire,
+    borderBottomLeftRadius: theme.rayons.feuille,
+    borderBottomRightRadius: theme.rayons.feuille,
+    paddingVertical: 32,
   },
   bas: {
+    paddingHorizontal: theme.espacements.contenu,
+    paddingTop: 28,
+    paddingBottom: 24,
     gap: 20,
   },
   accroche: {

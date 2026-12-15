@@ -221,7 +221,10 @@ export const LIB_RETIRABLE = "Retirable";
 export const LIB_BLOQUE = "Bloqué";
 export const LIB_LEGENDE_PAYE = "Payé";
 export const LIB_LEGENDE_A_PAYER = "À payer";
-export const LIB_LEGENDE_PERDU = "Perdu";
+/** Jour passé non payé : payable jusqu'à la fin du cycle, mais le manquement se voit. */
+export const LIB_LEGENDE_MANQUE = "Manqué";
+export const LIB_LEGENDE_CHOISI = "Choisi";
+export const LIB_EFFACER_CHIFFRE = "Effacer le dernier chiffre";
 export const LIB_MISE_MINIMALE_ERREUR = (minimum: string) => `La mise minimale est de ${minimum}`;
 export const LIB_MISE_MINIMUM = (minimum: string) => `Minimum ${minimum}`;
 export const LIB_ERREUR_REGLES_MISE = "Impossible de charger la mise minimale.";

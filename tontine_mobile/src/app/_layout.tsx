@@ -224,7 +224,7 @@ const stylesAttente = StyleSheet.create({
     gap: 16,
   },
   nom: {
-    color: theme.couleurs.primaireFonce,
+    color: theme.couleurs.textePrimaire,
   },
   indicateur: {
     marginVertical: 8,

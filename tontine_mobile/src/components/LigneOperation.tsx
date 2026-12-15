@@ -14,7 +14,7 @@ interface Apparence {
 function apparencePour(type: TypeEcriture): Apparence {
   const c = theme.couleurs;
   const primaire = { icone: "arrow-down-circle-outline" as NomIcone, couleurIcone: c.primaire, couleurFond: c.primaireTresClair };
-  const or = { icone: "lock-closed-outline" as NomIcone, couleurIcone: c.or, couleurFond: c.orClair };
+  const verrou = { icone: "lock-closed-outline" as NomIcone, couleurIcone: c.texteSecondaire, couleurFond: c.bordure };
   const sortie = { icone: "arrow-up-circle-outline" as NomIcone, couleurIcone: c.texteSecondaire, couleurFond: c.bordure };
 
   switch (type) {
@@ -28,17 +28,17 @@ function apparencePour(type: TypeEcriture): Apparence {
     case "retenue_cotisation":
     case "pret_octroye":
     case "gage_bloque":
-      return or;
+      return verrou;
     case "retrait":
     case "retrait_epargne":
       return sortie;
     case "penalite":
     case "penalite_cotisation":
-      return { icone: "warning-outline", couleurIcone: c.avertissement, couleurFond: c.orClair };
+      return { icone: "warning-outline", couleurIcone: c.avertissement, couleurFond: c.avertissementClair };
     case "epargne":
       return { icone: "save-outline", couleurIcone: c.primaire, couleurFond: c.primaireTresClair };
     case "gage_preleve":
-      return { icone: "shield-outline", couleurIcone: c.danger, couleurFond: c.orClair };
+      return { icone: "shield-outline", couleurIcone: c.danger, couleurFond: c.dangerClair };
     default:
       return { icone: "ellipse-outline", couleurIcone: c.texteSecondaire, couleurFond: c.bordure };
   }

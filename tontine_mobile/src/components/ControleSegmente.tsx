@@ -20,7 +20,8 @@ interface Props {
 export function ControleSegmente({ options, valeur, onChange, style_wrapper }: Props) {
   const [largeur, setLargeur] = useState(0);
   const index = Math.max(0, options.findIndex((o) => o.valeur === valeur));
-  const segmentLargeur = largeur / Math.max(1, options.length);
+  // La marge intérieure (4 de chaque côté) ne compte pas dans la largeur d'un choix.
+  const segmentLargeur = Math.max(0, largeur - 8) / Math.max(1, options.length);
 
   const gauche = useSharedValue(0);
   useEffect(() => {
@@ -49,6 +50,8 @@ export function ControleSegmente({ options, valeur, onChange, style_wrapper }: P
               }
             }}
             style={styles.segment}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: actif }}
           >
             <Text style={[theme.typographie.corps2Medium, actif ? styles.texteActif : styles.texteInactif]}>
               {o.libelle}
@@ -63,7 +66,7 @@ export function ControleSegmente({ options, valeur, onChange, style_wrapper }: P
 const styles = StyleSheet.create({
   conteneur: {
     flexDirection: "row",
-    backgroundColor: theme.couleurs.fond,
+    backgroundColor: theme.couleurs.primaireTresClair,
     borderRadius: theme.rayons.pilule,
     padding: 4,
     position: "relative",
@@ -74,8 +77,7 @@ const styles = StyleSheet.create({
     bottom: 4,
     left: 4,
     borderRadius: theme.rayons.pilule,
-    backgroundColor: theme.couleurs.surface,
-    ...theme.ombres.carte,
+    backgroundColor: theme.couleurs.decision,
   },
   segment: {
     flex: 1,
@@ -85,7 +87,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   texteActif: {
-    color: theme.couleurs.primaire,
+    color: theme.couleurs.texteSurDecision,
   },
   texteInactif: {
     color: theme.couleurs.texteSecondaire,

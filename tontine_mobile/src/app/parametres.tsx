@@ -371,12 +371,12 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: theme.couleurs.primaireTresClair,
+    backgroundColor: theme.couleurs.primaire,
     alignItems: "center",
     justifyContent: "center",
   },
   initiale: {
-    color: theme.couleurs.primaireFonce,
+    color: theme.couleurs.blanc,
   },
   nom: {
     color: theme.couleurs.textePrimaire,

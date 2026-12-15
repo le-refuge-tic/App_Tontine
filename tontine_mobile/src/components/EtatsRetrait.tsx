@@ -54,7 +54,9 @@ export function EtatsRetrait({
   if (etat === "attente") {
     return (
       <EcranCentre>
-        <Icone nom="time-outline" taille={56} couleur={theme.couleurs.primaire} />
+        <View style={styles.ronde}>
+          <Icone nom="time-outline" taille={36} couleur={theme.couleurs.primaire} />
+        </View>
         <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_EN_COURS}</Text>
         <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_EN_COURS_MSG(nomMoyen)}</Text>
       </EcranCentre>
@@ -64,7 +66,7 @@ export function EtatsRetrait({
   if (etat === "succes" && transaction) {
     return (
       <EcranCentre>
-        <Animated.View entering={APPARITION_SUCCES} style={styles.rondeSucces}>
+        <Animated.View entering={APPARITION_SUCCES} style={[styles.ronde, styles.rondeSucces]}>
           <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
         </Animated.View>
         <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_INITIE}</Text>
@@ -80,7 +82,9 @@ export function EtatsRetrait({
   if (etat === "timeout") {
     return (
       <EcranCentre>
-        <Icone nom="hourglass-outline" taille={56} couleur={theme.couleurs.or} />
+        <View style={[styles.ronde, styles.rondeDelai]}>
+          <Icone nom="hourglass-outline" taille={36} couleur={theme.couleurs.avertissement} />
+        </View>
         <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_TIMEOUT}</Text>
         <Text style={[theme.typographie.corps2, styles.message]}>{LIB_RETRAIT_TIMEOUT_MSG}</Text>
         <Bouton libelle={libelleFermer ?? LIB_RETOUR} onPress={onFermer} />
@@ -96,7 +100,7 @@ export function EtatsRetrait({
       : LIB_RETRAIT_ECHEC_DEFAUT;
     return (
       <EcranCentre>
-        <EtatErreur message={message} onReessayer={onReessayer} />
+        <EtatErreur message={message} onReessayer={onReessayer} principal />
       </EcranCentre>
     );
   }
@@ -133,12 +137,18 @@ const styles = StyleSheet.create({
   bouton: {
     marginTop: 8,
   },
-  rondeSucces: {
+  ronde: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: theme.couleurs.succes,
+    backgroundColor: theme.couleurs.primaireTresClair,
     alignItems: "center",
     justifyContent: "center",
+  },
+  rondeSucces: {
+    backgroundColor: theme.couleurs.succes,
+  },
+  rondeDelai: {
+    backgroundColor: theme.couleurs.avertissementClair,
   },
 });

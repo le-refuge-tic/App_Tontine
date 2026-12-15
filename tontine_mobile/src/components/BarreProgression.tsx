@@ -12,7 +12,7 @@ interface Props {
 export function BarreProgression({
   valeur,
   hauteur = 6,
-  couleurRemplissage = theme.couleurs.or,
+  couleurRemplissage = theme.couleurs.primaire,
   couleurFond = theme.couleurs.bordure,
 }: Props) {
   const v = Math.min(1, Math.max(0, valeur));

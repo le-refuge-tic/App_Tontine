@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
+import { LIB_EFFACER_CHIFFRE } from "@/constants/libelles";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
 
@@ -64,12 +65,18 @@ export function ClavierCode({ longueur, onComplet, titre, sousTitre, erreur, cle
           t === null ? (
             <View key={i} style={styles.touche} />
           ) : t === "effacer" ? (
-            <Pressable key={i} onPress={effacer} style={styles.touche}>
+            <Pressable
+              key={i}
+              onPress={effacer}
+              style={({ pressed }) => [styles.touche, pressed && styles.touchePresse]}
+              accessibilityRole="button"
+              accessibilityLabel={LIB_EFFACER_CHIFFRE}
+            >
               <Icone nom="backspace-outline" taille={26} couleur={theme.couleurs.texteSecondaire} />
             </Pressable>
           ) : (
-            <Pressable key={i} onPress={() => taper(t)} style={({ pressed }) => [styles.touche, styles.toucheChiffre, pressed && styles.touchePresse]}>
-              <Text style={[theme.typographie.titre2, { color: theme.couleurs.textePrimaire }]}>{t}</Text>
+            <Pressable key={i} onPress={() => taper(t)} style={({ pressed }) => [styles.touche, styles.toucheChiffre, pressed && styles.touchePresse]} accessibilityRole="button">
+              <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.textePrimaire }]}>{t}</Text>
             </Pressable>
           ),
         )}
@@ -97,7 +104,7 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 1.5,
-    borderColor: theme.couleurs.bordure,
+    borderColor: theme.couleurs.bordureForte,
     backgroundColor: "transparent",
   },
   pointPlein: {
@@ -115,13 +122,16 @@ const styles = StyleSheet.create({
   },
   touche: {
     width: "32%",
-    aspectRatio: 1.4,
+    height: 60,
+    borderRadius: theme.rayons.bouton,
     alignItems: "center",
     justifyContent: "center",
     marginVertical: 4,
   },
-  toucheChiffre: {},
+  toucheChiffre: {
+    backgroundColor: theme.couleurs.primaireTresClair,
+  },
   touchePresse: {
-    opacity: 0.4,
+    backgroundColor: theme.couleurs.decisionClair,
   },
 });

@@ -101,7 +101,7 @@ export default function Projets() {
 function CarteProjet({ epargne }: { epargne: EpargneVue }) {
   const objectifAtteint = epargne.apercu.objectifAtteint;
   const estActif = epargne.statut === "active";
-  const couleurProgression = objectifAtteint ? theme.couleurs.or : theme.couleurs.primaire;
+  const couleurProgression = objectifAtteint ? theme.couleurs.succes : theme.couleurs.primaire;
 
   return (
     <Carte
@@ -114,7 +114,7 @@ function CarteProjet({ epargne }: { epargne: EpargneVue }) {
           <Icone
             nom={objectifAtteint ? "trophy-outline" : "flag-outline"}
             taille={20}
-            couleur={objectifAtteint ? theme.couleurs.or : theme.couleurs.primaire}
+            couleur={objectifAtteint ? theme.couleurs.succes : theme.couleurs.primaire}
           />
         </View>
         <Text style={[theme.typographie.titre3, styles.nom]} numberOfLines={1}>
@@ -126,7 +126,7 @@ function CarteProjet({ epargne }: { epargne: EpargneVue }) {
       <View style={styles.pastilles}>
         <Pastille libelle={libelleStatutProjet(epargne.statut)} couleur={couleurStatutProjet(epargne.statut)} />
         {objectifAtteint ? (
-          <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.or} fond={theme.couleurs.orClair} />
+          <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.succes} fond={theme.couleurs.succesClair} />
         ) : null}
       </View>
 
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   iconeProjetAtteint: {
-    backgroundColor: theme.couleurs.orClair,
+    backgroundColor: theme.couleurs.succesClair,
   },
   nom: {
     color: theme.couleurs.textePrimaire,

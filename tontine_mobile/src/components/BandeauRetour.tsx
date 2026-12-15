@@ -49,7 +49,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.couleurs.surface,
-    ...theme.ombres.carte,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
   },
   presse: {
     opacity: 0.7,

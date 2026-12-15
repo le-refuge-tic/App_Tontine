@@ -1,11 +1,11 @@
 import { Tabs } from "expo-router";
-import { BarreOngletsFlottante } from "@/components/BarreOngletsFlottante";
+import { BarreOnglets } from "@/components/BarreOnglets";
 
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => <BarreOngletsFlottante {...props} />}
+      tabBar={(props) => <BarreOnglets {...props} />}
     >
       <Tabs.Screen name="index" options={{ title: "Accueil" }} />
       <Tabs.Screen name="cotiser" options={{ title: "Cotiser" }} />

@@ -37,7 +37,7 @@ export interface ChiffresApercuRetrait {
 
 interface Props {
   apercu: ChiffresApercuRetrait | undefined;
-  /** Vrai = retenue « à terme » (vert), faux = pénalité (orange). */
+  /** Vrai = retenue « à terme » (vert), faux = pénalité (jaune foncé). */
   aTerme: boolean;
   /** Phrase d'explication du taux (reçoit le taux déjà formaté, ex. « 2,75 »). */
   messageTaux: (taux: string) => string;
@@ -51,7 +51,7 @@ interface Props {
 export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue, enChargement, erreur }: Props) {
   const entete = (
     <View style={styles.tete}>
-      <Icone nom="eye-outline" taille={18} couleur={theme.couleurs.or} />
+      <Icone nom="receipt-outline" taille={18} couleur={theme.couleurs.primaire} />
       <Text style={[theme.typographie.titre3, styles.textePrimaire]}>{LIB_APERCU_TITRE}</Text>
     </View>
   );
@@ -99,7 +99,7 @@ export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue
       {apercu.frais > 0 ? <LigneApercu label={LIB_FRAIS_DE_RETRAIT} valeur={`− ${formaterMontant(apercu.frais)}`} /> : null}
 
       <View style={styles.net} accessibilityLabel={`${LIB_NET_ESTIME} : ${formaterMontant(apercu.netEstime)}`}>
-        <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.primaireFonce }]}>{LIB_TU_RECEVRAS}</Text>
+        <Text style={[theme.typographie.corps2Medium, { color: theme.couleurs.textePrimaire }]}>{LIB_TU_RECEVRAS}</Text>
         <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
           {formaterMontant(apercu.netEstime)}
         </Text>

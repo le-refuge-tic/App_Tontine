@@ -82,7 +82,7 @@ export function ChoixDansListe<T extends string | number>({
                 accessibilityState={{ selected: actif }}
                 style={({ pressed }) => [
                   styles.option,
-                  actif && { backgroundColor: c.primaireTresClair },
+                  actif && { backgroundColor: c.decisionClair },
                   pressed && { opacity: 0.7 },
                 ]}
               >
@@ -105,8 +105,8 @@ const styles = StyleSheet.create({
   conteneur: {
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: theme.couleurs.bordure,
+    borderWidth: 1.5,
+    borderColor: theme.couleurs.bordureForte,
     backgroundColor: theme.couleurs.surface,
     borderRadius: theme.rayons.champ,
     paddingHorizontal: 14,

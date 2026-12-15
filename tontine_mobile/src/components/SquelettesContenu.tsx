@@ -2,34 +2,19 @@
  * Squelettes qui reprennent la forme exacte du contenu attendu, pour que le
  * passage « chargement → données » se fasse sans saut visuel.
  */
-import type { ReactNode } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, View } from "react-native";
 import { theme } from "@/theme";
+import { FondFonce } from "./FondFonce";
 import { Squelette } from "./Squelette";
 
 const SUR_FONCE = theme.couleurs.voileSurFonce;
 const JOURS_SEMAINE = 7;
 const SEMAINES_CARNET = 5;
 
-/** Fond vert dégradé commun à la carte héro et à la carte de solde de Retirer. */
-function FondFonce({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return (
-    <LinearGradient
-      colors={[theme.couleurs.primaireFonce, theme.couleurs.primaire]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.fondFonce, style]}
-    >
-      {children}
-    </LinearGradient>
-  );
-}
-
-/** Carte héro de l'accueil : libellé, montant, progression du cycle, deux boutons. */
+/** Solde de l'accueil, posé sur la carte bleu nuit : libellé, montant, cycle, deux boutons. */
 export function SqueletteHero() {
   return (
-    <FondFonce style={styles.hero}>
+    <View>
       <Squelette width="35%" height={14} couleur={SUR_FONCE} />
       <Squelette width="60%" height={40} rayon={12} couleur={SUR_FONCE} style={styles.marge6} />
       <View style={styles.heroStatut}>
@@ -40,7 +25,7 @@ export function SqueletteHero() {
         <Squelette height={52} rayon={theme.rayons.bouton} couleur={SUR_FONCE} style={styles.flex1} />
         <Squelette height={52} rayon={theme.rayons.bouton} couleur={SUR_FONCE} style={styles.flex1} />
       </View>
-    </FondFonce>
+    </View>
   );
 }
 
@@ -139,36 +124,7 @@ export function SqueletteMontantJour() {
   );
 }
 
-/** Lignes cochables (jours à rattraper). */
-export function SqueletteLignesCochables({ nombre = 2 }: { nombre?: number }) {
-  return (
-    <View style={[styles.carte, styles.projet]}>
-      <View style={styles.ligneCarte}>
-        <Squelette width={32} height={32} rayon={10} />
-        <Squelette width="45%" height={16} />
-      </View>
-      {Array.from({ length: nombre }).map((_, i) => (
-        <View key={i} style={[styles.ligneCarte, styles.ligneCochable]}>
-          <Squelette width={24} height={24} rayon={12} />
-          <View style={styles.textes}>
-            <Squelette width="60%" height={12} />
-            <Squelette width="35%" height={10} />
-          </View>
-          <Squelette width={56} height={14} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  fondFonce: {
-    borderRadius: theme.rayons.carte,
-    ...theme.ombres.carteElevee,
-  },
-  hero: {
-    padding: 24,
-  },
   heroStatut: {
     marginTop: 20,
     gap: 8,
@@ -192,7 +148,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.couleurs.surface,
     borderRadius: theme.rayons.carte,
     padding: 20,
-    ...theme.ombres.carte,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
   },
   ligneCarte: {
     flexDirection: "row",
@@ -240,11 +197,5 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 12,
     gap: 8,
-  },
-  ligneCochable: {
-    borderWidth: 1,
-    borderColor: theme.couleurs.bordure,
-    borderRadius: 14,
-    padding: 12,
   },
 });

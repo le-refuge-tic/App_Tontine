@@ -1,51 +1,74 @@
 // Palette de l'application (mode clair uniquement pour l'instant,
 // structurée pour ajouter un mode sombre plus tard).
+//
+// Règle 90 / 10 : bleu nuit + blanc cassé partout, orange (`decision`) réservé
+// à l'action principale d'un écran, au jour d'aujourd'hui et aux choix actifs.
+// Sur l'orange, toujours du texte bleu nuit (`texteSurDecision`) : le blanc y
+// est illisible (contraste 2,8).
 
 export const couleurs = {
-  /** Fond général de l'écran. */
-  fond: "#FAF8F3",
+  /** Fond général de l'écran (blanc cassé). */
+  fond: "#F5F7FA",
   /** Surface des cartes. */
   surface: "#FFFFFF",
-  /** Bordure très discrète. */
-  bordure: "#ECE8DE",
+  /** Bordure très discrète (cartes, séparateurs). */
+  bordure: "#E3E8EF",
+  /** Bordure plus marquée (champs de saisie, boutons secondaires). */
+  bordureForte: "#C5CFDC",
 
-  /** Texte principal. */
-  textePrimaire: "#14211B",
+  /** Texte principal (bleu nuit). */
+  textePrimaire: "#10213F",
   /** Texte secondaire. */
-  texteSecondaire: "#66726B",
+  texteSecondaire: "#5B6B82",
+  /** Texte d'exemple dans un champ vide, icônes inactives. */
+  texteInactif: "#76849A",
 
-  /** Primaire : émeraude (actions, retirable). */
-  primaire: "#0E7C5A",
-  /** Primaire foncé (fonds de cartes héro, dégradés). */
-  primaireFonce: "#083D2E",
-  /** Primaire très clair (fonds doux, rattrapé). */
-  primaireTresClair: "#E6F4EE",
+  /** Bleu nuit : titres, icônes, liens, jours payés, onglet actif. */
+  primaire: "#10213F",
+  /** Bleu nuit plus clair (fin du dégradé des zones foncées). */
+  primaireDoux: "#1D3763",
+  /** Bleu moyen : 2e part d'une répartition (fonds de caisse). */
+  primaireMoyen: "#7F95B8",
+  /** Bleu très clair (fonds doux, ronds d'icône). */
+  primaireTresClair: "#E9EEF6",
 
-  /** Or : accent, fonds de caisse retenu, éléments "retenus". */
-  or: "#E9A93A",
-  /** Or clair (fonds doux doré). */
-  orClair: "#FBF1DA",
+  /** Orange : action principale, aujourd'hui, choix actif. Rien d'autre. */
+  decision: "#FF6B35",
+  /** Orange très clair (fond d'un choix actif ou de l'échéance du jour). */
+  decisionClair: "#FFEDE5",
+  /** Texte et icônes posés sur l'orange. */
+  texteSurDecision: "#10213F",
 
   /** Succès. */
-  succes: "#1F9D6B",
-  /** Avertissement. */
-  avertissement: "#E8A33D",
+  succes: "#14784F",
+  /** Succès clair (fond doux). */
+  succesClair: "#E3F4EC",
+  /** Avertissement, pénalité (jaune foncé, lisible en texte). */
+  avertissement: "#8A5C00",
+  /** Avertissement clair (fond doux). */
+  avertissementClair: "#FBF3DC",
   /** Danger. */
-  danger: "#D64545",
-  /** Gris "perdu" (jours non payés, éléments inactifs). */
-  grisPerdu: "#B9BDB6",
+  danger: "#C23030",
+  /** Danger clair (fond doux). */
+  dangerClair: "#FBEAEA",
+
+  /** Jour manqué (passé, non payé) : fond gris plein. */
+  manque: "#D0D7E1",
+  /** Texte posé sur le gris d'un jour manqué. */
+  texteManque: "#44526A",
+
   /** Blanc pur (texte et icônes sur fonds colorés). */
   blanc: "#FFFFFF",
-  /** Texte secondaire posé sur un fond foncé (carte héro, solde). */
+  /** Texte secondaire posé sur un fond foncé. */
   texteSurFonce: "rgba(255,255,255,0.78)",
   /** Texte presque blanc sur fond foncé (mentions importantes). */
   texteSurFonceFort: "rgba(255,255,255,0.9)",
   /** Voile clair sur fond foncé (rail de progression, puces). */
-  voileSurFonce: "rgba(255,255,255,0.22)",
+  voileSurFonce: "rgba(255,255,255,0.18)",
   /** Bordure claire sur fond foncé (bouton contour). */
-  bordureSurFonce: "rgba(255,255,255,0.65)",
-  /** Voile derrière une feuille basse (primaire foncé translucide). */
-  voileModal: "rgba(8, 28, 22, 0.42)",
+  bordureSurFonce: "rgba(255,255,255,0.5)",
+  /** Voile derrière une feuille basse (bleu nuit translucide). */
+  voileModal: "rgba(16, 33, 63, 0.5)",
 } as const;
 
 export type Couleurs = typeof couleurs;

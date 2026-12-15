@@ -11,19 +11,16 @@ interface Props {
   onPress?: () => void;
   /** Lu par le lecteur d'écran quand la carte est cliquable. */
   accessibilityLabel?: string;
-  /** Ombre plus marquée (carte héro ou élément important). */
-  elevee?: boolean;
   /** Pas de padding interne (l'appelant gère). */
   sansPadding?: boolean;
   style?: ViewStyle;
 }
 
-export function Carte({ children, onPress, accessibilityLabel, elevee = false, sansPadding = false, style }: Props) {
+export function Carte({ children, onPress, accessibilityLabel, sansPadding = false, style }: Props) {
   const echelle = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: echelle.value }] }));
   const styleCarte = [
     styles.carte,
-    elevee ? theme.ombres.carteElevee : theme.ombres.carte,
     sansPadding && styles.sansPadding,
     style,
   ];
@@ -47,6 +44,8 @@ const styles = StyleSheet.create({
   carte: {
     backgroundColor: theme.couleurs.surface,
     borderRadius: theme.rayons.carte,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
     padding: 20,
   },
   sansPadding: {

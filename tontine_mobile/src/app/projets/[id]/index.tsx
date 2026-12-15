@@ -106,7 +106,7 @@ export default function DetailProjet() {
           <View style={styles.rangeeStatut}>
             <Pastille libelle={libelleStatutProjet(e.statut)} couleur={couleurStatutProjet(e.statut)} />
             {objectifAtteint ? (
-              <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.or} fond={theme.couleurs.orClair} />
+              <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.succes} fond={theme.couleurs.succesClair} />
             ) : null}
           </View>
 
@@ -134,7 +134,7 @@ export default function DetailProjet() {
             </View>
             <BarreProgression
               valeur={e.progressionPourcent / 100}
-              couleurRemplissage={objectifAtteint ? theme.couleurs.or : theme.couleurs.primaire}
+              couleurRemplissage={objectifAtteint ? theme.couleurs.succes : theme.couleurs.primaire}
               hauteur={8}
             />
             {!objectifAtteint ? (
@@ -150,7 +150,7 @@ export default function DetailProjet() {
         {/* Aperçu retrait */}
         <Carte style={styles.apercu}>
           <View style={styles.apercuTete}>
-            <Icone nom="eye-outline" taille={18} couleur={theme.couleurs.or} />
+            <Icone nom="receipt-outline" taille={18} couleur={theme.couleurs.primaire} />
             <Text style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire }]}>
               {LIB_APERCU_TITRE}
             </Text>

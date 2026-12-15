@@ -1,42 +1,29 @@
 import type { ViewStyle } from "react-native";
+import { couleurs } from "./couleurs";
 
-// Ombres très douces (jamais de bordure noire).
+// Ombres rares et légères : une carte se détache du fond par sa bordure, seuls
+// les éléments posés au-dessus du reste (message, feuille, onglets) ont une ombre.
 
 export const ombres = {
-  carte: {
-    shadowColor: "#14211B",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    elevation: 3,
-  } satisfies ViewStyle,
-
+  /** Élément flottant (message en haut de l'écran). */
   carteElevee: {
-    shadowColor: "#14211B",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 24,
+    shadowColor: couleurs.primaire,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
     elevation: 6,
-  } satisfies ViewStyle,
-
-  bouton: {
-    shadowColor: "#083D2E",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 3,
   } satisfies ViewStyle,
 
   onglets: {
-    shadowColor: "#14211B",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    elevation: 6,
+    shadowColor: couleurs.primaire,
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 8,
   } satisfies ViewStyle,
 
   feuille: {
-    shadowColor: "#14211B",
+    shadowColor: couleurs.primaire,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 20,

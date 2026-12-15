@@ -171,7 +171,7 @@ export default function Inscription() {
 function Critere({ ok, texte }: { ok: boolean; texte: string }) {
   return (
     <View style={styles.critere}>
-      <Icone nom={ok ? "checkmark-circle" : "ellipse-outline"} taille={16} couleur={ok ? theme.couleurs.succes : theme.couleurs.grisPerdu} />
+      <Icone nom={ok ? "checkmark-circle" : "ellipse-outline"} taille={16} couleur={ok ? theme.couleurs.succes : theme.couleurs.texteInactif} />
       <Text style={[theme.typographie.legende, { color: ok ? theme.couleurs.textePrimaire : theme.couleurs.texteSecondaire }]}>{texte}</Text>
     </View>
   );

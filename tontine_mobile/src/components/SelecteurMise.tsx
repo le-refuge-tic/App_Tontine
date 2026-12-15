@@ -147,7 +147,7 @@ export function SelecteurMise({ valeur, onChange, minimum, pas, puces }: Props) 
             returnKeyType="done"
             onSubmitEditing={surBlur}
             placeholder={texteAvantSaisie ?? undefined}
-            placeholderTextColor={theme.couleurs.grisPerdu}
+            placeholderTextColor={theme.couleurs.texteInactif}
             style={[
               theme.typographie.montantGrand,
               styles.valeur,
@@ -214,7 +214,7 @@ function BoutonPlusMoins({
       <Icone
         nom={icone}
         taille={24}
-        couleur={desactive ? theme.couleurs.grisPerdu : theme.couleurs.primaire}
+        couleur={desactive ? theme.couleurs.texteInactif : theme.couleurs.primaire}
       />
     </Pressable>
   );
@@ -266,17 +266,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: theme.rayons.pilule,
     backgroundColor: theme.couleurs.surface,
-    borderWidth: 1,
-    borderColor: theme.couleurs.bordure,
+    borderWidth: 1.5,
+    borderColor: theme.couleurs.bordureForte,
   },
   puceActive: {
-    backgroundColor: theme.couleurs.primaireTresClair,
-    borderColor: theme.couleurs.primaire,
+    backgroundColor: theme.couleurs.decisionClair,
+    borderColor: theme.couleurs.decision,
   },
   puceTexte: {
     color: theme.couleurs.textePrimaire,
   },
   puceTexteActive: {
-    color: theme.couleurs.primaireFonce,
+    color: theme.couleurs.textePrimaire,
   },
 });

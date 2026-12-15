@@ -10,10 +10,12 @@ interface Props {
   onReessayer: () => void;
   /** Titre au-dessus du message (défaut : « Une erreur est survenue »). */
   titre?: string;
+  /** Vrai sur un écran entier d'échec : « Réessayer » y est l'action principale (orange). */
+  principal?: boolean;
 }
 
 /** Bloc d'erreur : icône dans un rond rouge doux, titre, message, bouton Réessayer. */
-export function EtatErreur({ message, onReessayer, titre = LIB_ERREUR_TITRE }: Props) {
+export function EtatErreur({ message, onReessayer, titre = LIB_ERREUR_TITRE, principal = false }: Props) {
   return (
     <Animated.View entering={FadeIn.duration(220)} style={styles.conteneur} accessibilityRole="alert">
       <View style={styles.rond}>
@@ -21,7 +23,7 @@ export function EtatErreur({ message, onReessayer, titre = LIB_ERREUR_TITRE }: P
       </View>
       <Text style={[theme.typographie.titre3, styles.titre]}>{titre}</Text>
       <Text style={[theme.typographie.corps2, styles.message]}>{message}</Text>
-      <Bouton libelle={LIB_REESSAYER} iconeGauche="refresh" onPress={onReessayer} style={styles.bouton} />
+      <Bouton libelle={LIB_REESSAYER} iconeGauche="refresh" onPress={onReessayer} variante={principal ? "primaire" : "secondaire"} style={styles.bouton} />
     </Animated.View>
   );
 }
@@ -37,7 +39,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: `${theme.couleurs.danger}1A`,
+    backgroundColor: theme.couleurs.dangerClair,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,

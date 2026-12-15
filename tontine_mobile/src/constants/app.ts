@@ -1,7 +1,7 @@
 // Constantes globales de l'application.
 
 /** Nom de l'application. TODO(logo) : remplacer le texte par un vrai logo. */
-export const NOM_APP = "Le Refuge";
+export const NOM_APP = "My Cash";
 
 /** Version affichée dans les paramètres. */
 export const VERSION_APP = "1.0.0";

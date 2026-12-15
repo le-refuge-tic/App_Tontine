@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: theme.couleurs.orClair,
+    backgroundColor: theme.couleurs.avertissementClair,
     alignItems: "center",
     justifyContent: "center",
   },

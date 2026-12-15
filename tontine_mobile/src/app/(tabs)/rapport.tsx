@@ -155,21 +155,21 @@ export default function Rapport() {
                 montant={totaux.cotise}
                 icone="arrow-down-circle"
                 couleur={theme.couleurs.succes}
-                fond={theme.couleurs.primaireTresClair}
+                fond={theme.couleurs.succesClair}
               />
               <Tuile
                 label={LIB_TOTAL_RETIRE}
                 montant={totaux.retire}
                 icone="arrow-up-circle"
-                couleur={theme.couleurs.primaireFonce}
-                fond={theme.couleurs.fond}
+                couleur={theme.couleurs.primaire}
+                fond={theme.couleurs.primaireTresClair}
               />
               <Tuile
                 label={LIB_TOTAL_FONDS_VERROUILLE}
                 montant={totaux.fondsRetenu}
                 icone="lock-closed"
-                couleur={theme.couleurs.or}
-                fond={theme.couleurs.orClair}
+                couleur={theme.couleurs.texteSecondaire}
+                fond={theme.couleurs.bordure}
               />
             </View>
           }
@@ -274,7 +274,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.couleurs.surface,
-    ...theme.ombres.carte,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
   },
   boutonMoisAttenue: {
     opacity: 0.4,
@@ -315,16 +316,21 @@ const styles = StyleSheet.create({
   // Les lignes d'un même jour forment une seule carte blanche.
   ligne: {
     backgroundColor: theme.couleurs.surface,
+    borderColor: theme.couleurs.bordure,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     paddingHorizontal: 16,
   },
   ligneDebut: {
     borderTopLeftRadius: theme.rayons.carte,
     borderTopRightRadius: theme.rayons.carte,
+    borderTopWidth: 1,
     paddingTop: 6,
   },
   ligneFin: {
     borderBottomLeftRadius: theme.rayons.carte,
     borderBottomRightRadius: theme.rayons.carte,
+    borderBottomWidth: 1,
     paddingBottom: 6,
   },
 });

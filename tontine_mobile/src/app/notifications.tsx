@@ -78,7 +78,7 @@ function LigneNotification({ notif }: { notif: Notification }) {
         <Icone
           nom={ICONES_NOTIFICATION[notif.type]}
           taille={20}
-          couleur={notif.lue ? couleurs.grisPerdu : couleurs.primaire}
+          couleur={notif.lue ? couleurs.texteInactif : couleurs.primaire}
         />
       </View>
       <View style={styles.texte}>
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    gap: 4,
+    gap: 8,
   },
   ligne: {
     flexDirection: "row",
@@ -113,10 +113,12 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: theme.couleurs.surface,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.couleurs.bordure,
     padding: 14,
   },
   ligneNonLue: {
-    backgroundColor: theme.couleurs.primaireTresClair,
+    borderColor: theme.couleurs.primaireMoyen,
   },
   rondIcone: {
     width: 40,

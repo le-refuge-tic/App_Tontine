@@ -3,22 +3,14 @@ import { theme } from "@/theme";
 import { NOM_APP } from "@/constants/app";
 
 // TODO(logo) : remplacer le mot-texte par un vrai logo graphique.
-export function Logo() {
+/** Logo provisoire ; `surFonce` : nom en blanc, sur un fond bleu nuit. */
+export function Logo({ surFonce = false }: { surFonce?: boolean }) {
   return (
     <View style={styles.conteneur}>
       <View style={styles.pastille}>
-        <IconeCadena />
+        <Text style={styles.pastilleTexte}>{NOM_APP[0]}</Text>
       </View>
-      <Text style={[theme.typographie.titre, styles.nom]}>{NOM_APP}</Text>
-    </View>
-  );
-}
-
-function IconeCadena() {
-  // Pastille émeraude simple avec une pièce dorée (placeholder avant un vrai logo).
-  return (
-    <View style={styles.piece}>
-      <Text style={styles.pieceTexte}>R</Text>
+      <Text style={[theme.typographie.titre, styles.nom, surFonce && styles.nomSurFonce]}>{NOM_APP}</Text>
     </View>
   );
 }
@@ -32,23 +24,18 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 24,
-    backgroundColor: theme.couleurs.primaireFonce,
+    backgroundColor: theme.couleurs.decision,
     alignItems: "center",
     justifyContent: "center",
   },
-  piece: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.couleurs.or,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pieceTexte: {
-    ...theme.typographie.montantMoyen,
-    color: theme.couleurs.primaireFonce,
+  pastilleTexte: {
+    ...theme.typographie.heroMontant,
+    color: theme.couleurs.texteSurDecision,
   },
   nom: {
-    color: theme.couleurs.primaireFonce,
+    color: theme.couleurs.textePrimaire,
+  },
+  nomSurFonce: {
+    color: theme.couleurs.blanc,
   },
 });

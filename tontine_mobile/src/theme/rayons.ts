@@ -2,13 +2,13 @@
 
 export const rayons = {
   /** Cartes principales. */
-  carte: 24,
+  carte: 20,
   /** Boutons. */
-  bouton: 16,
+  bouton: 14,
   /** Contrôles segmentés et pastilles (pilule). */
   pilule: 999,
   /** Cases du carnet du mois. */
-  case: 16,
+  case: 12,
   /** Champs de saisie. */
   champ: 14,
   /** Feuille basse (bottom sheet). */

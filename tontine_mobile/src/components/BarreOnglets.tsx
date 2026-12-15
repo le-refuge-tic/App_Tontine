@@ -26,10 +26,10 @@ const ONGLETS: Record<string, { icone: NomIcone; iconeActive: NomIcone; libelle:
   rapport: { icone: "bar-chart-outline", iconeActive: "bar-chart", libelle: LIB_ONGLET_RAPPORT },
 };
 
-export function BarreOngletsFlottante({ state, navigateToTab, insets }: BarreOngletsProps) {
+/** Barre d'onglets fixée au bas de l'écran, sur toute la largeur. */
+export function BarreOnglets({ state, navigateToTab, insets }: BarreOngletsProps) {
   return (
-    <View style={[styles.conteneur, { paddingBottom: 8 + Math.max(insets.bottom, 8) }]} pointerEvents="box-none">
-      <View style={styles.barre}>
+    <View style={[styles.barre, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {state.routes.map((route, index) => {
           const estActif = index === state.index;
           const conf = ONGLETS[route.name] ?? {
@@ -49,14 +49,16 @@ export function BarreOngletsFlottante({ state, navigateToTab, insets }: BarreOng
               accessibilityRole="button"
               accessibilityState={{ selected: estActif }}
             >
-              <Icone
-                nom={estActif ? conf.iconeActive : conf.icone}
-                taille={22}
-                couleur={estActif ? theme.couleurs.primaire : theme.couleurs.texteSecondaire}
-              />
+              <View style={[styles.rondIcone, estActif && styles.rondIconeActif]}>
+                <Icone
+                  nom={estActif ? conf.iconeActive : conf.icone}
+                  taille={22}
+                  couleur={estActif ? theme.couleurs.primaire : theme.couleurs.texteSecondaire}
+                />
+              </View>
               <Text
                 style={[
-                  theme.typographie.legende2,
+                  estActif ? theme.typographie.badge : theme.typographie.legende2,
                   { color: estActif ? theme.couleurs.primaire : theme.couleurs.texteSecondaire },
                 ]}
                 numberOfLines={1}
@@ -67,25 +69,22 @@ export function BarreOngletsFlottante({ state, navigateToTab, insets }: BarreOng
             </Pressable>
           );
         })}
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  conteneur: {
+  // Posée par-dessus le contenu : les écrans gardent une marge basse (`paddingBas`).
+  barre: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  barre: {
     flexDirection: "row",
     backgroundColor: theme.couleurs.surface,
-    borderRadius: 999,
-    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: theme.couleurs.bordure,
+    paddingTop: 8,
     paddingHorizontal: 8,
     ...theme.ombres.onglets,
   },
@@ -93,9 +92,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
-    paddingVertical: 6,
-    minHeight: 48,
-    borderRadius: 999,
+    gap: 2,
+    minHeight: 52,
+  },
+  rondIcone: {
+    width: 52,
+    height: 30,
+    borderRadius: theme.rayons.pilule,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rondIconeActif: {
+    backgroundColor: theme.couleurs.primaireTresClair,
   },
 });

@@ -37,7 +37,7 @@ export function CaseACocher({ coche, onChange, children, enErreur = false, libel
           enErreur && !coche && styles.caseErreur,
         ]}
       >
-        {coche && <Icone nom="checkmark" taille={16} couleur={theme.couleurs.blanc} />}
+        {coche && <Icone nom="checkmark" taille={16} couleur={theme.couleurs.texteSurDecision} />}
       </View>
       <View style={styles.texte}>{children}</View>
     </Pressable>
@@ -62,8 +62,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   caseCochee: {
-    backgroundColor: theme.couleurs.primaire,
-    borderColor: theme.couleurs.primaire,
+    backgroundColor: theme.couleurs.decision,
+    borderColor: theme.couleurs.decision,
   },
   caseErreur: {
     borderColor: theme.couleurs.danger,

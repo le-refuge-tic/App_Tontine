@@ -6,7 +6,12 @@ import { PRESSION, RELACHEMENT } from "@/constants/animations";
 import { avecHapticLeger } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
 
-export type VarianteBouton = "primaire" | "secondaire" | "danger" | "fantome";
+/**
+ * - `primaire` : orange, l'action principale de l'écran (une seule par écran) ;
+ * - `secondaire` : blanc à bordure ; `fantome` : texte seul ;
+ * - `contourClair` : contour blanc, sur un fond bleu nuit.
+ */
+export type VarianteBouton = "primaire" | "secondaire" | "danger" | "fantome" | "contourClair";
 
 interface Props {
   libelle: string;
@@ -25,7 +30,6 @@ interface Palette {
   fond: ViewStyle;
   texte: string;
   icone: string;
-  avecOmbre: boolean;
 }
 
 export function Bouton({
@@ -46,14 +50,16 @@ export function Bouton({
     const c = theme.couleurs;
     switch (variante) {
       case "secondaire":
-        return { fond: { backgroundColor: c.surface }, texte: c.textePrimaire, icone: c.primaire, avecOmbre: true };
+        return { fond: { backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.bordureForte }, texte: c.textePrimaire, icone: c.primaire };
       case "danger":
-        return { fond: { backgroundColor: c.danger }, texte: theme.couleurs.blanc, icone: theme.couleurs.blanc, avecOmbre: true };
+        return { fond: { backgroundColor: c.dangerClair }, texte: c.danger, icone: c.danger };
       case "fantome":
-        return { fond: { backgroundColor: "transparent" }, texte: c.primaire, icone: c.primaire, avecOmbre: false };
+        return { fond: { backgroundColor: "transparent" }, texte: c.primaire, icone: c.primaire };
+      case "contourClair":
+        return { fond: { borderWidth: 1.5, borderColor: c.bordureSurFonce }, texte: c.blanc, icone: c.blanc };
       case "primaire":
       default:
-        return { fond: { backgroundColor: c.primaire }, texte: theme.couleurs.blanc, icone: theme.couleurs.blanc, avecOmbre: true };
+        return { fond: { backgroundColor: c.decision }, texte: c.texteSurDecision, icone: c.texteSurDecision };
     }
   }, [variante]);
 
@@ -80,7 +86,6 @@ export function Bouton({
           styles.conteneur,
           estPlein ? styles.plein : styles.compact,
           palette.fond,
-          palette.avecOmbre && theme.ombres.bouton,
           inactif && styles.inactif,
           anim,
         ]}
@@ -138,6 +143,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   inactif: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
 });

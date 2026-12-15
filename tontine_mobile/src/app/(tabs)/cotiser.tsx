@@ -245,7 +245,7 @@ export default function Cotiser() {
                     <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{joursSelectionnes.length}</Text>
                   </View>
                   <View style={styles.recapLigne}>
-                    <Text style={[theme.typographie.corpsMedium, { color: theme.couleurs.primaireFonce }]}>
+                    <Text style={[theme.typographie.corpsMedium, styles.textePrimaire]}>
                       {LIB_TOTAL_SELECTION}
                     </Text>
                     <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
@@ -322,6 +322,7 @@ const styles = StyleSheet.create({
   recap: {
     gap: 8,
     backgroundColor: theme.couleurs.primaireTresClair,
+    borderColor: theme.couleurs.primaireTresClair,
   },
   boutonTout: {
     marginTop: 12,

@@ -9,6 +9,8 @@ interface Props {
   entete?: ReactNode;
   /** Active le défilement vertical (défaut vrai). */
   defilement?: boolean;
+  /** Couleur derrière l'heure du téléphone (écran à haut bleu nuit). */
+  fondHaut?: string;
   style?: ViewStyle;
   /** Marge interne basse, en plus de la barre de navigation du téléphone (toujours ajoutée). */
   paddingBas?: number;
@@ -17,12 +19,12 @@ interface Props {
 }
 
 /** Conteneur d'écran : fond de l'app, safe area haut et bas, défilement optionnel. */
-export function Ecran({ children, entete, defilement = true, style, paddingBas = 0, refreshControl }: Props) {
+export function Ecran({ children, entete, defilement = true, fondHaut, style, paddingBas = 0, refreshControl }: Props) {
   // Android : l'app passe sous la barre de navigation. Sans cette marge, le bas
   // de la page (souvent un bouton) est caché ou collé au bord.
   const { bottom } = useSafeAreaInsets();
   return (
-    <SafeAreaView style={styles.racine} edges={["top"]}>
+    <SafeAreaView style={[styles.racine, fondHaut ? { backgroundColor: fondHaut } : null]} edges={["top"]}>
       <View style={[styles.conteneur, style, !defilement && { paddingBottom: bottom }]}>
         {entete ? <View style={styles.entete}>{entete}</View> : null}
         {defilement ? (
@@ -49,6 +51,7 @@ const styles = StyleSheet.create({
   },
   conteneur: {
     flex: 1,
+    backgroundColor: theme.couleurs.fond,
   },
   entete: {
     paddingHorizontal: theme.espacements.contenu,

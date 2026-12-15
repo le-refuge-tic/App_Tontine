@@ -74,6 +74,13 @@ Ne contient aucun secret : ne jamais y en ajouter.
   Un membre ne se supprime pas : il se **clôture**.
 - Libellés mobile : tous dans `src/constants/libelles.ts`, jamais dans les écrans.
   Couleurs : uniquement via `theme.couleurs` (aucune couleur en dur).
+  **Palette (15/12/2026)** : bleu nuit `primaire` + blanc cassé `fond` partout ;
+  orange `decision` **seulement** pour l'action principale (un seul bouton orange
+  par écran), le jour d'aujourd'hui, les choix actifs et le point de la cloche. Sur l'orange, texte
+  `texteSurDecision` (jamais blanc, illisible). Zone foncée : `FondFonce` +
+  `BarreEtatClaire`. Cartes à bordure, sans ombre.
+  **Carnet** : jour passé non payé = gris, numéro barré, légende « Manqué »
+  (demande de Pédro), mais toujours payable jusqu'à la fin du cycle.
   Vibrations : uniquement via `utils/haptics.ts` (une seule par geste ; ne pas
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
 - Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`
@@ -258,10 +265,8 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 - **Mise** : tout entier ≥ 500 (pas seulement les multiples de 500).
 - **CGU/PC** : pas encore de textes ; brouillon de Claude dans
   `TEXTES_LEGAUX_PROJET.md` (à faire relire par un juriste).
-- **Interface** : aucune consigne de l'équipe. Prompt de maquette Lovable dans
-  `PROMPT_LOVABLE.md` (palette proposée : bleu nuit `#10213F` + blanc cassé
-  `#F5F7FA` = 90 %, orange `#FF6B35` = 10 % pour les décisions, texte bleu nuit
-  sur l'orange). **Proposition, pas encore adoptée** dans `theme/couleurs.ts`.
+- **Interface** : design refait le 15/12/2026 d'après `PROMPT_LOVABLE.md` (jamais
+  donné à Lovable, en partie périmé) ; palette **adoptée** par Pédro, voir section 3.
 - **Ordre proposé validé par Pédro** (voir `PASSATION.md`) : on commence par
   mise ≥ 500 + CGU/PC.
 
@@ -421,7 +426,10 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `src/utils/presentation.ts`), auth, onboarding (mise), accueil, cotiser (+ rattrapage), retirer
   (+ aperçu serveur), projets (liste, détail, nouveau, déposer, modifier,
   retirer), rapport, profil, notifications.
-- Refonte UI/UX faite (mêmes couleurs) : composants communs (`EnTeteEcran`,
+- **Nouveau design (15/12/2026, commité, accueil vu par Pédro, reste à tester)** : voir
+  `PASSATION.md` ; accueil : zone bleu nuit du haut de l'écran jusque sous les boutons (`SoldeAccueil`), onglets fixés en
+  bas (`BarreOnglets`).
+- Première refonte UI/UX (anciennes couleurs) : composants communs (`EnTeteEcran`,
   `SectionTitre`, `Pastille`, `ChampMontant`, `PucesMontant`, `CarteApercuRetrait`,
   `EtatsPaiement`, `EtatsRetrait`, `ElementsRetrait`, `SquelettesContenu`),
   toasts et états d'erreur revus, squelettes en forme du contenu.

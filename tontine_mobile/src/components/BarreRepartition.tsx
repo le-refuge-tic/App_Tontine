@@ -20,8 +20,8 @@ interface Segment {
 export function BarreRepartition({ retirable, fondsCaisse, bloque, masque = false }: Props) {
   const segments: Segment[] = [
     { couleur: theme.couleurs.primaire, libelle: LIB_RETIRABLE, montant: retirable },
-    { couleur: theme.couleurs.or, libelle: LIB_FONDS_CAISSE, montant: fondsCaisse },
-    { couleur: theme.couleurs.grisPerdu, libelle: LIB_BLOQUE, montant: bloque },
+    { couleur: theme.couleurs.primaireMoyen, libelle: LIB_FONDS_CAISSE, montant: fondsCaisse },
+    { couleur: theme.couleurs.manque, libelle: LIB_BLOQUE, montant: bloque },
   ];
 
   const total = segments.reduce((s, seg) => s + (seg.montant ?? 0), 0);
