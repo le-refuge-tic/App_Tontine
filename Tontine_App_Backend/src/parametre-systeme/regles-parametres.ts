@@ -53,6 +53,16 @@ export const REGLES_PARAMETRES: Readonly<Record<string, RegleParametre>> = {
   duree_blocage_code_retrait_minutes: { nature: 'entier', min: 1, max: 1440 },
 };
 
+/**
+ * Paramètres enregistrés mais lus par aucun code (prêts pas encore codés ; les
+ * 31 jours d'un cycle sont fixes). À retirer d'ici dès qu'un code les lit.
+ */
+export const PARAMETRES_SANS_EFFET: ReadonlySet<string> = new Set([
+  'jours_par_mois',
+  'mois_regularite_pret',
+  'multiplicateur_pret',
+]);
+
 /** Longueur maximale d'une valeur sans règle (texte libre). */
 const LONGUEUR_MAX_TEXTE = 255;
 

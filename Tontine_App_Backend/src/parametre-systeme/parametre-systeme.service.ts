@@ -11,9 +11,21 @@ import {
   ActionAdmin,
   TypeActionAdmin,
 } from '../admin/entities/action-admin.entity';
-import { normaliserValeurParametre } from './regles-parametres';
+import {
+  normaliserValeurParametre,
+  PARAMETRES_SANS_EFFET,
+  REGLES_PARAMETRES,
+  RegleParametre,
+} from './regles-parametres';
 import { CreateParametreSystemeDto } from './dto/create-parametre-systeme.dto';
 import { UpdateParametreSystemeDto } from './dto/update-parametre-systeme.dto';
+
+export interface ParametreAvecRegle extends ParametreSysteme {
+  /** Forme attendue de la valeur. Null : texte libre. */
+  regle: RegleParametre | null;
+  /** Vrai : aucun code ne lit ce paramètre, le changer ne sert à rien. */
+  sansEffet: boolean;
+}
 
 /**
  * Service des paramètres système. Expose `getNumber` et `getString` utilisés
@@ -27,8 +39,14 @@ export class ParametreSystemeService {
     private readonly repo: Repository<ParametreSysteme>,
   ) {}
 
-  findAll(): Promise<ParametreSysteme[]> {
-    return this.repo.find();
+  /** Tous les paramètres, avec leur règle de saisie (pour le site admin). */
+  async findAll(): Promise<ParametreAvecRegle[]> {
+    const parametres = await this.repo.find({ order: { cle: 'ASC' } });
+    return parametres.map((p) => ({
+      ...p,
+      regle: REGLES_PARAMETRES[p.cle] ?? null,
+      sansEffet: PARAMETRES_SANS_EFFET.has(p.cle),
+    }));
   }
 
   async findOne(cle: string): Promise<ParametreSysteme> {

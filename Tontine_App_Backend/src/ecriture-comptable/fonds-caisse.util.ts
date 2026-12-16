@@ -1,6 +1,9 @@
 import { Repository } from 'typeorm';
 import { EcritureComptable } from './entities/ecriture-comptable.entity';
 
+/** Fonds prélevés moins fonds soldés. */
+const SOMME_VERROUILLEE = `COALESCE(SUM(CASE WHEN e.type = 'fonds_caisse' THEN e.montant WHEN e.type = 'liberation_fonds' THEN -e.montant ELSE 0 END), 0)`;
+
 /**
  * Fonds de caisse encore verrouillés dans le solde du membre.
  *
@@ -18,11 +21,19 @@ export async function fondsCaisseVerrouilles(
 ): Promise<number> {
   const resultat = await repo
     .createQueryBuilder('e')
-    .select(
-      `COALESCE(SUM(CASE WHEN e.type = 'fonds_caisse' THEN e.montant WHEN e.type = 'liberation_fonds' THEN -e.montant ELSE 0 END), 0)`,
-      'total',
-    )
+    .select(SOMME_VERROUILLEE, 'total')
     .where('e.membre_id = :membreId', { membreId })
+    .getRawOne<{ total: string }>();
+  return Math.max(0, Number(resultat?.total ?? 0));
+}
+
+/** Même calcul pour tous les membres réunis (tableau de bord de l'admin). */
+export async function totalFondsCaisseVerrouilles(
+  repo: Repository<EcritureComptable>,
+): Promise<number> {
+  const resultat = await repo
+    .createQueryBuilder('e')
+    .select(SOMME_VERROUILLEE, 'total')
     .getRawOne<{ total: string }>();
   return Math.max(0, Number(resultat?.total ?? 0));
 }

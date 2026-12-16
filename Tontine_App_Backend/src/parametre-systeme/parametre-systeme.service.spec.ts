@@ -30,6 +30,7 @@ describe('ParametreSystemeService (administration)', () => {
     ),
   };
   const repo = {
+    find: jest.fn(),
     findOneBy: jest.fn(),
     manager: { transaction: jest.fn() },
   };
@@ -53,6 +54,22 @@ describe('ParametreSystemeService (administration)', () => {
       ],
     }).compile();
     service = module.get(ParametreSystemeService);
+  });
+
+  it('findAll : joint la règle de saisie et signale les paramètres sans effet', async () => {
+    repo.find.mockResolvedValue([
+      miseMinimale(),
+      { cle: 'jours_par_mois', valeur: '31', description: null },
+      { cle: 'inconnu', valeur: 'x', description: null },
+    ]);
+    const [mise, jours, inconnu] = await service.findAll();
+    expect(mise).toMatchObject({
+      valeur: '500',
+      regle: { nature: 'entier', min: 1, max: 10_000_000 },
+      sansEffet: false,
+    });
+    expect(jours.sansEffet).toBe(true);
+    expect(inconnu).toMatchObject({ regle: null, sansEffet: false });
   });
 
   describe('update', () => {

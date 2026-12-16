@@ -17,6 +17,8 @@ import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.dec
 import { Role } from '../common/enums/role.enum';
 import { Membre } from '../membre/entities/membre.entity';
 import { AdminService } from './admin.service';
+import { RevenusService } from './revenus.service';
+import { PeriodeRevenusDto, RechercheRevenusDto } from './dto/revenus.dto';
 import { SuppressionsAdminService } from './suppressions-admin.service';
 import {
   ChangerStatutMembreDto,
@@ -36,6 +38,7 @@ import {
 export class AdminController {
   constructor(
     private readonly admin: AdminService,
+    private readonly revenus: RevenusService,
     private readonly suppressions: SuppressionsAdminService,
   ) {}
 
@@ -133,6 +136,23 @@ export class AdminController {
   @Get('actions')
   listerActions(@Query() filtres: RechercheActionsDto) {
     return this.admin.listerActions(filtres);
+  }
+
+  @ApiOperation({
+    summary:
+      'Gains de l’application sur une période : total, par type et par mois.',
+  })
+  @Get('revenus')
+  resumeRevenus(@Query() periode: PeriodeRevenusDto) {
+    return this.revenus.resume(periode);
+  }
+
+  @ApiOperation({
+    summary: 'Liste paginée de chaque gain (filtres type, période).',
+  })
+  @Get('revenus/detail')
+  detailRevenus(@Query() filtres: RechercheRevenusDto) {
+    return this.revenus.detail(filtres);
   }
 
   // ── Suppressions (journalisées, jamais sur des données payées) ──────────
