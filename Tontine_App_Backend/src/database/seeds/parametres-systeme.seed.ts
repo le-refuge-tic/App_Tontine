@@ -11,7 +11,7 @@ import { Pays } from '../../pays/entities/pays.entity';
 import { CODE_PAYS_PAR_DEFAUT } from '../../pays/pays.service';
 
 /**
- * Paramètres système (métier + sécurité). Idempotent : upsert sur la clé primaire.
+ * Paramètres système (métier + sécurité). Idempotent : seules les clés absentes sont ajoutées.
  */
 const parametres: Array<{ cle: string; valeur: string; description: string }> =
   [
@@ -179,9 +179,17 @@ async function run(): Promise<void> {
   try {
     // ---- 1. Paramètres système ----
     const paramRepo = dataSource.getRepository(ParametreSysteme);
-    await paramRepo.upsert(parametres, ['cle']);
+    // Seulement les paramètres absents : une valeur changée par l'admin est gardée.
+    const avant = await paramRepo.count();
+    await paramRepo
+      .createQueryBuilder()
+      .insert()
+      .values(parametres)
+      .orIgnore()
+      .execute();
+    const ajoutes = (await paramRepo.count()) - avant;
     console.log(
-      `Seed : ${parametres.length} paramètres système insérés/mis à jour.`,
+      `Seed : ${ajoutes} paramètre(s) système ajouté(s), ${parametres.length - ajoutes} déjà présent(s) et inchangé(s).`,
     );
 
     // ---- 2. Premier administrateur ----
