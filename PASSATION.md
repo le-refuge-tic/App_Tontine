@@ -4,6 +4,31 @@
 
 ---
 
+## Session du 16/12/2026 (suite 3) — site admin : Revenus et Paramètres (CODÉ, commité)
+
+Demande et accord de Pédro. Aucune migration, aucun calcul de dépôt ou retrait modifié.
+Description et règles : `CLAUDE.md`, « Site administrateur ».
+- **Revenus** : total, par type, mois par mois, détail par membre, choix de la période.
+  ⚠️ **Changement de plan** : pas de frais FedaPay ni de « résultat estimé » (frais à la
+  charge du membre, dit Pédro). À vérifier sur le compte FedaPay : notre code n'ajoute
+  aucun frais (0 %), c'est donc le réglage de FedaPay qui décide qui paie.
+- **Paramètres** : groupes en français, fenêtre avant → après, changement journalisé.
+  Lecture seule : `jours_par_mois` et les 2 paramètres de prêt (lus par aucun code).
+- **Tableau de bord** : les fonds de caisse ne sont plus comptés comme dus aux membres.
+- `CORS_ORIGIN` et session après rechargement : faits par Pédro.
+
+Vérifications : backend `npm test` → 29 suites, **511 passés** ; `test:integrite` → **27
+passés** ; eslint, tsc → exit 0. Site : lint → 0 erreur, **15 tests passés**, build OK.
+Parcours dans Chromium sur base jetable (ordinateur, tablette, téléphone) : OK.
+Pas essayé : affichage d'une vraie pénalité dans le site (couvert par les tests SQL).
+
+- **Seed corrigé** : `npm run seed` remettait tous les paramètres à leur valeur d'origine ;
+  il n'ajoute plus que les absents. Vérifié sur base jetable (valeur modifiée gardée).
+
+Commits et push faits à la demande de Pédro. À faire : attendre Render, puis regarder le site en ligne.
+
+---
+
 ## Session du 16/12/2026 (suite 2) — reflet de verre sur l'accueil (CODÉ, commité `5118a59`)
 
 Demande de Pédro (« essaie et on verra ») : lumière qui glisse comme sur une vitre au soleil.

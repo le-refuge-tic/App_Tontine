@@ -51,6 +51,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
   vide `dist/` et fait planter le serveur. Pour vérifier la compilation :
   `npx tsc -p tsconfig.build.json --noEmit`.
 - Migrations : `npm run migration:run`. Seed : `npm run seed`.
+  Le seed ajoute seulement les paramètres système **absents** : il ne change jamais une
+  valeur existante (modifiée par l'admin). Pour changer une valeur en ligne : site admin.
 - Membre de test avec un solde (sans FedaPay) : `npm run seed:membre-solde`
   (option `-- --jours-manques` : cycle en cours avec des jours manqués ;
   lit `SEED_MEMBRE_PHONE` et `SEED_MEMBRE_PASSWORD` dans le `.env`). Ses
@@ -384,8 +386,8 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 
 ### Site administrateur, lot 1 — CODÉ (16/12/2026, commité, **en ligne sur Vercel**)
 - Pages : connexion, tableau de bord, membres, fiche (soldes, cycle, projets, score,
-  transactions, actions du support), transactions, journal. Suppressions, pays et
-  paramètres restent dans Swagger.
+  transactions, actions du support), transactions, **revenus**, **paramètres**, journal.
+  Suppressions et pays restent dans Swagger.
 - **Session** : `POST /admin/auth/connexion`, `/rafraichir`, `/deconnexion`
   (`auth-admin.controller.ts`). Jeton de rafraîchissement **uniquement** dans un cookie
   `HttpOnly; Secure; SameSite=Strict` (8 h sans activité), jeton d'accès en mémoire.
@@ -397,6 +399,15 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   `GET /admin/transactions`, `avancementCycle` dans la fiche. Aucune migration.
 - Design : palette de l'app (variables CSS de `src/styles.css`) ; un seul bouton orange
   par écran ; aucun symbole de devise en dur. Libellés : `constants/libelles.ts`.
+- **Revenus et Paramètres — CODÉS (16/12/2026, commités)** : `GET /admin/revenus`
+  et `/admin/revenus/detail` (`revenus.service.ts`, lecture de `caisse_application`,
+  type pris dans l'écriture liée pour séparer les pénalités de cotisation et de projet).
+  **Frais FedaPay à la charge du membre** (Pédro, 16/12) : jamais comptés dans les revenus.
+  `GET /parametres-systeme` renvoie aussi `regle` et `sansEffet`. Un paramètre lu par aucun
+  code va dans `PARAMETRES_SANS_EFFET` (lecture seule sur le site) ; tout nouveau paramètre
+  reçoit un libellé dans `GROUPES_PARAMETRES` du site (sinon : groupe « Autres »).
+  Tableau de bord : argent dû aux membres = cotisations **sans** les fonds verrouillés
+  (`totalFondsCaisseVerrouilles`) + projets.
 - Manque encore : double authentification (à faire avec l'OTP).
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
@@ -446,8 +457,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **508 tests**, 28 suites (`npm test`, 16/12/2026) + **23 tests
-  d'intégrité** (`npm run test:integrite`, 15/12/2026).
+- Dernier compte : **511 tests**, 29 suites (`npm test`) + **27 tests d'intégrité**
+  (`npm run test:integrite`), le 16/12/2026.
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -510,8 +521,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
 4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
    `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
-5. **Site administrateur** : lot 1 en ligne sur Vercel ; reste `CORS_ORIGIN` sur Render
-   (`tontine_admin/README.md`). Lot 2 : réponses de M. Roland attendues.
+5. **Site administrateur** : lot 1 en ligne sur Vercel ; `CORS_ORIGIN` réglé (Pédro, 16/12) ;
+   pages Revenus et Paramètres commitées. Lot 2 : réponses de M. Roland attendues.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
