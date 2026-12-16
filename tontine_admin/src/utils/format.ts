@@ -49,6 +49,12 @@ export function formaterDate(iso: string, fuseau?: string): string {
   }).format(new Date(iso));
 }
 
+/** « 2026-12 » → « décembre 2026 ». */
+export const formaterMois = (mois: string): string =>
+  new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${mois}-01`),
+  );
+
 export const formaterHeure = (iso: string, fuseau?: string): string =>
   new Intl.DateTimeFormat("fr-FR", {
     hour: "2-digit",

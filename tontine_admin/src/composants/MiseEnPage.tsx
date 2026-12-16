@@ -1,5 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
-import { ArrowLeftRight, LayoutDashboard, LogOut, ScrollText, Users } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ChartColumn,
+  LayoutDashboard,
+  LogOut,
+  ScrollText,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import type { Membre } from "../api/types";
@@ -10,7 +18,9 @@ import { Marque } from "./Marque";
 const ONGLETS = [
   { vers: "/", titre: "Tableau de bord", court: "Accueil", icone: LayoutDashboard },
   { vers: "/membres", titre: "Membres", court: "Membres", icone: Users },
-  { vers: "/transactions", titre: "Transactions", court: "Transactions", icone: ArrowLeftRight },
+  { vers: "/transactions", titre: "Transactions", court: "Opérations", icone: ArrowLeftRight },
+  { vers: "/revenus", titre: "Revenus", court: "Revenus", icone: ChartColumn },
+  { vers: "/parametres", titre: "Paramètres", court: "Réglages", icone: SlidersHorizontal },
   { vers: "/journal", titre: "Journal", court: "Journal", icone: ScrollText },
 ];
 

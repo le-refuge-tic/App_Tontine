@@ -4,6 +4,7 @@ import type {
   StatutMembre,
   StatutTransaction,
   TypeAction,
+  TypeRevenu,
   TypeTransaction,
 } from "../api/types";
 
@@ -36,6 +37,90 @@ export const SOURCES_CAISSE: Record<string, string> = {
   retenue_cotisation: "Retenues sur les cotisations",
   interet: "Intérêts",
 };
+
+export const TYPES_REVENU: Record<TypeRevenu, string> = {
+  fonds_caisse: "Fonds de caisse",
+  penalite_cotisation: "Pénalités sur les cotisations",
+  penalite: "Pénalités sur les projets",
+  retenue_cotisation: "Retenues sur les cotisations",
+  retenue_epargne: "Retenues sur les projets",
+  interet: "Intérêts",
+};
+
+type Unite = "montant" | "%" | "jours" | "mois" | "minutes" | "points" | "essais" | "fois";
+interface LibelleParametre {
+  cle: string;
+  titre: string;
+  aide: string;
+  /** « montant » : symbole de la devise. */
+  unite: Unite;
+}
+
+/** Paramètres par groupe, dans l'ordre d'affichage. Une clé absente va dans « Autres ». */
+export const GROUPES_PARAMETRES: { titre: string; parametres: LibelleParametre[] }[] = [
+  {
+    titre: "Cotisation et projets",
+    parametres: [
+      { cle: "mise_minimale", titre: "Mise minimale", aide: "Plus petite mise qu'un membre peut choisir.", unite: "montant" },
+      { cle: "epargne_minimale", titre: "Dépôt minimal sur un projet", aide: "Plus petit dépôt accepté sur un projet.", unite: "montant" },
+      { cle: "jours_par_mois", titre: "Jours de cotisation par cycle", aide: "Fixé dans l'application.", unite: "jours" },
+    ],
+  },
+  {
+    titre: "Pénalités et retenues",
+    parametres: [
+      { cle: "penalite_retrait_cotisation", titre: "Pénalité sur une cotisation", aide: "Retrait sur un cycle dont les 31 jours ne sont pas tous payés.", unite: "%" },
+      { cle: "retenue_retrait_cotisation", titre: "Retenue sur une cotisation", aide: "Retrait sur un cycle entièrement payé.", unite: "%" },
+      { cle: "penalite_epargne_anticipee", titre: "Pénalité sur un projet", aide: "Retrait avant d'avoir atteint l'objectif.", unite: "%" },
+      { cle: "retenue_epargne_echeance", titre: "Retenue sur un projet", aide: "Retrait une fois l'objectif atteint.", unite: "%" },
+    ],
+  },
+  {
+    titre: "Frais facturés aux membres par l'application",
+    parametres: [
+      { cle: "pourcentage_frais_fedapay", titre: "Frais ajoutés à un dépôt", aide: "S'ajoutent au montant payé par le membre.", unite: "%" },
+      { cle: "pourcentage_frais_retrait", titre: "Frais déduits d'un retrait", aide: "Se déduisent du montant reçu par le membre.", unite: "%" },
+    ],
+  },
+  {
+    titre: "Rappels de fin de cycle",
+    parametres: [
+      { cle: "rappel_fin_cycle_1", titre: "Premier rappel", aide: "Nombre de jours avant la fin du cycle.", unite: "jours" },
+      { cle: "rappel_fin_cycle_2", titre: "Second rappel", aide: "Nombre de jours avant la fin du cycle.", unite: "jours" },
+    ],
+  },
+  {
+    titre: "Score de fiabilité",
+    parametres: [
+      { cle: "score_periode_mois", titre: "Période prise en compte", aide: "Les mois plus anciens ne comptent plus.", unite: "mois" },
+      { cle: "score_poids_regularite", titre: "Poids de la régularité", aide: "Jours payés par rapport aux jours dus.", unite: "points" },
+      { cle: "score_poids_cycles_boucles", titre: "Poids des cycles bouclés", aide: "Cycles dont les 31 jours sont payés.", unite: "points" },
+      { cle: "score_poids_retraits", titre: "Poids des retraits", aide: "Points gardés si aucun retrait n'est pénalisé.", unite: "points" },
+      { cle: "score_points_par_retrait_penalise", titre: "Points perdus par retrait pénalisé", aide: "Retirés du poids des retraits.", unite: "points" },
+      { cle: "score_poids_anciennete", titre: "Poids de l'ancienneté", aide: "Un point par mois, jusqu'à ce maximum.", unite: "points" },
+      { cle: "score_poids_projets", titre: "Poids des projets", aide: "Au moins un objectif atteint.", unite: "points" },
+      { cle: "score_seuil_correct", titre: "Niveau « Correct »", aide: "À partir de ce score.", unite: "points" },
+      { cle: "score_seuil_fiable", titre: "Niveau « Fiable »", aide: "À partir de ce score.", unite: "points" },
+      { cle: "score_seuil_tres_fiable", titre: "Niveau « Très fiable »", aide: "À partir de ce score.", unite: "points" },
+    ],
+  },
+  {
+    titre: "Sécurité",
+    parametres: [
+      { cle: "max_tentatives_connexion", titre: "Essais de connexion", aide: "Nombre d'essais ratés avant blocage.", unite: "essais" },
+      { cle: "duree_blocage_connexion_minutes", titre: "Blocage de la connexion", aide: "Durée après trop d'essais.", unite: "minutes" },
+      { cle: "max_tentatives_code_retrait", titre: "Essais du code de retrait", aide: "Nombre d'essais ratés avant blocage.", unite: "essais" },
+      { cle: "duree_blocage_code_retrait_minutes", titre: "Blocage du code de retrait", aide: "Durée après trop d'essais.", unite: "minutes" },
+    ],
+  },
+  {
+    titre: "Prêts",
+    parametres: [
+      { cle: "mois_regularite_pret", titre: "Régularité demandée", aide: "Les prêts ne sont pas encore disponibles.", unite: "mois" },
+      { cle: "multiplicateur_pret", titre: "Multiplicateur du plafond", aide: "Les prêts ne sont pas encore disponibles.", unite: "fois" },
+    ],
+  },
+];
 
 export const NIVEAUX_SCORE: Record<NiveauScore, string> = {
   en_construction: "En construction",

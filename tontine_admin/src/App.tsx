@@ -5,6 +5,8 @@ import { Connexion } from "./pages/Connexion";
 import { FicheMembre } from "./pages/FicheMembre";
 import { Journal } from "./pages/Journal";
 import { Membres } from "./pages/Membres";
+import { Parametres } from "./pages/Parametres";
+import { Revenus } from "./pages/Revenus";
 import { TableauDeBord } from "./pages/TableauDeBord";
 import { Transactions } from "./pages/Transactions";
 import { useSession } from "./session/contexte";
@@ -23,6 +25,8 @@ export function App() {
         <Route path="membres" element={<Membres />} />
         <Route path="membres/:id" element={<FicheMembre />} />
         <Route path="transactions" element={<Transactions />} />
+        <Route path="revenus" element={<Revenus />} />
+        <Route path="parametres" element={<Parametres />} />
         <Route path="journal" element={<Journal />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

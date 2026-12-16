@@ -1,5 +1,5 @@
 import { Ban, Check, Copy, KeyRound, LockOpen, Play, RectangleEllipsis, UserX } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   useChangerStatut,
   useDebloquer,
@@ -9,6 +9,7 @@ import {
 import type { FicheMembre, Pays } from "../api/types";
 import { formaterDateHeure } from "../utils/format";
 import { Bouton } from "./Bouton";
+import { Confirmation } from "./Confirmation";
 import { Carte, Definitions } from "./Elements";
 import { Fenetre } from "./Fenetre";
 
@@ -98,60 +99,6 @@ interface PropsAction {
   id: number;
   nom: string;
   surFermer: () => void;
-}
-
-/** Fenêtre de confirmation : explication, erreur éventuelle du serveur, deux boutons. */
-function Confirmation({
-  titre,
-  texteAction,
-  danger = false,
-  bloquee = false,
-  enCours,
-  erreur,
-  surConfirmer,
-  surFermer,
-  children,
-}: {
-  titre: string;
-  texteAction: string;
-  danger?: boolean;
-  bloquee?: boolean;
-  enCours: boolean;
-  erreur: Error | null;
-  surConfirmer: () => void;
-  surFermer: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Fenetre titre={titre} surFermer={surFermer} verrouillee={enCours}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          surConfirmer();
-        }}
-      >
-        {children}
-        {erreur && (
-          <p className="message message-erreur" role="alert">
-            {erreur.message}
-          </p>
-        )}
-        <div className="fenetre-boutons">
-          <Bouton onClick={surFermer} disabled={enCours}>
-            Annuler
-          </Bouton>
-          <Bouton
-            type="submit"
-            variante={danger ? "danger" : "principal"}
-            enCours={enCours}
-            disabled={bloquee}
-          >
-            {texteAction}
-          </Bouton>
-        </div>
-      </form>
-    </Fenetre>
-  );
 }
 
 function Debloquer({ id, nom, surFermer }: PropsAction) {

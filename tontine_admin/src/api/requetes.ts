@@ -3,9 +3,12 @@ import { parametres, requete } from "./client";
 import type {
   ActionAdmin,
   FicheMembre,
+  LigneRevenu,
   Membre,
   PageResultat,
+  Parametre,
   Pays,
+  Revenus,
   ScoreMembre,
   StatutMembre,
   TableauDeBord,
@@ -70,6 +73,45 @@ export const useActions = (filtres: Filtres) =>
       ),
     placeholderData: keepPreviousData,
   });
+
+export const useRevenus = (periode: Filtres) =>
+  useQuery({
+    queryKey: ["revenus", periode],
+    queryFn: () => requete<Revenus>(`/admin/revenus${parametres(periode)}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useDetailRevenus = (filtres: Filtres) =>
+  useQuery({
+    queryKey: ["revenus", "detail", filtres],
+    queryFn: () =>
+      requete<PageResultat<LigneRevenu>>(
+        `/admin/revenus/detail${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+export const useParametres = () =>
+  useQuery({
+    queryKey: ["parametres"],
+    queryFn: () => requete<Parametre[]>("/parametres-systeme"),
+  });
+
+export const useModifierParametre = (cle: string) => {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (valeur: string) =>
+      requete<unknown>(`/parametres-systeme/${encodeURIComponent(cle)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ valeur }),
+      }),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["actions"] });
+      // Attendu : la fenêtre se ferme sur une liste déjà à jour.
+      return cache.invalidateQueries({ queryKey: ["parametres"] });
+    },
+  });
+};
 
 /** Action sur un membre : sa fiche, les listes et le journal sont relus ensuite. */
 function useActionMembre<V, R>(action: (valeur: V) => Promise<R>) {

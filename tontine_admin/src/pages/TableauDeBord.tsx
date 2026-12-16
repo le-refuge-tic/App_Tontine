@@ -22,6 +22,8 @@ export function TableauDeBord() {
 
   const d = tableau.data;
   const caisse = Object.entries(d?.caisseApplication ?? {}).sort((a, b) => b[1] - a[1]);
+  // Les fonds de caisse restent dans le solde jusqu'à un retrait total, mais ne sont plus dus.
+  const cotisationsDues = d ? d.soldes.cotisation - d.soldes.fondsVerrouilles : 0;
   const plusGrand = Math.max(1, ...caisse.map(([, v]) => v));
 
   return (
@@ -41,18 +43,23 @@ export function TableauDeBord() {
         <>
           <section className="bandeau" aria-label="Argent des membres">
             <div>
-              <span>Cotisations des membres</span>
-              <strong>{montant(d.soldes.cotisation)}</strong>
+              <span>Total dû aux membres</span>
+              <strong>{montant(cotisationsDues + d.soldes.epargne)}</strong>
             </div>
             <div>
-              <span>Projets des membres</span>
+              <span>Dont cotisations</span>
+              <strong>{montant(cotisationsDues)}</strong>
+            </div>
+            <div>
+              <span>Dont projets</span>
               <strong>{montant(d.soldes.epargne)}</strong>
             </div>
-            <div>
-              <span>Bloqué en garantie</span>
-              <strong>{montant(d.soldes.bloque)}</strong>
-            </div>
           </section>
+          <p className="note">
+            Avant pénalités et retenues éventuelles. Les fonds de caisse ne sont pas compris : ils
+            appartiennent à l'application.
+            {d.soldes.bloque > 0 && ` Dont ${montant(d.soldes.bloque)} bloqués en garantie.`}
+          </p>
 
           <div className="grille-3">
             <Carte titre="Membres">
@@ -83,7 +90,14 @@ export function TableauDeBord() {
               )}
             </Carte>
 
-            <Carte titre="Caisse de l'application">
+            <Carte
+              titre="Caisse de l'application"
+              action={
+                <Link className="lien" to="/revenus">
+                  Détail
+                </Link>
+              }
+            >
               {caisse.length === 0 ? (
                 <p className="texte-doux">Aucun encaissement pour l'instant.</p>
               ) : (

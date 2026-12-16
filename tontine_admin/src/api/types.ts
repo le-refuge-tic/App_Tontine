@@ -67,9 +67,44 @@ export interface Transaction {
 
 export interface TableauDeBord {
   membres: Partial<Record<StatutMembre, number>>;
-  soldes: { cotisation: number; epargne: number; bloque: number };
+  soldes: { cotisation: number; epargne: number; bloque: number; fondsVerrouilles: number };
   caisseApplication: Record<string, number>;
   transactionsEnAttente: { nombre: number; montant: number };
+}
+
+export type TypeRevenu =
+  | "fonds_caisse"
+  | "penalite_cotisation"
+  | "penalite"
+  | "retenue_cotisation"
+  | "retenue_epargne"
+  | "interet";
+
+export interface Revenus {
+  total: number;
+  parType: Partial<Record<TypeRevenu, number>>;
+  /** Du plus ancien au plus récent. `mois` = AAAA-MM. */
+  parMois: { mois: string; total: number }[];
+}
+
+export interface LigneRevenu {
+  id: number;
+  type: TypeRevenu;
+  montant: number;
+  date: string;
+  membre: Pick<Membre, "id" | "nom" | "codePays">;
+}
+
+export type RegleParametre = { nature: "entier"; min: number; max: number } | { nature: "pourcentage" };
+
+export interface Parametre {
+  cle: string;
+  valeur: string;
+  description: string | null;
+  /** Null : texte libre. */
+  regle: RegleParametre | null;
+  /** Aucun code ne lit ce paramètre : lecture seule. */
+  sansEffet: boolean;
 }
 
 export interface Projet {
