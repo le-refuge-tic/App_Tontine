@@ -4,6 +4,15 @@
 
 ---
 
+## Session du 16/12/2026 (suite 4) — reflet de l'accueil plus fréquent (CODÉ, commité)
+
+Demande de Pédro : répétition plus rapide, vitesse de la lumière inchangée.
+- `REFLET_TOUR` (`constants/animations.ts`) : 7 700 → 5 200 ms, donc pause de 4 s → 1,5 s.
+- `tsc`, `lint` → exit 0. **Pas vu sur téléphone.**
+- M. Roland n'a encore répondu à aucune question (dit par Pédro le 16/12).
+
+---
+
 ## Session du 16/12/2026 (suite 3) — site admin : Revenus et Paramètres (CODÉ, commité)
 
 Demande et accord de Pédro. Aucune migration, aucun calcul de dépôt ou retrait modifié.

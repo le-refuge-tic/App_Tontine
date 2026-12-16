@@ -95,7 +95,7 @@ Ne contient aucun secret : ne jamais y en ajouter.
 - Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`
   (pas de `withSpring` / `springify`).
   **Reflet de verre** (accueil seulement, 16/12/2026) : `RefletVerre` + `useHorlogeReflet`,
-  zone du solde → Cotiser → Retirer → pause ; toujours derrière le texte.
+  zone du solde → Cotiser → Retirer → pause (1,5 s) ; toujours derrière le texte.
 - En-tête avec flèche : toujours **fixe**, par `<Ecran entete={<BandeauRetour … />}>`
   (jamais dans le contenu qui défile).
 - Bas d'écran : `Ecran` ajoute toujours la barre de navigation du téléphone
