@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 15/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 16/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -30,6 +30,7 @@ Ne contient aucun secret : ne jamais y en ajouter.
 |---|---|---|
 | Backend | `Tontine_App_Backend` | NestJS, TypeScript strict, TypeORM + PostgreSQL 18, préfixe `/api/v1`, Swagger sur `/api/docs` |
 | Mobile | `tontine_mobile` | Expo Router (SDK 58), React Native, React Query, Reanimated 4 |
+| Site admin | `tontine_admin` | React, Vite, TypeScript, React Query ; hébergement prévu : Vercel |
 
 - Mobile : mode démo avec `EXPO_PUBLIC_MODE_DEMO=true`, mode réel sinon.
   `EXPO_PUBLIC_API_URL=http://<IP du PC>:3000/api/v1` (IP actuelle : `ipconfig`).
@@ -223,7 +224,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   Pédro en parle avec M. Roland.
 
 ### Nouvelles demandes de l'équipe de M. Roland (reçues le 12/12/2026) — état au 15/12/2026
-**Codés : 1, 2, 4, 5, 6, 7, 8. Pas codés : 3, 9, 10, 11.**
+**Codés : 1, 2, 4, 5, 6, 7, 8 et le lot 1 du 11. Pas codés : 3, 9, 10, reste du 11.**
 Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 1. Amélioration de l'interface. → **CODÉ** (nouveau design, 15/12) ; quelques écrans
    à vérifier sur téléphone.
@@ -255,7 +256,8 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
    comptes et fiche détaillée (score, transactions, groupes), historique complet des
    transactions, alerte **avant** les gros décaissements (≥ 500 000 F « par exemple »,
-   à décider). → **PAS CODÉ**, plan proposé dans `PASSATION.md`, accord attendu.
+   à décider). → **Lot 1 CODÉ** (16/12, voir « Site administrateur ») ; alerte sur les
+   gros retraits (lot 2) et groupes (lot 3) **PAS CODÉS**.
 Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 (backend + mobile, voir « Cotisation » plus haut).
 
@@ -376,6 +378,23 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   téléphone : `utils/preferencesAffichage.ts` (soldes masqués, vibrations).
 - Remis à plus tard par Pédro : contact d'aide, verrouillage par empreinte.
 
+### Site administrateur, lot 1 — CODÉ (16/12/2026, commité, vu par Pédro, pas encore sur Vercel)
+- Pages : connexion, tableau de bord, membres, fiche (soldes, cycle, projets, score,
+  transactions, actions du support), transactions, journal. Suppressions, pays et
+  paramètres restent dans Swagger.
+- **Session** : `POST /admin/auth/connexion`, `/rafraichir`, `/deconnexion`
+  (`auth-admin.controller.ts`). Jeton de rafraîchissement **uniquement** dans un cookie
+  `HttpOnly; Secure; SameSite=Strict` (8 h sans activité), jeton d'accès en mémoire.
+  Ne jamais les mettre dans `localStorage`. Compte non admin → 403.
+- Le site appelle `/api/v1` sur **sa propre adresse**, relayé vers Render
+  (`vercel.json`, ou Vite en local) : sinon le cookie serait refusé. Un jeton ne sert
+  qu'une fois : renouvellement unique, même entre onglets (`api/client.ts`).
+- Nouveau côté serveur : `GET /admin/actions` (journal), filtre `membreId` sur
+  `GET /admin/transactions`, `avancementCycle` dans la fiche. Aucune migration.
+- Design : palette de l'app (variables CSS de `src/styles.css`) ; un seul bouton orange
+  par écran ; aucun symbole de devise en dur. Libellés : `constants/libelles.ts`.
+- Manque encore : double authentification (à faire avec l'OTP).
+
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
   rappels d'un cycle attendent le premier passage (hh:05) serveur réveillé.
@@ -423,8 +442,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **499 tests**, 27 suites (`npm test`) + **23 tests
-  d'intégrité** (`npm run test:integrite`), 15/12/2026.
+- Dernier compte : **508 tests**, 28 suites (`npm test`, 16/12/2026) + **23 tests
+  d'intégrité** (`npm run test:integrite`, 15/12/2026).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -487,8 +506,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
 4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
    `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
-5. **Site administrateur** (section 4, point 11) : lot 1 prêt à démarrer, accord de
-   Pédro attendu.
+5. **Site administrateur** : lot 1 codé et commité ; à mettre en ligne sur Vercel
+   (`tontine_admin/README.md`). Lot 2 : réponses de M. Roland attendues.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 

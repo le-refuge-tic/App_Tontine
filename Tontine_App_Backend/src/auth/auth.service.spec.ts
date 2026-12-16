@@ -378,6 +378,39 @@ describe('AuthService', () => {
       );
     });
 
+    it('refuse un membre quand le rôle admin est exigé, sans ouvrir de session', async () => {
+      const membre = await fabriqueMembre({ passwordBrut: 'Password1' });
+      membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
+
+      await expect(
+        service.seConnecter(
+          { phone: '97000000', password: 'Password1' },
+          { roleExige: Role.ADMIN },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(jetonServiceMock.creer).not.toHaveBeenCalled();
+    });
+
+    it('applique la durée de session demandée (admin : 8 h)', async () => {
+      const membre = await fabriqueMembre({
+        passwordBrut: 'Password1',
+        role: Role.ADMIN,
+      });
+      membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
+      const dureeMs = 8 * 60 * 60 * 1000;
+
+      await service.seConnecter(
+        { phone: '97000000', password: 'Password1' },
+        { roleExige: Role.ADMIN, dureeMs },
+      );
+
+      const [, , expireLe] = (jetonServiceMock.creer as jest.Mock).mock
+        .calls[0] as [number, string, Date];
+      const ecart = expireLe.getTime() - Date.now();
+      expect(ecart).toBeGreaterThan(dureeMs - 10_000);
+      expect(ecart).toBeLessThanOrEqual(dureeMs);
+    });
+
     it('renvoie "Identifiants invalides" si le password est incorrect', async () => {
       const membre = await fabriqueMembre({ passwordBrut: 'CorrectPass1' });
       membreRepoMock.createQueryBuilder.mockReturnValue(qb(membre));
@@ -500,6 +533,20 @@ describe('AuthService', () => {
       );
       expect(jetonServiceMock.creer).toHaveBeenCalledTimes(1);
       expect(result.accessToken).toBe('access.token.mock');
+    });
+
+    it("refuse le jeton d'un membre quand le rôle admin est exigé", async () => {
+      const jeton = Object.assign(new JetonRafraichissement(), {
+        membre: await fabriqueMembre(),
+        expireLe: new Date(Date.now() + 1_000_000),
+        revoqueLe: null,
+      });
+      (jetonServiceMock.trouverActif as jest.Mock).mockResolvedValue(jeton);
+
+      await expect(
+        service.rafraichir('jeton-membre', { roleExige: Role.ADMIN }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(jetonServiceMock.creer).not.toHaveBeenCalled();
     });
 
     it('révoque toute la famille si un jeton révoqué est présenté (détection de vol)', async () => {

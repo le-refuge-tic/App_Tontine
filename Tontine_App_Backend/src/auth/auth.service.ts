@@ -46,6 +46,14 @@ export interface TokenPair {
   refreshToken: string;
 }
 
+/** Réglages d'une session particulière (ex. site administrateur). */
+export interface OptionsSession {
+  /** Seul ce rôle peut ouvrir ou prolonger la session. */
+  roleExige?: Role;
+  /** Durée du jeton de rafraîchissement (défaut : `jwt.refreshExpiresInDays`). */
+  dureeMs?: number;
+}
+
 export interface ConnexionResult extends TokenPair {
   membre: Membre;
 }
@@ -208,7 +216,10 @@ export class AuthService {
    * Message d'erreur UNIQUE et générique quelle que soit la raison de l'échec
    * (phone inconnu vs mauvais password).
    */
-  async seConnecter(dto: ConnexionDto): Promise<ConnexionResult> {
+  async seConnecter(
+    dto: ConnexionDto,
+    options: OptionsSession = {},
+  ): Promise<ConnexionResult> {
     // Pays fermé aux inscriptions : ses membres existants doivent pouvoir se
     // connecter, d'où `trouver` (et non `trouverActif`).
     const pays = await this.paysService.trouver(
@@ -250,13 +261,19 @@ export class AuthService {
       throw new UnauthorizedException('Compte clôturé.');
     }
 
+    if (options.roleExige && membre.role !== options.roleExige) {
+      throw new ForbiddenException(
+        "Accès réservé à l'administration : ce compte n'est pas autorisé.",
+      );
+    }
+
     // Connexion réussie : réinitialise le compteur
     await this.membreRepo.update(membre.id, {
       tentativesConnexionEchouees: 0,
       connexionBloqueeJusqua: null,
     });
 
-    const tokens = await this.emettrePaire(membre);
+    const tokens = await this.emettrePaire(membre, options.dureeMs);
     return { membre, ...tokens };
   }
 
@@ -270,7 +287,10 @@ export class AuthService {
    * - Un nouveau couple est émis.
    * - Si l'ancien était déjà révoqué → détection de vol → révocation totale.
    */
-  async rafraichir(refreshTokenBrut: string): Promise<TokenPair> {
+  async rafraichir(
+    refreshTokenBrut: string,
+    options: OptionsSession = {},
+  ): Promise<TokenPair> {
     const jeton = await this.jetonService.trouverActif(refreshTokenBrut);
 
     if (!jeton) {
@@ -301,9 +321,13 @@ export class AuthService {
       throw new UnauthorizedException('Compte inactif.');
     }
 
+    if (options.roleExige && membre.role !== options.roleExige) {
+      throw new UnauthorizedException("Accès réservé à l'administration.");
+    }
+
     // Rotation : révoque l'ancien, émet un nouveau
     await this.jetonService.revoquer(refreshTokenBrut);
-    return this.emettrePaire(membre);
+    return this.emettrePaire(membre, options.dureeMs);
   }
 
   // ─────────────────────────────────────────────
@@ -476,7 +500,10 @@ export class AuthService {
   // ─────────────────────────────────────────────
 
   /** Émet un access token + refresh token et persiste le refresh en base. */
-  private async emettrePaire(membre: Membre): Promise<TokenPair> {
+  private async emettrePaire(
+    membre: Membre,
+    dureeMs?: number,
+  ): Promise<TokenPair> {
     const payload: JwtPayload = { sub: membre.id, role: membre.role };
 
     const accessExpires =
@@ -489,7 +516,9 @@ export class AuthService {
     const refreshDays =
       this.config.get<number>('jwt.refreshExpiresInDays') ?? 30;
     const refreshToken = crypto.randomBytes(48).toString('hex');
-    const expireLe = new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000);
+    const expireLe = new Date(
+      Date.now() + (dureeMs ?? refreshDays * 24 * 60 * 60 * 1000),
+    );
 
     await this.jetonService.creer(membre.id, refreshToken, expireLe);
 

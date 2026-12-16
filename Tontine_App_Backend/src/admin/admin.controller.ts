@@ -20,6 +20,7 @@ import { AdminService } from './admin.service';
 import { SuppressionsAdminService } from './suppressions-admin.service';
 import {
   ChangerStatutMembreDto,
+  RechercheActionsDto,
   RechercheMembresDto,
   RechercheTransactionsDto,
 } from './dto/admin.dto';
@@ -117,11 +118,21 @@ export class AdminController {
   }
 
   @ApiOperation({
-    summary: 'Liste paginée des transactions (filtres statut, type, période).',
+    summary:
+      'Liste paginée des transactions (filtres membre, statut, type, période).',
   })
   @Get('transactions')
   listerTransactions(@Query() filtres: RechercheTransactionsDto) {
     return this.admin.listerTransactions(filtres);
+  }
+
+  @ApiOperation({
+    summary:
+      'Journal des actions d’administration (filtres membre, action, période).',
+  })
+  @Get('actions')
+  listerActions(@Query() filtres: RechercheActionsDto) {
+    return this.admin.listerActions(filtres);
   }
 
   // ── Suppressions (journalisées, jamais sur des données payées) ──────────

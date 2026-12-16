@@ -14,11 +14,13 @@ import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Epargne } from '../epargne/entities/epargne.entity';
 import { Cycle } from '../cycle/entities/cycle.entity';
+import { JourCotisation } from '../jour-cotisation/entities/jour-cotisation.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 import { JetonRafraichissementService } from '../jeton-rafraichissement/jeton-rafraichissement.service';
 import {
   Role,
   StatutCycle,
+  StatutJourCotisation,
   StatutMembre,
   StatutTransaction,
 } from '../common/enums';
@@ -26,6 +28,7 @@ import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
 import {
   ChangerStatutMembreDto,
   PageResultat,
+  RechercheActionsDto,
   RechercheMembresDto,
   RechercheTransactionsDto,
 } from './dto/admin.dto';
@@ -49,6 +52,8 @@ export interface FicheMembreAdmin {
   membre: Membre;
   portefeuille: Portefeuille | null;
   cycleEnCours: Cycle | null;
+  /** Jours payés du cycle en cours (coefficients compris, sur 31). Null sans cycle. */
+  avancementCycle: { joursPayes: number; joursTotal: number } | null;
   projets: Epargne[];
   dernieresTransactions: Transaction[];
   blocage: {
@@ -201,6 +206,10 @@ export class AdminService {
           .getMany(),
         this.txRepo
           .createQueryBuilder('tx')
+          .leftJoin('tx.epargne', 'e')
+          .addSelect(['e.id', 'e.nom'])
+          .leftJoin('tx.moyenPaiement', 'mp')
+          .addSelect(['mp.id', 'mp.libelle'])
           .where('tx.membre_id = :id', { id })
           .orderBy('tx.dateOperation', 'DESC')
           .take(NB_TRANSACTIONS_FICHE)
@@ -211,6 +220,9 @@ export class AdminService {
       membre: membreSansSecret as Membre,
       portefeuille,
       cycleEnCours,
+      avancementCycle: cycleEnCours
+        ? await this.avancement(manager, cycleEnCours.id)
+        : null,
       projets,
       dernieresTransactions,
       blocage: {
@@ -229,14 +241,51 @@ export class AdminService {
     const qb = this.txRepo
       .createQueryBuilder('tx')
       .leftJoin('tx.membre', 'm')
-      .addSelect(['m.id', 'm.nom', 'm.phone'])
-      .orderBy('tx.dateOperation', 'DESC');
+      .addSelect(['m.id', 'm.nom', 'm.phone', 'm.codePays'])
+      .leftJoin('tx.epargne', 'e')
+      .addSelect(['e.id', 'e.nom'])
+      .leftJoin('tx.moyenPaiement', 'mp')
+      .addSelect(['mp.id', 'mp.libelle'])
+      .orderBy('tx.dateOperation', 'DESC')
+      .addOrderBy('tx.id', 'DESC');
+    if (f.membreId) {
+      qb.andWhere('tx.membre_id = :membreId', { membreId: f.membreId });
+    }
     if (f.statut) qb.andWhere('tx.statut = :statut', { statut: f.statut });
     if (f.type) qb.andWhere('tx.type = :type', { type: f.type });
     if (f.du) qb.andWhere('tx.dateOperation >= :du', { du: f.du });
     // `au` inclus : jusqu'au lendemain exclu.
     if (f.au)
       qb.andWhere(`tx.dateOperation < (:au::date + INTERVAL '1 day')`, {
+        au: f.au,
+      });
+    const [elements, total] = await qb
+      .skip((f.page - 1) * f.limite)
+      .take(f.limite)
+      .getManyAndCount();
+    return { elements, total, page: f.page, limite: f.limite };
+  }
+
+  /** Journal des actions d'administration, la plus récente d'abord. */
+  async listerActions(
+    f: RechercheActionsDto,
+  ): Promise<PageResultat<ActionAdmin>> {
+    const qb = this.membreRepo.manager
+      .getRepository(ActionAdmin)
+      .createQueryBuilder('a')
+      .leftJoin('a.admin', 'adm')
+      .addSelect(['adm.id', 'adm.nom'])
+      .leftJoin('a.membreCible', 'm')
+      .addSelect(['m.id', 'm.nom', 'm.phone'])
+      .orderBy('a.dateAction', 'DESC')
+      .addOrderBy('a.id', 'DESC');
+    if (f.membreId) {
+      qb.andWhere('a.membre_cible_id = :membreId', { membreId: f.membreId });
+    }
+    if (f.action) qb.andWhere('a.action = :action', { action: f.action });
+    if (f.du) qb.andWhere('a.dateAction >= :du', { du: f.du });
+    if (f.au)
+      qb.andWhere(`a.dateAction < (:au::date + INTERVAL '1 day')`, {
         au: f.au,
       });
     const [elements, total] = await qb
@@ -371,6 +420,30 @@ export class AdminService {
   }
 
   // ── Outils internes ──────────────────────────────────────────────────────
+
+  private async avancement(
+    manager: EntityManager,
+    cycleId: number,
+  ): Promise<{ joursPayes: number; joursTotal: number }> {
+    const ligne = await manager
+      .getRepository(JourCotisation)
+      .createQueryBuilder('j')
+      .select('COALESCE(SUM(j.coefficient), 0)', 'total')
+      .addSelect(
+        'COALESCE(SUM(CASE WHEN j.statut IN (:...payes) THEN j.coefficient ELSE 0 END), 0)',
+        'payes',
+      )
+      .where('j.cycle_id = :cycleId', { cycleId })
+      .setParameter('payes', [
+        StatutJourCotisation.PAYE,
+        StatutJourCotisation.RATTRAPE,
+      ])
+      .getRawOne<{ total: string; payes: string }>();
+    return {
+      joursPayes: Number(ligne?.payes ?? 0),
+      joursTotal: Number(ligne?.total ?? 0),
+    };
+  }
 
   /** Charge le membre visé. Refuse d'agir sur un compte admin (sauf déblocage). */
   private async chargerCible(

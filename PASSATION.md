@@ -4,7 +4,45 @@
 
 ---
 
-## Session du 15/12/2026 (suite 3) — interface administrateur web (PLAN PROPOSÉ, rien codé)
+## Session du 16/12/2026 — site administrateur, lot 1 (CODÉ, commité)
+
+Accord de Pédro le 16/12. Description et règles : `CLAUDE.md`, « Site administrateur ».
+Mode d'emploi et mise en ligne : `tontine_admin/README.md`.
+
+### Décisions
+- Pédro : cookie httpOnly et hébergement **Vercel**.
+  ⚠️ **Changement de plan** : remplacent `sessionStorage` et le site statique Render.
+- `CORS_ORIGIN` sur Render = adresse Vercel. Le site marche sans (relais), mais cela
+  empêche d'autres sites web d'appeler l'API depuis un navigateur.
+
+### Vérifications (sorties réelles)
+- Backend : `npm test` → 28 suites, **508 tests passés** ; `eslint src test` et
+  `tsc -p tsconfig.build.json --noEmit` → exit 0. `test:integrite` non relancé
+  (`transaction.service.ts` inchangé).
+- Site : `npm run lint` → 0 erreur ; `npm test` → **10 passés** ; `npm run build` → OK.
+- Parcours complet dans Chromium, sur une base PostgreSQL jetable et avec la CSP de
+  `vercel.json` : mauvais mot de passe, connexion, rechargement, recherche, déblocage,
+  mot de passe temporaire, clôture refusée (solde), suspension, filtres, deux onglets,
+  déconnexion. Vu en largeur ordinateur, tablette et téléphone : rien ne déborde.
+- **Pas testé** : Vercel (relais et en-têtes), Safari, données réelles.
+
+### À vérifier
+1. Offre gratuite de Vercel : usage **non commercial** seulement, et dépôt d'une
+   organisation GitHub peut-être refusé. À régler avant la production.
+2. Limite de requêtes par adresse IP : `main.ts` ne règle pas `trust proxy`. Derrière
+   Render, tous les utilisateurs partagent **peut-être** la même limite (60 par minute, 10 pour
+   la connexion). Existait avant le site ; à contrôler, rien changé.
+3. Filtres de dates : jours comptés à l'heure de la base, pas à celle du Bénin ; décalage
+   possible d'une heure autour de minuit (déjà le cas avant).
+
+### Par où reprendre
+1. Fait : Pédro a vu le site (« bien pour un début »), commit et push sur `main`.
+2. Attendre la fin du déploiement de Render (aucune migration), puis mettre le site sur Vercel, puis régler `CORS_ORIGIN`.
+3. Questions à M. Roland pour le lot 2 (session ci-dessous).
+
+---
+
+## Session du 15/12/2026 (suite 3) — interface administrateur web (plan ; lot 1 codé le 16/12)
 
 Demande : `CLAUDE.md`, section 4, point 11. **Accord de Pédro attendu.**
 - Existe déjà (`src/admin/`) : tableau de bord, liste et fiche des membres,

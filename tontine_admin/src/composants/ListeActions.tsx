@@ -1,0 +1,75 @@
+import { Link } from "react-router-dom";
+import type { ActionAdmin } from "../api/types";
+import { ACTIONS, STATUTS_MEMBRE } from "../constants/libelles";
+import { formaterDateHeure } from "../utils/format";
+
+const estObjet = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function enTexte(valeur: unknown): string {
+  if (valeur === null || valeur === undefined || valeur === "") return "vide";
+  if (valeur === true) return "oui";
+  if (valeur === false) return "non";
+  return typeof valeur === "object" ? JSON.stringify(valeur) : String(valeur);
+}
+
+const statutEnClair = (v: unknown) =>
+  STATUTS_MEMBRE[v as keyof typeof STATUTS_MEMBRE] ?? enTexte(v);
+
+/** Détails du journal en phrases courtes (statut, avant → après, ou copie supprimée). */
+function detailsEnClair({ action, details }: ActionAdmin): string[] {
+  if (!details) return [];
+  if (action === "changer_statut") {
+    const lignes = [`${statutEnClair(details.ancien)} → ${statutEnClair(details.nouveau)}`];
+    if (details.motif) lignes.push(`Motif : ${enTexte(details.motif)}`);
+    return lignes;
+  }
+  if (estObjet(details.apres)) {
+    const avant = estObjet(details.avant) ? details.avant : null;
+    return Object.entries(details.apres)
+      .filter(([cle, valeur]) => enTexte(avant?.[cle]) !== enTexte(valeur))
+      .map(([cle, valeur]) =>
+        avant ? `${cle} : ${enTexte(avant[cle])} → ${enTexte(valeur)}` : `${cle} : ${enTexte(valeur)}`,
+      );
+  }
+  return Object.entries(details).map(([cle, valeur]) => `${cle} : ${enTexte(valeur)}`);
+}
+
+export function ListeActions({
+  actions,
+  avecMembre = true,
+}: {
+  actions: ActionAdmin[];
+  avecMembre?: boolean;
+}) {
+  return (
+    <ol className="journal">
+      {actions.map((a) => (
+        <li key={a.id}>
+          <div>
+            <strong>{ACTIONS[a.action] ?? a.action}</strong>
+            {avecMembre && a.membreCible && (
+              <>
+                {" pour "}
+                <Link to={`/membres/${a.membreCible.id}`}>{a.membreCible.nom}</Link>
+              </>
+            )}
+            {a.entite && (
+              <span className="texte-doux">
+                {" "}
+                ({a.entite.replaceAll("_", " ")} {a.entiteId})
+              </span>
+            )}
+            {detailsEnClair(a).map((ligne) => (
+              <p key={ligne}>{ligne}</p>
+            ))}
+          </div>
+          <span className="journal-date">
+            {formaterDateHeure(a.dateAction)}
+            <small>par {a.admin?.nom ?? "inconnu"}</small>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}

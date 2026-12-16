@@ -1,0 +1,123 @@
+/** Formes des réponses du serveur utilisées par le site. */
+export type StatutMembre = "actif" | "suspendu" | "cloture";
+export type StatutTransaction = "en_attente" | "reussi" | "echoue" | "annule";
+export type TypeTransaction = "depot" | "retrait";
+export type NiveauScore =
+  | "en_construction"
+  | "indisponible"
+  | "a_construire"
+  | "correct"
+  | "fiable"
+  | "tres_fiable";
+export type CritereScore = "regularite" | "cycles_boucles" | "retraits" | "anciennete" | "projets";
+export type TypeAction =
+  | "debloquer"
+  | "reinitialiser_mot_de_passe"
+  | "reinitialiser_code_retrait"
+  | "changer_statut"
+  | "supprimer"
+  | "modifier_pays"
+  | "creer_parametre"
+  | "modifier_parametre";
+
+export interface PageResultat<T> {
+  elements: T[];
+  total: number;
+  page: number;
+  limite: number;
+}
+
+export interface Pays {
+  code: string;
+  nom: string;
+  indicatif: string;
+  longueurNumero: number;
+  fuseau: string;
+  symboleDevise: string;
+  actif: boolean;
+}
+
+export interface Membre {
+  id: number;
+  nom: string;
+  phone: string;
+  role: "membre" | "admin";
+  statut: StatutMembre;
+  dateInscription: string;
+  codePays: string;
+}
+
+export interface Transaction {
+  id: number;
+  type: TypeTransaction;
+  montant: number;
+  fraisFedapay: number;
+  referenceUnique: string;
+  idFedapay: string | null;
+  statut: StatutTransaction;
+  estRetraitTotal: boolean;
+  montantRetenu: number;
+  tauxRetenue: number | null;
+  estAnticipe: boolean | null;
+  dateOperation: string;
+  membre?: Pick<Membre, "id" | "nom" | "phone" | "codePays">;
+  epargne?: { id: number; nom: string } | null;
+  moyenPaiement?: { id: number; libelle: string } | null;
+}
+
+export interface TableauDeBord {
+  membres: Partial<Record<StatutMembre, number>>;
+  soldes: { cotisation: number; epargne: number; bloque: number };
+  caisseApplication: Record<string, number>;
+  transactionsEnAttente: { nombre: number; montant: number };
+}
+
+export interface Projet {
+  id: number;
+  nom: string;
+  montant: number;
+  objectifMontant: number;
+  objectifAtteintLe: string | null;
+  statut: "active" | "retiree" | "cloturee";
+}
+
+export interface FicheMembre {
+  membre: Membre;
+  portefeuille: { soldeCotisation: number; soldeEpargne: number; soldeBloque: number } | null;
+  cycleEnCours: {
+    id: number;
+    numero: number;
+    miseBase: number;
+    dateDebut: string;
+    dateFin: string;
+  } | null;
+  avancementCycle: { joursPayes: number; joursTotal: number } | null;
+  projets: Projet[];
+  blocage: {
+    tentativesConnexionEchouees: number;
+    connexionBloqueeJusqua: string | null;
+    tentativesCodeRetraitEchouees: number;
+    codeRetraitBloqueJusqua: string | null;
+    codeRetraitDefini: boolean;
+  };
+}
+
+export interface ScoreMembre {
+  actuel: {
+    score: number | null;
+    niveau: NiveauScore;
+    criteres: { cle: CritereScore; points: number; maximum: number }[];
+  };
+  historique: { date: string; score: number | null; niveau: NiveauScore }[];
+}
+
+export interface ActionAdmin {
+  id: number;
+  action: TypeAction;
+  entite: string | null;
+  entiteId: string | null;
+  details: Record<string, unknown> | null;
+  dateAction: string;
+  admin: { id: number; nom: string } | null;
+  membreCible: { id: number; nom: string; phone: string } | null;
+}

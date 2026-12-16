@@ -1,0 +1,127 @@
+import { ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { usePays, useTableauDeBord, useTransactions } from "../api/requetes";
+import type { StatutMembre } from "../api/types";
+import { Carte, Entete, Erreur, Squelette, Vide } from "../composants/Elements";
+import { ListeTransactions } from "../composants/ListeTransactions";
+import { SOURCES_CAISSE } from "../constants/libelles";
+import { formaterMontant, formaterNombre, symboleCommun } from "../utils/format";
+
+const LIGNES_MEMBRES: { statut: StatutMembre; titre: string }[] = [
+  { statut: "actif", titre: "Actifs" },
+  { statut: "suspendu", titre: "Suspendus" },
+  { statut: "cloture", titre: "Clôturés" },
+];
+
+export function TableauDeBord() {
+  const tableau = useTableauDeBord();
+  const recentes = useTransactions({ limite: 6 });
+  const { data: pays } = usePays();
+  const symbole = symboleCommun(pays);
+  const montant = (v: number) => formaterMontant(v, symbole);
+
+  const d = tableau.data;
+  const caisse = Object.entries(d?.caisseApplication ?? {}).sort((a, b) => b[1] - a[1]);
+  const plusGrand = Math.max(1, ...caisse.map(([, v]) => v));
+
+  return (
+    <>
+      <Entete titre="Tableau de bord" />
+      {tableau.isError && (
+        <Carte>
+          <Erreur erreur={tableau.error} surReessayer={() => void tableau.refetch()} />
+        </Carte>
+      )}
+      {tableau.isPending && (
+        <Carte>
+          <Squelette lignes={4} />
+        </Carte>
+      )}
+      {d && (
+        <>
+          <section className="bandeau" aria-label="Argent des membres">
+            <div>
+              <span>Cotisations des membres</span>
+              <strong>{montant(d.soldes.cotisation)}</strong>
+            </div>
+            <div>
+              <span>Projets des membres</span>
+              <strong>{montant(d.soldes.epargne)}</strong>
+            </div>
+            <div>
+              <span>Bloqué en garantie</span>
+              <strong>{montant(d.soldes.bloque)}</strong>
+            </div>
+          </section>
+
+          <div className="grille-3">
+            <Carte titre="Membres">
+              <ul className="liste-liens">
+                {LIGNES_MEMBRES.map(({ statut, titre }) => (
+                  <li key={statut}>
+                    <Link to={`/membres?statut=${statut}`}>
+                      <span>{titre}</span>
+                      <strong>{formaterNombre(d.membres[statut] ?? 0)}</strong>
+                      <ChevronRight size={17} aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Carte>
+
+            <Carte titre="Transactions en attente">
+              <p className="chiffre">{formaterNombre(d.transactionsEnAttente.nombre)}</p>
+              <p className="texte-doux">
+                {d.transactionsEnAttente.nombre === 0
+                  ? "Rien à surveiller."
+                  : `Pour ${montant(d.transactionsEnAttente.montant)} au total.`}
+              </p>
+              {d.transactionsEnAttente.nombre > 0 && (
+                <Link className="lien" to="/transactions?statut=en_attente">
+                  Voir ces transactions
+                </Link>
+              )}
+            </Carte>
+
+            <Carte titre="Caisse de l'application">
+              {caisse.length === 0 ? (
+                <p className="texte-doux">Aucun encaissement pour l'instant.</p>
+              ) : (
+                <ul className="barres">
+                  {caisse.map(([source, total]) => (
+                    <li key={source}>
+                      <span>{SOURCES_CAISSE[source] ?? source}</span>
+                      <strong>{montant(total)}</strong>
+                      <span className="rail" aria-hidden>
+                        <span style={{ width: `${(total / plusGrand) * 100}%` }} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Carte>
+          </div>
+        </>
+      )}
+
+      <Carte
+        titre="Dernières transactions"
+        action={
+          <Link className="lien" to="/transactions">
+            Tout voir
+          </Link>
+        }
+      >
+        {recentes.isPending ? (
+          <Squelette />
+        ) : recentes.isError ? (
+          <Erreur erreur={recentes.error} surReessayer={() => void recentes.refetch()} />
+        ) : recentes.data.elements.length === 0 ? (
+          <Vide texte="Aucune transaction pour l'instant." />
+        ) : (
+          <ListeTransactions transactions={recentes.data.elements} />
+        )}
+      </Carte>
+    </>
+  );
+}

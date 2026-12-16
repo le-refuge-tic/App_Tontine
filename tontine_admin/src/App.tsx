@@ -1,0 +1,31 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Attente } from "./composants/Attente";
+import { MiseEnPage } from "./composants/MiseEnPage";
+import { Connexion } from "./pages/Connexion";
+import { FicheMembre } from "./pages/FicheMembre";
+import { Journal } from "./pages/Journal";
+import { Membres } from "./pages/Membres";
+import { TableauDeBord } from "./pages/TableauDeBord";
+import { Transactions } from "./pages/Transactions";
+import { useSession } from "./session/contexte";
+
+export function App() {
+  const { etat, reessayer } = useSession();
+
+  if (etat.etape === "chargement") return <Attente />;
+  if (etat.etape === "injoignable") return <Attente surReessayer={reessayer} />;
+  if (etat.etape === "deconnecte") return <Connexion message={etat.message} />;
+
+  return (
+    <Routes>
+      <Route element={<MiseEnPage admin={etat.admin} />}>
+        <Route index element={<TableauDeBord />} />
+        <Route path="membres" element={<Membres />} />
+        <Route path="membres/:id" element={<FicheMembre />} />
+        <Route path="transactions" element={<Transactions />} />
+        <Route path="journal" element={<Journal />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -15,6 +15,7 @@ import {
   StatutTransaction,
   TypeTransaction,
 } from '../../common/enums';
+import { TypeActionAdmin } from '../entities/action-admin.entity';
 
 /** Taille de page par défaut et maximale des listes admin. */
 export const LIMITE_PAR_DEFAUT = 20;
@@ -52,8 +53,15 @@ export class RechercheMembresDto extends PaginationDto {
   statut?: StatutMembre;
 }
 
-/** `GET /admin/transactions` : filtres de statut, type et période (AAAA-MM-JJ). */
+/** `GET /admin/transactions` : filtres de membre, statut, type et période (AAAA-MM-JJ). */
 export class RechercheTransactionsDto extends PaginationDto {
+  @ApiPropertyOptional({ description: "Transactions d'un seul membre." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  membreId?: number;
+
   @ApiPropertyOptional({ enum: StatutTransaction })
   @IsOptional()
   @IsEnum(StatutTransaction)
@@ -63,6 +71,31 @@ export class RechercheTransactionsDto extends PaginationDto {
   @IsOptional()
   @IsEnum(TypeTransaction)
   type?: TypeTransaction;
+
+  @ApiPropertyOptional({ description: 'Date de début incluse (AAAA-MM-JJ).' })
+  @IsOptional()
+  @IsDateString()
+  du?: string;
+
+  @ApiPropertyOptional({ description: 'Date de fin incluse (AAAA-MM-JJ).' })
+  @IsOptional()
+  @IsDateString()
+  au?: string;
+}
+
+/** `GET /admin/actions` : journal, filtres de membre, d'action et de période. */
+export class RechercheActionsDto extends PaginationDto {
+  @ApiPropertyOptional({ description: 'Actions sur un seul membre.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  membreId?: number;
+
+  @ApiPropertyOptional({ enum: TypeActionAdmin })
+  @IsOptional()
+  @IsEnum(TypeActionAdmin)
+  action?: TypeActionAdmin;
 
   @ApiPropertyOptional({ description: 'Date de début incluse (AAAA-MM-JJ).' })
   @IsOptional()
