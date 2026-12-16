@@ -382,7 +382,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   téléphone : `utils/preferencesAffichage.ts` (soldes masqués, vibrations).
 - Remis à plus tard par Pédro : contact d'aide, verrouillage par empreinte.
 
-### Site administrateur, lot 1 — CODÉ (16/12/2026, commité, vu par Pédro, pas encore sur Vercel)
+### Site administrateur, lot 1 — CODÉ (16/12/2026, commité, **en ligne sur Vercel**)
 - Pages : connexion, tableau de bord, membres, fiche (soldes, cycle, projets, score,
   transactions, actions du support), transactions, journal. Suppressions, pays et
   paramètres restent dans Swagger.
@@ -510,7 +510,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
    Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
 4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
    `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
-5. **Site administrateur** : lot 1 codé et commité ; à mettre en ligne sur Vercel
+5. **Site administrateur** : lot 1 en ligne sur Vercel ; reste `CORS_ORIGIN` sur Render
    (`tontine_admin/README.md`). Lot 2 : réponses de M. Roland attendues.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).

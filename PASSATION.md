@@ -4,7 +4,7 @@
 
 ---
 
-## Session du 16/12/2026 (suite 2) — reflet de verre sur l'accueil (CODÉ, non commité)
+## Session du 16/12/2026 (suite 2) — reflet de verre sur l'accueil (CODÉ, commité `5118a59`)
 
 Demande de Pédro (« essaie et on verra ») : lumière qui glisse comme sur une vitre au soleil.
 - Ordre : zone bleu nuit (1,3 s) → Cotiser (0,9 s) → Retirer (0,9 s) → pause (4 s).
@@ -18,7 +18,7 @@ Demande de Pédro (« essaie et on verra ») : lumière qui glisse comme sur une
 
 ---
 
-## Session du 16/12/2026 (suite) — texte blanc sur les boutons orange (CODÉ, non commité)
+## Session du 16/12/2026 (suite) — texte blanc sur les boutons orange (CODÉ, commité `5118a59`)
 
 Demande de Pédro, palette acceptée. ⚠️ **Changement de plan** : remplace la règle
 « jamais de blanc sur l'orange ».
@@ -29,7 +29,10 @@ Demande de Pédro, palette acceptée. ⚠️ **Changement de plan** : remplace l
   bleu nuit. Site : icône du menu actif en blanc.
 - Vérifications : mobile `tsc` et `lint` → exit 0 ; site `lint`, `test` (10 passés) et
   `build` → OK. **Pas encore vu sur téléphone.**
-- Mise en ligne du site sur Vercel : remise à plus tard par Pédro.
+- **Site admin en ligne sur Vercel** (16/12, fait par Pédro) : la connexion marche. Aucune
+  variable à régler : `vercel.json` relaie `/api/v1` vers Render. `API_CIBLE` (`.env`) ne
+  sert qu'à `npm run dev`. Reste : `CORS_ORIGIN` sur Render (état non confirmé), et
+  vérifier que la session tient après un rechargement de la page.
 
 ---
 
@@ -53,7 +56,7 @@ Mode d'emploi et mise en ligne : `tontine_admin/README.md`.
   `vercel.json` : mauvais mot de passe, connexion, rechargement, recherche, déblocage,
   mot de passe temporaire, clôture refusée (solde), suspension, filtres, deux onglets,
   déconnexion. Vu en largeur ordinateur, tablette et téléphone : rien ne déborde.
-- **Pas testé** : Vercel (relais et en-têtes), Safari, données réelles.
+- **Pas testé** : Safari, données réelles. Vercel : connexion testée ensuite par Pédro (OK).
 
 ### À vérifier
 1. Offre gratuite de Vercel : usage **non commercial** seulement, et dépôt d'une
@@ -66,7 +69,7 @@ Mode d'emploi et mise en ligne : `tontine_admin/README.md`.
 
 ### Par où reprendre
 1. Fait : Pédro a vu le site (« bien pour un début »), commit et push sur `main`.
-2. Attendre la fin du déploiement de Render (aucune migration), puis mettre le site sur Vercel, puis régler `CORS_ORIGIN`.
+2. Fait : Render déployé, site sur Vercel. Reste : régler `CORS_ORIGIN`.
 3. Questions à M. Roland pour le lot 2 (session ci-dessous).
 
 ---
