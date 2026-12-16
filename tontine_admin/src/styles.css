@@ -10,12 +10,12 @@
   --nuit: #10213f;
   --nuit-doux: #1d3763;
   --bleu-clair: #e9eef6;
-  --orange: #ff6b35;
+  --orange: #d14711;
   --succes: #14784f;
   --succes-clair: #e3f4ec;
   --attente: #8a5c00;
   --attente-clair: #fbf3dc;
-  --danger: #c23030;
+  --danger: #ad1a3a;
   --danger-clair: #fbeaea;
   --neutre-clair: #e9edf3;
   --rayon: 14px;
@@ -67,7 +67,6 @@ code { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap:
 }
 .menu nav a:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
 .menu nav a.active { background: var(--nuit-doux); color: #fff; }
-.menu nav a.active svg { color: var(--orange); }
 .menu .court { display: none; }
 .menu-compte { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 16px 4px 0; border-top: 1px solid rgb(255 255 255 / 0.15); }
 .menu-nom { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -107,8 +106,8 @@ code { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap:
   font-weight: 650; font-size: 0.9375rem; background: none;
 }
 .bouton:disabled { opacity: 0.5; }
-.bouton-principal { background: var(--orange); color: var(--nuit); }
-.bouton-principal:hover:not(:disabled) { background: #ff7d4d; }
+.bouton-principal { background: var(--orange); color: #fff; }
+.bouton-principal:hover:not(:disabled) { background: #b93c0b; }
 .bouton-secondaire { background: var(--surface); border-color: var(--bordure-forte); }
 .bouton-secondaire:hover:not(:disabled), .bouton-discret:hover { background: var(--bleu-clair); }
 .bouton-danger { background: var(--danger-clair); color: var(--danger); }
@@ -121,7 +120,7 @@ code { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap:
 
 input, select, textarea { background: var(--surface); border: 1px solid var(--bordure-forte); border-radius: var(--rayon-petit); min-height: 44px; padding: 8px 12px; }
 textarea { display: block; width: 100%; resize: vertical; }
-::placeholder { color: #69778d; opacity: 1; }
+::placeholder { color: #637187; opacity: 1; }
 
 .filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 16px; }
 .filtre { display: grid; gap: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--texte-doux); }

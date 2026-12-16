@@ -20,6 +20,7 @@ import { ListeSquelette } from "@/components/Squelette";
 import { SqueletteCarnet, SqueletteEcheance, SqueletteHero } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { TOTAL_JOURS_CYCLE } from "@/constants/app";
+import { REFLET_SOLDE } from "@/constants/animations";
 import { EST_MODE_DEMO } from "@/constants/env";
 import {
   LIB_AUCUNE_ECHEANCE,
@@ -57,6 +58,7 @@ import {
   useNotifications,
   useProchainCycle,
 } from "@/hooks/useRequetes";
+import { useHorlogeReflet } from "@/hooks/useHorlogeReflet";
 import { useRappelsFinCycle } from "@/hooks/useRappelsFinCycle";
 import { useSoldesMasques } from "@/hooks/useSoldesMasques";
 import { formaterMontant } from "@/utils/formaterMontant";
@@ -81,6 +83,7 @@ export default function Accueil() {
   const prochainCycle = useProchainCycle();
   const ecritures = useEcritures();
   useRappelsFinCycle();
+  const horlogeReflet = useHorlogeReflet();
   const notifs = useNotifications();
   const [rafraichit, setRafraichit] = useState(false);
 
@@ -120,7 +123,7 @@ export default function Accueil() {
       }
     >
       <BarreEtatClaire />
-      <FondFonce vertical style={styles.hautFonce}>
+      <FondFonce vertical style={styles.hautFonce} reflet={{ horloge: horlogeReflet, ...REFLET_SOLDE }}>
         <EnTete nom={membre?.nom.trim() || null} salutation={salutationDuMoment()} nonLues={nonLues} />
         {tdb.isPending ? (
           <SqueletteHero />
@@ -132,6 +135,7 @@ export default function Accueil() {
               aPayer={!(cycle.isSuccess && (!cycle.data || cycle.data.estBoucle))}
               soldesMasques={soldes.masques}
               onBasculerSoldes={soldes.basculer}
+              horlogeReflet={horlogeReflet}
               onCotiser={() => router.push("/cotiser")}
               onRetirer={() => router.push("/retirer")}
             />

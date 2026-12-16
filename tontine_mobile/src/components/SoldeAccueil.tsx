@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { REFLET_COTISER, REFLET_RETIRER } from "@/constants/animations";
 import {
   LIB_AFFICHER_SOLDES,
   LIB_JOUR_SUR,
@@ -24,6 +26,8 @@ interface Props {
   /** Vrai = solde remplacé par des points. */
   soldesMasques: boolean;
   onBasculerSoldes: () => void;
+  /** Horloge commune des reflets de l'accueil (`useHorlogeReflet`). */
+  horlogeReflet: SharedValue<number>;
   onCotiser: () => void;
   onRetirer: () => void;
 }
@@ -35,6 +39,7 @@ export function SoldeAccueil({
   aPayer,
   soldesMasques,
   onBasculerSoldes,
+  horlogeReflet,
   onCotiser,
   onRetirer,
 }: Props) {
@@ -92,6 +97,7 @@ export function SoldeAccueil({
           iconeGauche="add-circle-outline"
           variante={aPayer ? "primaire" : "contourClair"}
           onPress={onCotiser}
+          reflet={{ horloge: horlogeReflet, ...REFLET_COTISER }}
           style={styles.bouton}
         />
         <Bouton
@@ -99,6 +105,7 @@ export function SoldeAccueil({
           iconeGauche="arrow-up-circle-outline"
           variante="contourClair"
           onPress={onRetirer}
+          reflet={{ horloge: horlogeReflet, ...REFLET_RETIRER }}
           style={styles.bouton}
         />
       </View>

@@ -3,8 +3,9 @@
 //
 // Règle 90 / 10 : bleu nuit + blanc cassé partout, orange (`decision`) réservé
 // à l'action principale d'un écran, au jour d'aujourd'hui et aux choix actifs.
-// Sur l'orange, toujours du texte bleu nuit (`texteSurDecision`) : le blanc y
-// est illisible (contraste 2,8).
+// Sur l'orange, toujours du texte blanc (`texteSurDecision`, contraste 4,5).
+// Ne pas éclaircir cet orange : le blanc n'y serait plus assez lisible.
+// Sur l'orange très clair (`decisionClair`) : `textePrimaire`, jamais le blanc.
 
 export const couleurs = {
   /** Fond général de l'écran (blanc cassé). */
@@ -21,7 +22,7 @@ export const couleurs = {
   /** Texte secondaire. */
   texteSecondaire: "#5B6B82",
   /** Texte d'exemple dans un champ vide, icônes inactives, jours à venir. */
-  texteInactif: "#69778D",
+  texteInactif: "#637187",
 
   /** Bleu nuit : titres, icônes, liens, jours payés, onglet actif. */
   primaire: "#10213F",
@@ -33,11 +34,11 @@ export const couleurs = {
   primaireTresClair: "#E9EEF6",
 
   /** Orange : action principale, aujourd'hui, choix actif. Rien d'autre. */
-  decision: "#FF6B35",
+  decision: "#D14711",
   /** Orange très clair (fond d'un choix actif ou de l'échéance du jour). */
   decisionClair: "#FFEDE5",
   /** Texte et icônes posés sur l'orange. */
-  texteSurDecision: "#10213F",
+  texteSurDecision: "#FFFFFF",
 
   /** Succès. */
   succes: "#14784F",
@@ -47,8 +48,8 @@ export const couleurs = {
   avertissement: "#8A5C00",
   /** Avertissement clair (fond doux). */
   avertissementClair: "#FBF3DC",
-  /** Danger. */
-  danger: "#C23030",
+  /** Danger (rouge tirant vers le rose, pour ne pas être confondu avec l'orange). */
+  danger: "#AD1A3A",
   /** Danger clair (fond doux). */
   dangerClair: "#FBEAEA",
 
@@ -67,6 +68,9 @@ export const couleurs = {
   voileSurFonce: "rgba(255,255,255,0.18)",
   /** Bordure claire sur fond foncé (bouton contour). */
   bordureSurFonce: "rgba(255,255,255,0.5)",
+  /** Reflet de verre : bords invisibles de la lumière, et trait secondaire. */
+  refletNul: "rgba(255,255,255,0)",
+  refletDoux: "rgba(255,255,255,0.6)",
   /** Voile derrière une feuille basse (bleu nuit translucide). */
   voileModal: "rgba(16, 33, 63, 0.5)",
 } as const;

@@ -79,7 +79,9 @@ Ne contient aucun secret : ne jamais y en ajouter.
   **Palette (15/12/2026)** : bleu nuit `primaire` + blanc cassé `fond` partout ;
   orange `decision` **seulement** pour l'action principale (un seul bouton orange
   par écran), le jour d'aujourd'hui, les choix actifs et le point de la cloche. Sur l'orange, texte
-  `texteSurDecision` (jamais blanc, illisible). Zone foncée : `FondFonce` +
+  `texteSurDecision` = **blanc** (16/12/2026 ; ⚠️ changement de plan, avant : bleu nuit),
+  orange foncé `#D14711` pour que le blanc se lise (contraste 4,5 : ne pas l'éclaircir) ;
+  sur `decisionClair`, texte `textePrimaire`. Site admin : mêmes couleurs. Zone foncée : `FondFonce` +
   `BarreEtatClaire`. Cartes à bordure, sans ombre.
   **Carnet** : jour passé non payé = gris hachuré, légende « Manqué »
   (demande de Pédro), mais toujours payable jusqu'à la fin du cycle.
@@ -90,6 +92,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
 - Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`
   (pas de `withSpring` / `springify`).
+  **Reflet de verre** (accueil seulement, 16/12/2026) : `RefletVerre` + `useHorlogeReflet`,
+  zone du solde → Cotiser → Retirer → pause ; toujours derrière le texte.
 - En-tête avec flèche : toujours **fixe**, par `<Ecran entete={<BandeauRetour … />}>`
   (jamais dans le contenu qui défile).
 - Bas d'écran : `Ecran` ajoute toujours la barre de navigation du téléphone

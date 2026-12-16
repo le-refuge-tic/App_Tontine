@@ -101,7 +101,7 @@ function Cellule({ jour, taille, estAujourdhui, manque, modeSelection, selection
     // En mode paiement, l'orange plein veut dire « choisi » : aujourd'hui garde un contour.
     fond = modeSelection ? c.decisionClair : c.decision;
     bordure = c.decision;
-    texteCouleur = c.texteSurDecision;
+    texteCouleur = modeSelection ? c.textePrimaire : c.texteSurDecision;
     etat = LIB_AUJOURDHUI;
   }
 

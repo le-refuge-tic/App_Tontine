@@ -4,6 +4,35 @@
 
 ---
 
+## Session du 16/12/2026 (suite 2) — reflet de verre sur l'accueil (CODÉ, non commité)
+
+Demande de Pédro (« essaie et on verra ») : lumière qui glisse comme sur une vitre au soleil.
+- Ordre : zone bleu nuit (1,3 s) → Cotiser (0,9 s) → Retirer (0,9 s) → pause (4 s).
+  Durées dans `constants/animations.ts` (`REFLET_*`) ; force de la lumière : `intensite`
+  dans `Bouton.tsx` et `FondFonce.tsx`.
+- Nouveaux : `components/RefletVerre.tsx`, `hooks/useHorlogeReflet.ts` (une horloge
+  commune, arrêtée hors de l'accueil ou si le téléphone réduit les animations). Aucun module ajouté.
+- `tsc`, `lint` → exit 0. Vu en mode démo dans Chromium : ordre et coins arrondis corrects.
+  **Pas vu sur téléphone** (fluidité, intensité).
+- Idée possible : suivre l'inclinaison du téléphone (`expo-sensors`, nouvelle APK).
+
+---
+
+## Session du 16/12/2026 (suite) — texte blanc sur les boutons orange (CODÉ, non commité)
+
+Demande de Pédro, palette acceptée. ⚠️ **Changement de plan** : remplace la règle
+« jamais de blanc sur l'orange ».
+- Orange `#FF6B35` → `#D14711` (blanc : contraste 4,5 au lieu de 2,8), texte sur l'orange
+  blanc, rouge `#C23030` → `#AD1A3A` (trop proche du nouvel orange), gris discret
+  `#69778D` → `#637187`. App (`couleurs.ts`) et site admin (`styles.css`, `icone.svg`).
+- `CarnetDuMois` : dans Cotiser, aujourd'hui (fond orange très clair) garde un chiffre
+  bleu nuit. Site : icône du menu actif en blanc.
+- Vérifications : mobile `tsc` et `lint` → exit 0 ; site `lint`, `test` (10 passés) et
+  `build` → OK. **Pas encore vu sur téléphone.**
+- Mise en ligne du site sur Vercel : remise à plus tard par Pédro.
+
+---
+
 ## Session du 16/12/2026 — site administrateur, lot 1 (CODÉ, commité)
 
 Accord de Pédro le 16/12. Description et règles : `CLAUDE.md`, « Site administrateur ».

@@ -5,6 +5,7 @@ import { theme } from "@/theme";
 import { PRESSION, RELACHEMENT } from "@/constants/animations";
 import { avecHapticLeger } from "@/utils/haptics";
 import { Icone, type NomIcone } from "./Icone";
+import { RefletVerre, type PassageReflet } from "./RefletVerre";
 
 /**
  * - `primaire` : orange, l'action principale de l'écran (une seule par écran) ;
@@ -23,6 +24,8 @@ interface Props {
   iconeDroite?: NomIcone;
   /** Pleine largeur (défaut : vrai sauf pour la variante fantome). */
   plein?: boolean;
+  /** Reflet de lumière qui traverse le bouton (accueil seulement). */
+  reflet?: PassageReflet;
   style?: ViewStyle;
 }
 
@@ -41,6 +44,7 @@ export function Bouton({
   iconeGauche,
   iconeDroite,
   plein,
+  reflet,
   style,
 }: Props) {
   const echelle = useSharedValue(1);
@@ -90,6 +94,14 @@ export function Bouton({
           anim,
         ]}
       >
+        {reflet && !inactif ? (
+          <RefletVerre
+            {...reflet}
+            largeur={70}
+            intensite={variante === "primaire" ? 0.4 : 0.25}
+            rayon={theme.rayons.bouton}
+          />
+        ) : null}
         {chargement ? (
           <ActivityIndicator color={palette.texte} />
         ) : (

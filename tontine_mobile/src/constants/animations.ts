@@ -26,3 +26,13 @@ export const DEPLACEMENT_MESSAGE = LinearTransition.duration(220).easing(DOUCE);
 export const PRESSION = { duration: 110, easing: DOUCE };
 /** Retour à la taille normale au relâcher. */
 export const RELACHEMENT = { duration: 180, easing: DOUCE };
+
+/**
+ * Reflet de verre sur l'accueil (ms depuis le début du tour) : zone du solde,
+ * puis « Cotiser », puis « Retirer », puis une pause jusqu'à la fin du tour.
+ */
+export const REFLET_SOLDE = { debut: 600, duree: 1300 };
+export const REFLET_COTISER = { debut: 1900, duree: 900 };
+export const REFLET_RETIRER = { debut: 2800, duree: 900 };
+/** Durée du tour complet, pause comprise (4 s). */
+export const REFLET_TOUR = 7700;
