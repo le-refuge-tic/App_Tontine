@@ -22,8 +22,8 @@ export function TableauDeBord() {
 
   const d = tableau.data;
   const caisse = Object.entries(d?.caisseApplication ?? {}).sort((a, b) => b[1] - a[1]);
-  // Les fonds de caisse restent dans le solde jusqu'à un retrait total, mais ne sont plus dus.
-  const cotisationsDues = d ? d.soldes.cotisation - d.soldes.fondsVerrouilles : 0;
+  // Le fonds de caisse n'est plus dans le solde des membres : il appartient à l'app dès son prélèvement.
+  const cotisationsDues = d ? d.soldes.cotisation : 0;
   const plusGrand = Math.max(1, ...caisse.map(([, v]) => v));
 
   return (

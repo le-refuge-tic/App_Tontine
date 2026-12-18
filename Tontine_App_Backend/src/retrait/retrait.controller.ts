@@ -10,7 +10,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RetraitService } from './retrait.service';
 import { CreerRetraitDto } from './dto/creer-retrait.dto';
-import { ApercuRetraitDto } from '../common/dto/apercu-retrait.dto';
+import { ApercuRetraitCotisationDto } from './dto/apercu-retrait-cotisation.dto';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Membre } from '../membre/entities/membre.entity';
 
@@ -22,13 +22,23 @@ export class RetraitController {
 
   @ApiOperation({
     summary:
-      "Aperçu d'un retrait de cotisation (taux selon l'échéance du cycle, " +
-      'retenue, frais, net). Lecture seule, sans jeton.',
+      'Cycles du membre où il reste de l’argent (disponible, retrait partiel ' +
+      'permis ou non), le plus récent d’abord.',
+  })
+  @Get('cycles')
+  cycles(@UtilisateurCourant() courant: Membre) {
+    return this.retraitService.cyclesRetirables(courant.id);
+  }
+
+  @ApiOperation({
+    summary:
+      "Aperçu d'un retrait de cotisation sur le cycle choisi (taux, retenue, " +
+      'frais, net, fermeture du cycle). Lecture seule, sans jeton.',
   })
   @Get('apercu')
   apercu(
     @UtilisateurCourant() courant: Membre,
-    @Query() query: ApercuRetraitDto,
+    @Query() query: ApercuRetraitCotisationDto,
   ) {
     return this.retraitService.apercu(courant.id, query);
   }

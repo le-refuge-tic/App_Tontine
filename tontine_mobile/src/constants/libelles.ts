@@ -8,8 +8,7 @@ import { LONGUEUR_CODE_RETRAIT } from "@/utils/codeRetrait";
 // ── Général ────────────────────────────────────────────────────────────────
 export const LIB_AFFICHER = "Afficher";
 export const LIB_MASQUER = "Masquer";
-export const LIB_FONDS_CAISSE = "Fonds verrouillé";
-export const LIB_VERROUILLE = "verrouillé";   // jamais "retenu"
+export const LIB_FONDS_CAISSE = "Fonds de caisse (pour l'app)";
 
 // ── Cotiser ────────────────────────────────────────────────────────────────
 export const LIB_JOURS_SELECTIONNES = "Jours sélectionnés";
@@ -134,12 +133,22 @@ export const LIB_PARAMETRES = "Paramètres";
 export const LIB_RETIRER = "Retirer";
 export const LIB_RETIRER_SOUS_TITRE = "Envoie ton argent sur Mobile Money.";
 export const LIB_MONTANT_RETIRABLE = "Montant retirable";
-export const LIB_FONDS_VERROUILLE_DETAIL = (montant: string) => `${montant} verrouillé (fonds de caisse)`;
+export const LIB_FONDS_CAISSE_DETAIL = (montant: string) => `+ ${montant} de fonds de caisse, gardés par l'app`;
 export const LIB_ERREUR_SOLDE_RETRAIT = "Impossible de charger votre solde.";
-export const LIB_TOUT_RETIRER_COTISATION_AVERTISSEMENT =
-  "Si vous retirez tout, votre cycle en cours s'arrête et les mises verrouillées restent à l'application. Un prochain cycle déjà prévu est conservé.";
-export const LIB_MONTANT_INVALIDE_COTISATION =
-  "Montant invalide ou supérieur au montant retirable.";
+export const LIB_MONTANT_INVALIDE_COTISATION = "Montant invalide ou supérieur à l'argent de ce cycle.";
+// ── Choix du cycle à retirer (décisions du 17-18/12/2026) ─────────────────
+export const LIB_CHOISIR_CYCLE_RETRAIT = "De quel cycle retirer ?";
+export const LIB_CYCLE_DU_AU_COURT = (debut: string, fin: string) => `Du ${debut} au ${fin}`;
+export const LIB_CYCLE_DISPONIBLE = (montant: string) => `${montant} disponibles`;
+export const LIB_STATUT_CYCLE_EN_COURS = "En cours";
+export const LIB_STATUT_CYCLE_TERMINE = "Terminé";
+export const LIB_STATUT_CYCLE_BOUCLE = "Bouclé";
+export const LIB_AUCUN_CYCLE_RETIRABLE = "Aucun cycle n'a d'argent à retirer pour le moment.";
+export const LIB_ERREUR_CYCLES_RETRAIT = "Impossible de charger tes cycles.";
+export const LIB_SEUL_TOUT_RETIRER =
+  "Ton cycle en cours n'est pas encore bouclé : tu peux seulement tout retirer.";
+export const LIB_RETRAIT_FERME_CYCLE =
+  "Après ce retrait, ce cycle sera fermé : ses jours non payés seront perdus. Tu pourras en commencer un nouveau. Un prochain cycle déjà prévu est conservé.";
 export const LIB_RETRAIT_VERS_MOYEN = (moyen: string) => `Retrait vers ${moyen}`;
 /** Nom générique quand le moyen de paiement n'est pas connu. */
 export const LIB_MOBILE_MONEY = "Mobile Money";
@@ -168,7 +177,7 @@ export const LIB_MOIS_SUIVANT = "Mois suivant";
 export const LIB_HIER = "Hier";
 export const LIB_TOTAL_COTISE = "Cotisé";
 export const LIB_TOTAL_RETIRE = "Retiré";
-export const LIB_TOTAL_FONDS_VERROUILLE = "Fonds verrouillé";
+export const LIB_TOTAL_FONDS_VERROUILLE = "Fonds de caisse";
 export const LIB_AUCUNE_OPERATION_MOIS = "Aucune opération pour ce mois ou ce filtre.";
 
 // ── Cotiser ──────────────────────────────────────────────────────────────
@@ -316,7 +325,7 @@ export const LIB_REGULARITE_SEMAINE = "Semaine";
 export const LIB_REGULARITE_MOIS = "Mois";
 export const LIB_A_CHAQUE_PAIEMENT = "À chaque paiement";
 export const LIB_FONDS_CAISSE_NON_RENDU = "Fonds de caisse (non rendu)";
-export const LIB_VERROUILLE_CHAQUE_CYCLE = "Verrouillé chaque cycle";
+export const LIB_VERROUILLE_CHAQUE_CYCLE = "Gardé par l'app, à chaque cycle";
 export const LIB_NOTE_31_JOURS =
   "Chaque cycle compte 31 jours de paiement. Les cycles plus courts ont un ou plusieurs jours doublés.";
 export const LIB_COMMENCER_COTISATION = "Commencer ma cotisation";
@@ -412,11 +421,10 @@ export const LIB_AFFICHER_SOLDES = "Afficher les soldes";
 export const LIB_MASQUER_SOLDES = "Masquer les soldes";
 
 // ── Aperçu du retrait de cotisation ──────────────────────────────────────
+// Rien n'est affiché quand le taux vaut 0 (demande de Pédro du 17/12/2026).
 export const LIB_APERCU_COTISATION_PENALITE = (taux: string) =>
-  `Pénalité de ${taux} % sur l'argent des cycles non bouclés (31 jours pas tous payés)`;
-export const LIB_APERCU_COTISATION_ARGENT_LIBRE = "Aucune pénalité : cet argent vient de cycles bouclés";
-export const LIB_PART_SANS_PENALITE = "Sans pénalité (cycles bouclés)";
-export const LIB_PART_PENALISEE = "Soumis à la pénalité (cycles non bouclés)";
+  `Si tu retires maintenant, ${taux} % seront retenus : ton cycle n'est pas bouclé.`;
+export const LIB_APERCU_COTISATION_RETENUE = (taux: string) => `Une retenue de ${taux} % s'applique à ce retrait.`;
 export const LIB_RETRAIT_ARRETE_CYCLE =
   "Ton cycle est bouclé : ce retrait l'arrête, tu pourras en commencer un nouveau.";
 

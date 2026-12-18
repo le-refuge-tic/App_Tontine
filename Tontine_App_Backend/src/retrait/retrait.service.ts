@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
   UnprocessableEntityException,
@@ -15,7 +16,6 @@ import { randomUUID } from 'crypto';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Membre } from '../membre/entities/membre.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
-import { fondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
@@ -31,12 +31,11 @@ import { dateLocaleISO } from '../common/utils/dates.util';
 import { PaysService } from '../pays/pays.service';
 import { CreerRetraitDto } from './dto/creer-retrait.dto';
 import { calculerFrais } from '../depot/depot.service';
-import { Cycle } from '../cycle/entities/cycle.entity';
 import {
+  CalculRetrait,
   calculerRetraitAvecRetenue,
-  repartirRetraitCotisation,
 } from '../common/utils/retrait.util';
-import { estCycleBoucle } from '../common/utils/cycle.util';
+import { EtatCycleRetrait, etatsCyclesRetrait } from './cycles-retrait.util';
 
 export interface ResultatRetrait {
   transaction: Transaction;
@@ -44,23 +43,50 @@ export interface ResultatRetrait {
 
 /** Aperçu d'un retrait de cotisation (`GET /retraits/apercu`). */
 export interface ApercuRetraitCotisation {
+  cycleId: number;
   montant: number;
   /** Taux en pourcentage (ex. 5 ou 2.75), lu dans ParametreSysteme. */
   tauxApplicable: number;
-  /** Vrai si une partie du montant est pénalisée (argent de cycles non bouclés). */
+  /** Vrai si le membre vide son cycle en cours avant de l'avoir bouclé. */
   estAnticipe: boolean;
-  /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle en cours. */
-  dateEcheance: string | null;
-  /** Vrai si le cycle en cours a ses 31 jours payés (null sans cycle en cours). */
-  cycleEnCoursBoucle: boolean | null;
-  /** Part du montant venant de cycles bouclés (jamais pénalisée). */
-  montantSansPenalite: number;
-  /** Part du montant venant de cycles non bouclés, pénalisée. */
-  montantPenalise: number;
+  /** Vrai si ce retrait fermera le cycle (cycle encore en cours). */
+  fermeLeCycle: boolean;
   retenue: number;
   frais: number;
   netEstime: number;
   estRealisable: boolean;
+}
+
+/** Cycle où il reste de l'argent (`GET /retraits/cycles`). */
+export interface CycleRetirable {
+  cycleId: number;
+  numero: number;
+  dateDebut: string;
+  dateFin: string;
+  statut: StatutCycle;
+  estBoucle: boolean;
+  /** Faux : cycle en cours non bouclé, seul « Tout retirer » est permis. */
+  retraitPartielPermis: boolean;
+  /** Vrai si un retrait fermera ce cycle (encore en cours). */
+  fermeraLeCycle: boolean;
+  fondsCaisse: number;
+  disponible: number;
+}
+
+/** Demande de retrait de cotisation, commune à l'aperçu et au retrait. */
+interface DemandeRetraitCycle {
+  cycleId: number;
+  montant?: number;
+  total?: boolean;
+}
+
+/** Résultat des règles d'un retrait de cotisation sur un cycle. */
+interface RetraitPrepare {
+  cycle: EtatCycleRetrait;
+  montant: number;
+  taux: number;
+  estAnticipe: boolean;
+  calcul: CalculRetrait;
 }
 
 @Injectable()
@@ -136,30 +162,14 @@ export class RetraitService {
     this.extraireEtVerifierJetonRetrait(jetonBrut, membreId);
   }
 
-  /**
-   * Retirable réel d'un membre : solde de cotisation − fonds de caisse
-   * − soldes bloqués − retraits de cotisation en attente.
-   */
-  private async calculerRetirable(
+  /** Somme des retraits de cotisation en attente du membre. */
+  private async retraitsEnAttente(
     membreId: number,
-    portefeuille: Portefeuille,
     manager: EntityManager,
-  ): Promise<{ retirableReel: number; retraitReserve: number }> {
-    const fondsCaisseRetenu = await fondsCaisseVerrouilles(
-      manager.getRepository(EcritureComptable),
-      membreId,
-    );
-
-    const retirable = Math.max(
-      0,
-      portefeuille.soldeCotisation -
-        fondsCaisseRetenu -
-        portefeuille.soldeBloque,
-    );
-
+  ): Promise<number> {
     // NB : `epargne_id IS NULL` isole les retraits de cotisation des retraits
     // d'épargne (même type `retrait`, mais sans effet sur la cotisation).
-    const retraitReserveResult = await manager
+    const resultat = await manager
       .getRepository(Transaction)
       .createQueryBuilder('tx')
       .select('COALESCE(SUM(tx.montant), 0)', 'total')
@@ -168,135 +178,106 @@ export class RetraitService {
       .andWhere('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
       .andWhere('tx.epargne_id IS NULL')
       .getRawOne<{ total: string }>();
-    const retraitReserve = Number(retraitReserveResult?.total ?? 0);
-
-    return {
-      retirableReel: Math.max(0, retirable - retraitReserve),
-      retraitReserve,
-    };
+    return Number(resultat?.total ?? 0);
   }
 
   /**
-   * Argent de cotisation encore pénalisable (décision du 14/12/2026) :
-   * argent versé pour les cycles NON bouclés (en cours ou terminés, dont au
-   * moins un jour n'est pas payé), fonds de caisse de ces cycles déduits,
-   * moins la part pénalisée des retraits déjà faits ou en attente (le même
-   * argent n'est jamais pénalisé deux fois).
+   * Règles d'un retrait de cotisation (décisions du 17-18/12/2026), communes
+   * à l'aperçu et au retrait réel, pour que les chiffres annoncés et
+   * appliqués ne divergent jamais :
    *
-   * Limite connue : si un cycle se boucle après un retrait pénalisé, ce
-   * retrait reste déduit ; le membre est alors un peu moins pénalisé.
-   */
-  private async calculerArgentPenalisable(
-    membreId: number,
-    manager: EntityManager,
-  ): Promise<number> {
-    const verse = await manager
-      .getRepository(EcritureComptable)
-      .createQueryBuilder('e')
-      .select(
-        `COALESCE(SUM(CASE
-          WHEN e.type = 'cotisation' AND e.sens = 'credit' THEN e.montant
-          WHEN e.type = 'cotisation' AND e.sens = 'debit' THEN -e.montant
-          WHEN e.type = 'fonds_caisse' THEN -e.montant
-          ELSE 0 END), 0)`,
-        'total',
-      )
-      .where('e.membre_id = :membreId', { membreId })
-      .andWhere('e.cycle_id IS NOT NULL')
-      .andWhere(
-        `EXISTS (SELECT 1 FROM jours_cotisation j WHERE j.cycle_id = e.cycle_id AND j.statut IN ('a_payer', 'perdu'))`,
-      )
-      .getRawOne<{ total: string }>();
-
-    const dejaPenalise = await manager
-      .getRepository(Transaction)
-      .createQueryBuilder('tx')
-      .select('COALESCE(SUM(tx.montant_penalise), 0)', 'total')
-      .where('tx.membre_id = :membreId', { membreId })
-      .andWhere('tx.type = :type', { type: TypeTransaction.RETRAIT })
-      .andWhere('tx.statut IN (:...statuts)', {
-        statuts: [StatutTransaction.REUSSI, StatutTransaction.EN_ATTENTE],
-      })
-      .andWhere('tx.epargne_id IS NULL')
-      .getRawOne<{ total: string }>();
-
-    return Math.max(
-      0,
-      Number(verse?.total ?? 0) - Number(dejaPenalise?.total ?? 0),
-    );
-  }
-
-  /**
-   * Taux et base d'un retrait de cotisation (décision du 14/12/2026).
-   *
-   * - L'argent des cycles bouclés (31 jours payés) est libre et part en
-   *   premier : `retenue_retrait_cotisation` (0 aujourd'hui).
-   * - Le reste vient de cycles non bouclés (en cours, ou terminés sans être
-   *   bouclés) : `penalite_retrait_cotisation` sur `montantPenalise`.
-   *
-   * TODO(decision) : retrait mixte (libre + pénalisé). La part libre n'a
-   *   aucune retenue. Sans effet tant que `retenue_retrait_cotisation` = 0 ;
-   *   à revoir si M. Roland rétablit une retenue sur l'argent bouclé.
+   * - le membre choisit un cycle ; il ne retire que l'argent de ce cycle
+   *   (fonds de caisse exclu : il appartient à l'application) ;
+   * - cycle fini (terminé ou bouclé) : retrait partiel ou total,
+   *   `retenue_retrait_cotisation` (0 aujourd'hui) ;
+   * - cycle en cours non bouclé : seulement « Tout retirer », retrait
+   *   anticipé (malus du score), `penalite_retrait_cotisation` (0 depuis le
+   *   17/12/2026, réglable sur le site admin).
    *
    * Pas de repli : un taux absent de ParametreSysteme fait échouer le retrait.
    */
-  private async determinerRetenue(
+  private async preparerRetrait(
     membreId: number,
-    montant: number,
-    retirable: number,
+    demande: DemandeRetraitCycle,
+    portefeuille: Portefeuille,
+    retraitReserve: number,
     manager: EntityManager,
-  ): Promise<{
-    taux: number;
-    estAnticipe: boolean;
-    dateEcheance: string | null;
-    cycleEnCoursBoucle: boolean | null;
-    montantSansPenalite: number;
-    montantPenalise: number;
-    /** Part du montant soumise au taux. */
-    baseRetenue: number;
-  }> {
-    const cycle = await manager
-      .getRepository(Cycle)
-      .createQueryBuilder('c')
-      .innerJoin('c.souscription', 's')
-      .leftJoinAndSelect('c.jourCotisations', 'j')
-      .where('s.membre_id = :membreId', { membreId })
-      .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
-      .getOne();
-    const dateEcheance = cycle?.dateFin ?? null;
-    const cycleEnCoursBoucle = cycle
-      ? estCycleBoucle(cycle.jourCotisations ?? [])
-      : null;
-
-    const repartition = repartirRetraitCotisation(
-      montant,
-      retirable,
-      await this.calculerArgentPenalisable(membreId, manager),
-    );
-    if (repartition.montantPenalise > 0) {
-      const taux = await this.parametres.getNumber(
-        'penalite_retrait_cotisation',
+  ): Promise<RetraitPrepare> {
+    const aMontant = demande.montant !== undefined;
+    const aTotal = demande.total === true;
+    if (aMontant === aTotal) {
+      throw new BadRequestException(
+        'Fournissez `montant` (entier positif) ou `total: true`, pas les deux.',
       );
-      return {
-        taux,
-        estAnticipe: true,
-        dateEcheance,
-        cycleEnCoursBoucle,
-        ...repartition,
-        baseRetenue: repartition.montantPenalise,
-      };
+    }
+    const cycle = (await etatsCyclesRetrait(manager, membreId)).find(
+      (c) => c.cycleId === demande.cycleId,
+    );
+    if (!cycle) {
+      throw new NotFoundException('Cycle introuvable.');
+    }
+    // Garde-fou : jamais plus que l'argent de cotisation du membre.
+    const retirableMembre = Math.max(
+      0,
+      portefeuille.soldeCotisation - portefeuille.soldeBloque - retraitReserve,
+    );
+    const disponible = Math.min(cycle.disponible, retirableMembre);
+    if (disponible === 0) {
+      throw new UnprocessableEntityException(
+        "Ce cycle n'a plus d'argent disponible.",
+      );
+    }
+    if (aMontant && !cycle.estFini) {
+      throw new BadRequestException(
+        'Sur un cycle en cours pas encore bouclé, seul « Tout retirer » est possible.',
+      );
+    }
+    const montant = aTotal ? disponible : demande.montant!;
+    if (montant > disponible) {
+      throw new UnprocessableEntityException(
+        "Montant supérieur à l'argent disponible de ce cycle.",
+      );
     }
 
-    const taux = await this.parametres.getNumber('retenue_retrait_cotisation');
+    const estAnticipe = !cycle.estFini;
+    const taux = await this.parametres.getNumber(
+      estAnticipe
+        ? 'penalite_retrait_cotisation'
+        : 'retenue_retrait_cotisation',
+    );
+    const pourcentageFraisRetrait = await this.parametres
+      .getNumber('pourcentage_frais_retrait')
+      .catch(() => 0);
     return {
+      cycle,
+      montant,
       taux,
-      estAnticipe: false,
-      dateEcheance,
-      cycleEnCoursBoucle,
-      montantSansPenalite: montant,
-      montantPenalise: 0,
-      baseRetenue: montant,
+      estAnticipe,
+      calcul: calculerRetraitAvecRetenue(
+        montant,
+        taux,
+        pourcentageFraisRetrait,
+      ),
     };
+  }
+
+  /** Cycles du membre où il reste de l'argent, le plus récent d'abord. */
+  async cyclesRetirables(membreId: number): Promise<CycleRetirable[]> {
+    const etats = await etatsCyclesRetrait(this.txRepo.manager, membreId);
+    return etats
+      .filter((e) => e.disponible > 0)
+      .map((e) => ({
+        cycleId: e.cycleId,
+        numero: e.numero,
+        dateDebut: e.dateDebut,
+        dateFin: e.dateFin,
+        statut: e.statut,
+        estBoucle: e.estBoucle,
+        retraitPartielPermis: e.estFini,
+        fermeraLeCycle: e.statut === StatutCycle.EN_COURS,
+        fondsCaisse: e.fondsCaisse,
+        disponible: e.disponible,
+      }));
   }
 
   /**
@@ -305,15 +286,8 @@ export class RetraitService {
    */
   async apercu(
     membreId: number,
-    demande: { montant?: number; total?: boolean },
+    demande: DemandeRetraitCycle,
   ): Promise<ApercuRetraitCotisation> {
-    const aMontant = demande.montant !== undefined;
-    const aTotal = demande.total === true;
-    if (aMontant === aTotal) {
-      throw new BadRequestException(
-        'Fournissez `montant` (entier positif) ou `total=true`, pas les deux.',
-      );
-    }
     const manager = this.txRepo.manager;
     const portefeuille = await manager
       .getRepository(Portefeuille)
@@ -323,48 +297,23 @@ export class RetraitService {
     if (!portefeuille) {
       throw new UnprocessableEntityException('Portefeuille introuvable.');
     }
-    const { retirableReel } = await this.calculerRetirable(
+    const prepare = await this.preparerRetrait(
       membreId,
+      demande,
       portefeuille,
+      await this.retraitsEnAttente(membreId, manager),
       manager,
-    );
-    if (retirableReel === 0) {
-      throw new UnprocessableEntityException('Votre solde disponible est nul.');
-    }
-    const montant = aTotal ? retirableReel : demande.montant!;
-    if (montant > retirableReel) {
-      throw new UnprocessableEntityException(
-        'Montant supérieur au solde disponible.',
-      );
-    }
-
-    const retenue = await this.determinerRetenue(
-      membreId,
-      montant,
-      retirableReel,
-      manager,
-    );
-    const pourcentageFraisRetrait = await this.parametres
-      .getNumber('pourcentage_frais_retrait')
-      .catch(() => 0);
-    const calcul = calculerRetraitAvecRetenue(
-      montant,
-      retenue.taux,
-      pourcentageFraisRetrait,
-      retenue.baseRetenue,
     );
     return {
-      montant,
-      tauxApplicable: retenue.taux,
-      estAnticipe: retenue.estAnticipe,
-      dateEcheance: retenue.dateEcheance,
-      cycleEnCoursBoucle: retenue.cycleEnCoursBoucle,
-      montantSansPenalite: retenue.montantSansPenalite,
-      montantPenalise: retenue.montantPenalise,
-      retenue: calcul.retenue,
-      frais: calcul.frais,
-      netEstime: Math.max(0, calcul.net),
-      estRealisable: calcul.net > 0,
+      cycleId: prepare.cycle.cycleId,
+      montant: prepare.montant,
+      tauxApplicable: prepare.taux,
+      estAnticipe: prepare.estAnticipe,
+      fermeLeCycle: prepare.cycle.statut === StatutCycle.EN_COURS,
+      retenue: prepare.calcul.retenue,
+      frais: prepare.calcul.frais,
+      netEstime: Math.max(0, prepare.calcul.net),
+      estRealisable: prepare.calcul.net > 0,
     };
   }
 
@@ -376,9 +325,9 @@ export class RetraitService {
    * 2. Vérifier et extraire le jti du jeton de retrait.
    * 3. Transaction DB avec verrou pessimiste sur Portefeuille :
    *    a. Consommer le jeton (INSERT jti — contrainte unique → 401 si rejoué).
-   *    b. Calculer retirable (solde - fondsCaisse - bloqué - retraitsEnAttente).
-   *    c. Garde-fous solde et retrait en cours.
-   *    d. Créer la Transaction en base (statut en_attente).
+   *    b. Garde-fous : retrait en cours, fonds bloqués.
+   *    c. Règles du cycle choisi (`preparerRetrait`).
+   *    d. Créer la Transaction en base (statut en_attente), reliée au cycle.
    * 4. Appeler FedaPay Payout.
    * 5. Mettre à jour idFedapay.
    */
@@ -447,31 +396,12 @@ export class RetraitService {
         throw new UnprocessableEntityException('Portefeuille introuvable.');
       }
 
-      // b-d. Retirable réel (solde − fonds de caisse − bloqué − retraits en attente).
-      const { retirableReel, retraitReserve } = await this.calculerRetirable(
-        membreId,
-        portefeuille,
-        manager,
-      );
-
-      // e. Vérifier qu'il y a quelque chose à retirer.
-      if (retirableReel === 0) {
-        throw new UnprocessableEntityException(
-          'Votre solde disponible est nul.',
-        );
+      // b. Un seul retrait de cotisation à la fois.
+      const retraitReserve = await this.retraitsEnAttente(membreId, manager);
+      if (retraitReserve > 0) {
+        throw new ConflictException('Un retrait est déjà en cours.');
       }
 
-      // f. Montant demandé.
-      etat.montantDemande = aTotal ? retirableReel : dto.montant!;
-
-      // g. Vérifier que le montant ne dépasse pas le retirable.
-      if (etat.montantDemande > retirableReel) {
-        throw new UnprocessableEntityException(
-          'Montant supérieur au solde disponible.',
-        );
-      }
-
-      // C. Garde-fou soldeBloque pour retrait total.
       //    TODO(decision) [prompt 7] : que faire d'un retrait total quand des
       //    gages actifs existent ? Actuellement on refuse ; à reconsidérer
       //    quand le prompt 7 (prêts) sera implémenté.
@@ -481,34 +411,25 @@ export class RetraitService {
         );
       }
 
-      // h. Vérifier qu'aucun retrait n'est déjà en cours.
-      if (retraitReserve > 0) {
-        throw new ConflictException('Un retrait est déjà en cours.');
-      }
-
-      // i. Calculer les frais.
-      const pourcentageFraisRetrait = await this.parametres
-        .getNumber('pourcentage_frais_retrait')
-        .catch(() => 0);
-      // i bis. Pénalité sur l'argent de cycles non bouclés, ou retenue sur
-      //       l'argent de cycles bouclés.
-      const retenue = await this.determinerRetenue(
+      // c. Règles du cycle choisi, taux, frais.
+      const prepare = await this.preparerRetrait(
         membreId,
-        etat.montantDemande,
-        retirableReel,
+        {
+          cycleId: dto.cycleId,
+          montant: aMontant ? dto.montant : undefined,
+          total: aTotal,
+        },
+        portefeuille,
+        retraitReserve,
         manager,
       );
-      const calcul = calculerRetraitAvecRetenue(
-        etat.montantDemande,
-        retenue.taux,
-        pourcentageFraisRetrait,
-        retenue.baseRetenue,
-      );
+      const calcul = prepare.calcul;
       if (calcul.net <= 0) {
         throw new UnprocessableEntityException(
           'Montant trop faible : la retenue et les frais dépassent le montant demandé.',
         );
       }
+      etat.montantDemande = prepare.montant;
       etat.fraisFedapay = calcul.frais;
       etat.montantRetenu = calcul.retenue;
 
@@ -525,9 +446,9 @@ export class RetraitService {
         joursCibles: null,
         estRetraitTotal: aTotal,
         montantRetenu: calcul.retenue,
-        tauxRetenue: retenue.taux,
-        estAnticipe: retenue.estAnticipe,
-        montantPenalise: retenue.estAnticipe ? retenue.montantPenalise : 0,
+        tauxRetenue: prepare.taux,
+        estAnticipe: prepare.estAnticipe,
+        cycle: { id: prepare.cycle.cycleId },
         membre: { id: membreId },
         moyenPaiement: moyen ? { id: moyen.id } : null,
       });

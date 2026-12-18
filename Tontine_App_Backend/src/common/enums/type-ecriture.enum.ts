@@ -19,14 +19,13 @@ export enum TypeEcriture {
   PRET_OCTROYE = 'pret_octroye',
   REMBOURSEMENT = 'remboursement',
   /**
-   * Libération des fonds de caisse retenus lors d'un retrait total.
-   * Écriture débit sur soldeCotisation pour annuler le résidu non retirable
-   * (fondsCaisseRetenu + soldeBloque). Aucune ligne dans CaisseApplication :
-   * les fonds y sont déjà acquis à l'application.
+   * PLUS ÉCRITE depuis le 18/12/2026 : le fonds de caisse sort du solde du
+   * membre dès son prélèvement (`fonds_caisse`). Valeur gardée dans l'enum
+   * PostgreSQL (une valeur d'enum ne se retire pas sans risque).
    */
   LIBERATION_FONDS = 'liberation_fonds',
-  /** Pénalité sur un retrait de cotisation avant le dernier jour du cycle (5 %). */
+  /** Pénalité : cycle en cours vidé avant d'être bouclé (`penalite_retrait_cotisation`). */
   PENALITE_COTISATION = 'penalite_cotisation',
-  /** Retenue sur un retrait de cotisation à terme, dernier jour du cycle ou après (2,75 %). */
+  /** Retenue sur un retrait de cotisation d'un cycle fini (`retenue_retrait_cotisation`). */
   RETENUE_COTISATION = 'retenue_cotisation',
 }

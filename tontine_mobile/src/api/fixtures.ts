@@ -2,6 +2,7 @@ import { DELAI_DEMO_MS } from "@/constants/app";
 import { calculerDateFinCycle } from "@/utils/dates";
 import type {
   ApercuRetraitCotisation,
+  CycleRetirable,
   ApercuRetraitEpargne,
   CycleAvecJours,
   DocumentLegal,
@@ -197,20 +198,21 @@ export const cycleDemo: CycleAvecJours = {
 };
 
 // ── Portefeuille ──────────────────────────────────────────────────────────
-// soldeCotisation = 1 000 (jour 1 + jour 2 cotisés), fonds de caisse = 500.
+// 1 000 cotisés (jour 1 + jour 2), dont 500 de fonds de caisse gardés par
+// l'application : soldeCotisation = 500.
 export const portefeuilleDemo: Portefeuille = {
   id: 1,
-  soldeCotisation: 1000,
+  soldeCotisation: 500,
   soldeEpargne: 0,
   soldeBloque: 0,
 };
 
 export const tableauDeBordDemo: TableauDeBord = {
-  soldeCotisation: 1000,
+  soldeCotisation: 500,
   soldeEpargne: 0,
   soldeBloque: 0,
   fondsCaisseRetenu: 500,
-  retirable: 1000,
+  retirable: 500,
 };
 
 // ── Écritures comptables (dernières opérations + rapport) ──────────────────
@@ -376,8 +378,10 @@ export function lancerCycleDemo(dateDebut: string, miseBase: number): ProchainCy
 export const tauxDemo = {
   retenueEcheance: 2.75,
   penaliteAnticipee: 5,
-  /** Cotisation à terme : aucune retenue (`retenue_retrait_cotisation` = 0). */
+  /** Cotisation, cycle fini : aucune retenue (`retenue_retrait_cotisation` = 0). */
   retenueCotisationATerme: 0,
+  /** Cotisation, cycle en cours vidé : aucune pénalité depuis le 17/12/2026. */
+  penaliteCotisation: 0,
 } as const;
 
 // Magasin mutable pour simuler création, dépôt, modification.
@@ -484,23 +488,41 @@ export function appliquerRetraitDemo(id: number, montant: number): void {
 }
 
 /**
- * Simule GET /retraits/apercu en mode démo, pas de frais. Tout le solde de
- * démo vient du cycle en cours : s'il n'est pas bouclé, la pénalité porte sur
- * tout le montant.
+ * Simule GET /retraits/cycles en mode démo : seul le cycle en cours a de
+ * l'argent (1 000 cotisés, 500 de fonds de caisse gardés par l'application).
  */
-export function apercuRetraitCotisationDemo(montant: number): ApercuRetraitCotisation {
-  const estAnticipe = !cycleDemo.estBoucle;
-  const tauxApplicable = estAnticipe ? tauxDemo.penaliteAnticipee : tauxDemo.retenueCotisationATerme;
+export function cyclesRetirablesDemo(): CycleRetirable[] {
+  return [
+    {
+      cycleId: cycleDemo.id,
+      numero: cycleDemo.numero,
+      dateDebut: cycleDemo.dateDebut,
+      dateFin: cycleDemo.dateFin,
+      statut: "en_cours",
+      estBoucle: cycleDemo.estBoucle,
+      retraitPartielPermis: cycleDemo.estBoucle,
+      fermeraLeCycle: true,
+      fondsCaisse: cycleDemo.fondsCaisseRetenu,
+      disponible: tableauDeBordDemo.retirable ?? 0,
+    },
+  ];
+}
+
+/**
+ * Simule GET /retraits/apercu en mode démo, pas de frais. Pénalité seulement
+ * si le cycle en cours est vidé avant d'être bouclé (taux de démo).
+ */
+export function apercuRetraitCotisationDemo(cycle: CycleRetirable, montant: number): ApercuRetraitCotisation {
+  const estAnticipe = !cycle.retraitPartielPermis;
+  const tauxApplicable = estAnticipe ? tauxDemo.penaliteCotisation : tauxDemo.retenueCotisationATerme;
   const retenue = Math.ceil((montant * tauxApplicable) / 100);
   const net = montant - retenue;
   return {
+    cycleId: cycle.cycleId,
     montant,
     tauxApplicable,
     estAnticipe,
-    dateEcheance: cycleDemo.dateFin,
-    cycleEnCoursBoucle: cycleDemo.estBoucle,
-    montantSansPenalite: estAnticipe ? 0 : montant,
-    montantPenalise: estAnticipe ? montant : 0,
+    fermeLeCycle: cycle.fermeraLeCycle,
     retenue,
     frais: 0,
     netEstime: Math.max(0, net),

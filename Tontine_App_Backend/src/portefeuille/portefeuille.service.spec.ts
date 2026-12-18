@@ -2,12 +2,31 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PortefeuilleService } from './portefeuille.service';
 import { Portefeuille } from './entities/portefeuille.entity';
-import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { Transaction } from '../transaction/entities/transaction.entity';
 
 const PORTEFEUILLE_REPO_TOKEN = `${Portefeuille.name}Repository`;
-const ECRITURE_REPO_TOKEN = `${EcritureComptable.name}Repository`;
 const TX_REPO_TOKEN = `${Transaction.name}Repository`;
+
+/** Ligne de cycle telle que la renvoie la requête de `etatsCyclesRetrait`. */
+function ligneCycle(
+  statut: 'en_cours' | 'termine',
+  verse: number,
+  fonds: number,
+  retire = 0,
+) {
+  return {
+    id: 1,
+    numero: 1,
+    date_debut: '2026-12-01',
+    date_fin: '2026-12-31',
+    statut,
+    boucle: false,
+    verse: String(verse),
+    fonds: String(fonds),
+    retire: String(retire),
+    en_attente: '0',
+  };
+}
 
 describe('PortefeuilleService', () => {
   let service: PortefeuilleService;
@@ -15,17 +34,7 @@ describe('PortefeuilleService', () => {
   const portefeuilleRepo = {
     findOne: jest.fn(),
     find: jest.fn(),
-  };
-
-  // Chaîne de QueryBuilder pour la somme des écritures fonds_caisse.
-  const ecQb = {
-    select: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-    andWhere: jest.fn().mockReturnThis(),
-    getRawOne: jest.fn(),
-  };
-  const ecritureRepo = {
-    createQueryBuilder: jest.fn(() => ecQb),
+    manager: { query: jest.fn() },
   };
 
   // QueryBuilder pour les retraits en attente (retourne 0 par défaut).
@@ -35,24 +44,19 @@ describe('PortefeuilleService', () => {
     andWhere: jest.fn().mockReturnThis(),
     getRawOne: jest.fn().mockResolvedValue({ total: '0' }),
   };
-  const txRepo = {
-    createQueryBuilder: jest.fn(() => txQb),
-  };
+  const txRepo = { createQueryBuilder: jest.fn(() => txQb) };
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    ecQb.select.mockReturnThis();
-    ecQb.where.mockReturnThis();
-    ecQb.andWhere.mockReturnThis();
     txQb.select.mockReturnThis();
     txQb.where.mockReturnThis();
     txQb.andWhere.mockReturnThis();
     txQb.getRawOne.mockResolvedValue({ total: '0' });
+    portefeuilleRepo.manager.query.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PortefeuilleService,
         { provide: PORTEFEUILLE_REPO_TOKEN, useValue: portefeuilleRepo },
-        { provide: ECRITURE_REPO_TOKEN, useValue: ecritureRepo },
         { provide: TX_REPO_TOKEN, useValue: txRepo },
       ],
     }).compile();
@@ -71,11 +75,7 @@ describe('PortefeuilleService', () => {
 
   it('vaut 0 partout quand il n’y a aucune écriture', async () => {
     portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(0, 0));
-    ecQb.getRawOne.mockResolvedValueOnce({ total: '0' });
-
-    const vue = await service.trouverMoi(7);
-
-    expect(vue).toEqual({
+    expect(await service.trouverMoi(7)).toEqual({
       soldeCotisation: 0,
       soldeEpargne: 0,
       soldeBloque: 0,
@@ -84,24 +84,32 @@ describe('PortefeuilleService', () => {
     });
   });
 
-  it('calcule retirable = soldeCotisation − fondsCaisseRetenu − soldeBloque', async () => {
-    portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(15500, 1000));
-    ecQb.getRawOne.mockResolvedValueOnce({ total: '500' }); // fonds de caisse retenu
+  it('le fonds de caisse n’est plus dans le solde : retirable = solde − bloqué − en attente', async () => {
+    portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(15000, 1000));
+    portefeuilleRepo.manager.query.mockResolvedValueOnce([
+      ligneCycle('en_cours', 15500, 500),
+    ]);
+    txQb.getRawOne.mockResolvedValueOnce({ total: '2000' });
 
     const vue = await service.trouverMoi(7);
 
-    expect(vue.fondsCaisseRetenu).toBe(500);
-    expect(vue.retirable).toBe(15500 - 500 - 1000); // 14000
+    expect(vue.fondsCaisseRetenu).toBe(500); // montré au membre, pour information
+    expect(vue.retirable).toBe(15000 - 1000 - 2000);
+  });
+
+  it('fonds montré : cycles en cours ou avec de l’argent, pas les cycles vidés', async () => {
+    portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(1000));
+    portefeuilleRepo.manager.query.mockResolvedValueOnce([
+      ligneCycle('en_cours', 0, 0),
+      ligneCycle('termine', 1500, 500),
+      ligneCycle('termine', 1500, 500, 1000),
+    ]);
+    expect((await service.trouverMoi(7)).fondsCaisseRetenu).toBe(500);
   });
 
   it('ne descend jamais sous zéro', async () => {
-    // fondsCaisseRetenu + soldeBloque > soldeCotisation
     portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(300, 500));
-    ecQb.getRawOne.mockResolvedValueOnce({ total: '500' });
-
-    const vue = await service.trouverMoi(7);
-
-    expect(vue.retirable).toBe(0);
+    expect((await service.trouverMoi(7)).retirable).toBe(0);
   });
 
   it('lève 404 si le membre n’a pas de portefeuille', async () => {
@@ -109,25 +117,8 @@ describe('PortefeuilleService', () => {
     await expect(service.trouverMoi(7)).rejects.toThrow(NotFoundException);
   });
 
-  it('ôte les fonds de caisse déjà soldés par un retrait total', async () => {
-    portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(1000, 0));
-    ecQb.getRawOne.mockResolvedValueOnce({ total: '0' });
-
-    await service.trouverMoi(7);
-
-    expect(ecQb.where).toHaveBeenCalledWith('e.membre_id = :membreId', {
-      membreId: 7,
-    });
-    expect(ecQb.select).toHaveBeenCalledWith(
-      expect.stringContaining("'liberation_fonds' THEN -e.montant"),
-      'total',
-    );
-  });
-
   it('retirableDuMois renvoie le retirable', async () => {
-    portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(5000, 0));
-    ecQb.getRawOne.mockResolvedValueOnce({ total: '500' });
-
+    portefeuilleRepo.findOne.mockResolvedValueOnce(portefeuille(4500, 0));
     expect(await service.retirableDuMois(7)).toBe(4500);
   });
 });

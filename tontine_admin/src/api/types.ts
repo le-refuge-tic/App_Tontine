@@ -67,7 +67,7 @@ export interface Transaction {
 
 export interface TableauDeBord {
   membres: Partial<Record<StatutMembre, number>>;
-  soldes: { cotisation: number; epargne: number; bloque: number; fondsVerrouilles: number };
+  soldes: { cotisation: number; epargne: number; bloque: number };
   caisseApplication: Record<string, number>;
   transactionsEnAttente: { nombre: number; montant: number };
 }

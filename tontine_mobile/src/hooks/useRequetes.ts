@@ -14,7 +14,13 @@ import {
   rapport,
   transactions,
 } from "@/api";
-import type { PaiementDemande, DemandeRetraitEpargne, Regularite, VersionsAcceptees } from "@/api/types";
+import type {
+  DemandeRetraitCotisation,
+  DemandeRetraitEpargne,
+  PaiementDemande,
+  Regularite,
+  VersionsAcceptees,
+} from "@/api/types";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
@@ -35,8 +41,9 @@ export const clesRequetes = {
   epargne: (id: number) => ["epargnes", id] as const,
   // Sous ["epargnes", id] : invalidée avec le projet après un retrait.
   // Sous ["tableauBord"] : invalidée avec le solde après un retrait.
-  apercuRetraitCotisation: (demande: DemandeRetraitEpargne) =>
-    ["tableauBord", "apercuRetrait", "total" in demande ? "total" : demande.montant] as const,
+  cyclesRetrait: ["tableauBord", "cyclesRetrait"] as const,
+  apercuRetraitCotisation: (demande: DemandeRetraitCotisation) =>
+    ["tableauBord", "apercuRetrait", demande.cycleId, "total" in demande ? "total" : demande.montant] as const,
   apercuRetraitEpargne: (id: number, demande: DemandeRetraitEpargne) =>
     ["epargnes", id, "apercuRetrait", "total" in demande ? "total" : demande.montant] as const,
 };
@@ -394,8 +401,18 @@ export function useRetirerEpargne() {
   });
 }
 
+/** Cycles où il reste de l'argent (écran Retirer). */
+export function useCyclesRetrait() {
+  const { estAuthentifie } = useAuth();
+  return useQuery({
+    queryKey: clesRequetes.cyclesRetrait,
+    queryFn: () => retraits.cyclesRetirables(),
+    enabled: estAuthentifie,
+  });
+}
+
 /** Aperçu serveur d'un retrait de cotisation. `demande` null = pas de requête. */
-export function useApercuRetraitCotisation(demande: DemandeRetraitEpargne | null) {
+export function useApercuRetraitCotisation(demande: DemandeRetraitCotisation | null) {
   const { estAuthentifie } = useAuth();
   return useQuery({
     queryKey: demande

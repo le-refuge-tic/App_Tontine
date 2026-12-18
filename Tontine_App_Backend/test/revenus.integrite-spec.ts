@@ -9,16 +9,11 @@ import { RevenusService } from '../src/admin/revenus.service';
 import { CaisseApplication } from '../src/caisse-application/entities/caisse-application.entity';
 import { SensEcriture, SourceCaisse, TypeEcriture } from '../src/common/enums';
 import { EcritureComptable } from '../src/ecriture-comptable/entities/ecriture-comptable.entity';
-import {
-  fondsCaisseVerrouilles,
-  totalFondsCaisseVerrouilles,
-} from '../src/ecriture-comptable/fonds-caisse.util';
 
 describe('Revenus (PostgreSQL)', () => {
   let ds: DataSource;
   let service: RevenusService;
   let membreId: number;
-  let verrouillesAvant: number;
   /** Année des gains de ce lancement, et la période qui la couvre. */
   let an: number;
   let annee: { du: string; au: string };
@@ -60,9 +55,6 @@ describe('Revenus (PostgreSQL)', () => {
     );
     an = premiere - 1;
     annee = { du: `${an}-01-01`, au: `${an}-12-31` };
-    verrouillesAvant = await totalFondsCaisseVerrouilles(
-      ds.getRepository(EcritureComptable),
-    );
     const lignes: { id: number }[] = await ds.query(
       `INSERT INTO membres (nom, phone, password, code_pays) VALUES ('Revenus', $1, 'x', 'BJ') RETURNING id`,
       [`rev${Date.now()}`],
@@ -133,13 +125,5 @@ describe('Revenus (PostgreSQL)', () => {
       limite: 20,
     });
     expect(filtre.elements.map((l) => l.montant)).toEqual([50]);
-  });
-
-  it('fonds verrouillés : total général, et par membre', async () => {
-    const repo = ds.getRepository(EcritureComptable);
-    expect(await totalFondsCaisseVerrouilles(repo)).toBe(
-      verrouillesAvant + 1000,
-    );
-    expect(await fondsCaisseVerrouilles(repo, membreId)).toBe(1000);
   });
 });

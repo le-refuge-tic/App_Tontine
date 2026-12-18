@@ -204,7 +204,8 @@ async function remplirAvecJoursManques(
   const portefeuilleRepo = manager.getRepository(Portefeuille);
   await portefeuilleRepo.save(
     portefeuilleRepo.create({
-      soldeCotisation: cotise,
+      // Le fonds de caisse appartient à l'application (décision du 18/12/2026).
+      soldeCotisation: cotise - fonds,
       soldeEpargne: 0,
       soldeBloque: 0,
       membre: { id: souscription.membre.id },
@@ -267,7 +268,9 @@ async function remplir(
     pays.fuseau,
   );
 
-  const soldeCotisation = termine.cotise + enCours.cotise;
+  // Le fonds de caisse appartient à l'application (décision du 18/12/2026).
+  const soldeCotisation =
+    termine.cotise - termine.fonds + enCours.cotise - enCours.fonds;
   const portefeuilleRepo = manager.getRepository(Portefeuille);
   await portefeuilleRepo.save(
     portefeuilleRepo.create({

@@ -16,8 +16,6 @@ import { Epargne } from '../epargne/entities/epargne.entity';
 import { Cycle } from '../cycle/entities/cycle.entity';
 import { JourCotisation } from '../jour-cotisation/entities/jour-cotisation.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
-import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
-import { totalFondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
 import { JetonRafraichissementService } from '../jeton-rafraichissement/jeton-rafraichissement.service';
 import {
   Role,
@@ -49,8 +47,6 @@ export interface TableauDeBordAdmin {
     cotisation: number;
     epargne: number;
     bloque: number;
-    /** Part de `cotisation` déjà acquise à l'application : pas due aux membres. */
-    fondsVerrouilles: number;
   };
   caisseApplication: Record<string, number>;
   transactionsEnAttente: { nombre: number; montant: number };
@@ -153,9 +149,6 @@ export class AdminService {
         cotisation: Number(soldes?.cotisation ?? 0),
         epargne: Number(soldes?.epargne ?? 0),
         bloque: Number(soldes?.bloque ?? 0),
-        fondsVerrouilles: await totalFondsCaisseVerrouilles(
-          manager.getRepository(EcritureComptable),
-        ),
       },
       caisseApplication: Object.fromEntries(
         caisse.map((l) => [l.source, Number(l.total)]),

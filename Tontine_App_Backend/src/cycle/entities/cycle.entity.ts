@@ -47,6 +47,13 @@ export class Cycle {
   @Column({ type: 'enum', enum: StatutCycle, default: StatutCycle.EN_COURS })
   statut!: StatutCycle;
 
+  /**
+   * Jour où un retrait a fermé ce cycle avant sa fin (AAAA-MM-JJ, fuseau du
+   * pays). Null sinon. Le score ne compte la régularité que jusqu'à ce jour.
+   */
+  @Column({ type: 'date', nullable: true })
+  fermeLe!: string | null;
+
   /** Nombre de rappels « nouveau cycle ? » déjà envoyés (0, 1 ou 2). */
   @Column({ type: 'int', default: 0 })
   rappelsEnvoyes!: number;

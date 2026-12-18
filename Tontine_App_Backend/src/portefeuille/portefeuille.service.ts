@@ -2,8 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Portefeuille } from './entities/portefeuille.entity';
-import { fondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
-import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
+import {
+  etatsCyclesRetrait,
+  fondsCaisseAffiche,
+} from '../retrait/cycles-retrait.util';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { StatutTransaction, TypeTransaction } from '../common/enums';
 
@@ -20,8 +22,6 @@ export class PortefeuilleService {
   constructor(
     @InjectRepository(Portefeuille)
     private readonly repo: Repository<Portefeuille>,
-    @InjectRepository(EcritureComptable)
-    private readonly ecritureRepo: Repository<EcritureComptable>,
     @InjectRepository(Transaction)
     private readonly txRepo: Repository<Transaction>,
   ) {}
@@ -46,10 +46,11 @@ export class PortefeuilleService {
 
   /**
    * Vue du portefeuille du membre connecté.
-   *  - `fondsCaisseRetenu` = mise de chaque cycle commencé depuis le dernier
-   *    retrait total (0 tant qu'aucun dépôt n'a eu lieu).
-   *  - `retirable` = max(0, soldeCotisation − fondsCaisseRetenu − soldeBloque
-   *                        − retraitsEnAttente).
+   *  - `soldeCotisation` ne contient plus le fonds de caisse : il appartient à
+   *    l'application dès son prélèvement (décision du 18/12/2026).
+   *  - `fondsCaisseRetenu` = fonds des cycles en cours ou qui ont encore de
+   *    l'argent : une information pour le membre (`fondsCaisseAffiche`).
+   *  - `retirable` = max(0, soldeCotisation − soldeBloque − retraitsEnAttente).
    *
    * Sans aucune écriture, tout vaut 0 sans erreur.
    */
@@ -61,7 +62,9 @@ export class PortefeuilleService {
       throw new NotFoundException('Portefeuille introuvable.');
     }
 
-    const fondsCaisseRetenu = await this.fondsCaisseRetenuDuMembre(membreId);
+    const fondsCaisseRetenu = fondsCaisseAffiche(
+      await etatsCyclesRetrait(this.repo.manager, membreId),
+    );
 
     // Retraits en attente : on les déduit du retirable pour que le membre ne
     // puisse pas initier deux retraits simultanés.
@@ -80,10 +83,7 @@ export class PortefeuilleService {
 
     const retirable = Math.max(
       0,
-      portefeuille.soldeCotisation -
-        fondsCaisseRetenu -
-        portefeuille.soldeBloque -
-        retraitReserve,
+      portefeuille.soldeCotisation - portefeuille.soldeBloque - retraitReserve,
     );
 
     return {
@@ -93,11 +93,6 @@ export class PortefeuilleService {
       fondsCaisseRetenu,
       retirable,
     };
-  }
-
-  /** Fonds de caisse encore verrouillés (voir `fondsCaisseVerrouilles`). */
-  fondsCaisseRetenuDuMembre(membreId: number): Promise<number> {
-    return fondsCaisseVerrouilles(this.ecritureRepo, membreId);
   }
 
   /** Alias `retirableDuMois` demandé par le contexte (= retirable calculé). */

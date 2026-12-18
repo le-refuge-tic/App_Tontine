@@ -9,8 +9,17 @@ import {
 } from 'class-validator';
 
 export class CreerRetraitDto {
+  @ApiProperty({
+    description:
+      'Cycle dont on retire l’argent (id de GET /retraits/cycles). Cycle en cours non bouclé : seulement `total`.',
+  })
+  @IsInt()
+  @IsPositive()
+  cycleId!: number;
+
   @ApiPropertyOptional({
-    description: 'Montant à retirer (devise du pays). Exclusif avec total.',
+    description:
+      'Montant à retirer (devise du pays). Exclusif avec total. Seulement sur un cycle fini (terminé ou bouclé).',
   })
   @ValidateIf((o: CreerRetraitDto) => !o.total)
   @IsInt()
@@ -18,7 +27,8 @@ export class CreerRetraitDto {
   montant?: number;
 
   @ApiPropertyOptional({
-    description: 'Retrait total du solde disponible. Exclusif avec montant.',
+    description:
+      'Vider le cycle choisi (« Tout retirer »). Exclusif avec montant.',
   })
   @ValidateIf((o: CreerRetraitDto) => !o.montant)
   @IsBoolean()

@@ -257,27 +257,42 @@ export interface ApercuRetraitEpargne {
 
 /** Aperçu d'un retrait de cotisation, renvoyé par GET /retraits/apercu. */
 export interface ApercuRetraitCotisation {
+  cycleId: number;
   montant: number;
-  /** Taux en pourcentage (ex. 5 ou 2.75), à afficher via formaterTaux. */
+  /** Taux en pourcentage (ex. 5), à afficher via formaterTaux. 0 aujourd'hui. */
   tauxApplicable: number;
-  /** Vrai si une partie du montant est pénalisée (argent de cycles non bouclés). */
+  /** Vrai si le membre vide son cycle en cours avant de l'avoir bouclé. */
   estAnticipe: boolean;
-  /** Dernier jour du cycle en cours (AAAA-MM-JJ), null sans cycle. */
-  dateEcheance: string | null;
-  /** Vrai si le cycle en cours a ses 31 jours payés (null sans cycle en cours). */
-  cycleEnCoursBoucle: boolean | null;
-  /** Part venant de cycles bouclés (jamais pénalisée). */
-  montantSansPenalite: number;
-  /** Part venant de cycles non bouclés, pénalisée. */
-  montantPenalise: number;
+  /** Vrai si ce retrait fermera le cycle (cycle encore en cours). */
+  fermeLeCycle: boolean;
   retenue: number;
   frais: number;
   netEstime: number;
   estRealisable: boolean;
 }
 
+/** Cycle où il reste de l'argent, renvoyé par GET /retraits/cycles (plus récent d'abord). */
+export interface CycleRetirable {
+  cycleId: number;
+  numero: number;
+  dateDebut: string;
+  dateFin: string;
+  statut: "en_cours" | "termine";
+  estBoucle: boolean;
+  /** Faux : cycle en cours pas encore bouclé, seul « Tout retirer » est permis. */
+  retraitPartielPermis: boolean;
+  /** Vrai si un retrait fermera ce cycle (encore en cours). */
+  fermeraLeCycle: boolean;
+  /** Fonds de caisse prélevé sur ce cycle (gardé par l'application). */
+  fondsCaisse: number;
+  disponible: number;
+}
+
 /** Demande de retrait de projet : un montant OU tout le solde. */
 export type DemandeRetraitEpargne = { montant: number } | { total: true };
+
+/** Demande de retrait de cotisation : le cycle choisi, puis un montant OU tout son argent. */
+export type DemandeRetraitCotisation = { cycleId: number } & DemandeRetraitEpargne;
 
 /** Vue d'une épargne (projet) telle que renvoyée par GET /epargnes et GET /epargnes/:id. */
 export interface EpargneVue {

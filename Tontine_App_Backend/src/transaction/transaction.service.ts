@@ -19,7 +19,6 @@ import {
   Repository,
 } from 'typeorm';
 import { Transaction } from './entities/transaction.entity';
-import { fondsCaisseVerrouilles } from '../ecriture-comptable/fonds-caisse.util';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
@@ -43,7 +42,6 @@ import {
 } from '../common/enums';
 import { dateLocaleISO } from '../common/utils/dates.util';
 import { PaysService } from '../pays/pays.service';
-import { estCycleBoucle } from '../common/utils/cycle.util';
 
 /**
  * Statuts FedaPay d'une transaction réellement payée (`transferred` : payée,
@@ -407,7 +405,12 @@ export class TransactionService implements OnApplicationBootstrap {
     //    de la transaction, car c'est le même manager).
     const transaction = await txRepo.findOne({
       where: { id: transactionId },
-      relations: { membre: true, epargne: true, retraitEpargne: true },
+      relations: {
+        membre: true,
+        epargne: true,
+        retraitEpargne: true,
+        cycle: true,
+      },
     });
     if (!transaction) {
       throw new NotFoundException(
@@ -614,18 +617,20 @@ export class TransactionService implements OnApplicationBootstrap {
   // ─────────────────────────────────────────────────────────────────────────
 
   /**
-   * Confirme un retrait envoyé via FedaPay Payout. Effets :
+   * Confirme un retrait de cotisation envoyé via FedaPay Payout. Effets :
    *
    * 1. Met le statut à `reussi` et relit les frais réels (lirePayout).
-   * 2. Écriture grand livre : RETRAIT débit (montant − retenue), puis
-   *    PENALITE_COTISATION ou RETENUE_COTISATION débit (retenue) + caisse.
-   * 3. Si retrait total :
-   *    a. Écriture supplémentaire RETRAIT débit = soldeCotisation - montantRetrait.
-   *    b. Passer les jours A_PAYER du cycle en cours en PERDU.
-   *    c. Clôturer ce cycle (TERMINE). La souscription reste active et un
-   *       cycle « à venir » est conservé : une tontine = un cycle.
-   *    d. Notification RETRAIT_EFFECTUE.
-   * 4. Recalculer le portefeuille.
+   * 2. Écritures du grand livre, rattachées au cycle choisi : RETRAIT débit
+   *    (montant − retenue), puis PENALITE_COTISATION ou RETENUE_COTISATION
+   *    débit (retenue) + caisse de l'application.
+   * 3. Cycle choisi encore en cours : fermé (décision du 17/12/2026). Ses
+   *    jours non payés sont perdus, sans rattrapage ; `fermeLe` = jour de la
+   *    demande. Un cycle « à venir » n'est pas touché.
+   * 4. « Tout retirer » : notification RETRAIT_EFFECTUE.
+   * 5. Recalculer le portefeuille.
+   *
+   * Le fonds de caisse n'est plus « libéré » : il appartient à l'application
+   * dès son prélèvement (décision du 18/12/2026).
    */
   private async confirmerRetrait(
     transaction: Transaction,
@@ -652,6 +657,8 @@ export class TransactionService implements OnApplicationBootstrap {
     const membreId = transaction.membre.id;
 
     // 2. Écriture RETRAIT principale : montant demandé − retenue (net versé + frais).
+    const cycleRetrait = transaction.cycle ?? null;
+    const lienCycle = cycleRetrait ? { id: cycleRetrait.id } : null;
     const montantRetenu = transaction.montantRetenu ?? 0;
     await EcritureComptable.enregistrer(manager, {
       type: TypeEcriture.RETRAIT,
@@ -660,15 +667,14 @@ export class TransactionService implements OnApplicationBootstrap {
       description: 'Retrait vers Mobile Money',
       membre: { id: membreId },
       transaction: { id: transaction.id },
-      cycle: null,
+      cycle: lienCycle,
       pret: null,
       remboursement: null,
     });
 
-    // 2 bis. Pénalité (part prise sur l'argent de cycles non bouclés) ou
-    //        retenue (argent de cycles bouclés), figée à la demande, + ligne
-    //        de caisse de l'application.
-    //        Somme des deux écritures = montant demandé.
+    // 2 bis. Pénalité (cycle en cours vidé avant d'être bouclé) ou retenue
+    //        (cycle fini), figée à la demande, + ligne de caisse de
+    //        l'application. Somme des deux écritures = montant demandé.
     if (montantRetenu > 0) {
       const anticipe = transaction.estAnticipe === true;
       const ecritureRetenue = await EcritureComptable.enregistrer(manager, {
@@ -678,11 +684,11 @@ export class TransactionService implements OnApplicationBootstrap {
         montant: montantRetenu,
         sens: SensEcriture.DEBIT,
         description: anticipe
-          ? 'Pénalité : retrait sur un cycle non bouclé'
-          : 'Retenue : retrait sur un cycle bouclé',
+          ? 'Pénalité : cycle vidé avant d’être bouclé'
+          : 'Retenue : retrait sur un cycle fini',
         membre: { id: membreId },
         transaction: { id: transaction.id },
-        cycle: null,
+        cycle: lienCycle,
         pret: null,
         remboursement: null,
       });
@@ -699,81 +705,19 @@ export class TransactionService implements OnApplicationBootstrap {
       );
     }
 
-    // 2 ter. Décision du 14/12/2026 : un retrait pendant un cycle bouclé
-    //        (31 jours payés) arrête ce cycle ; le membre peut en lancer un
-    //        nouveau. (Le retrait total, plus bas, clôture de toute façon.)
-    //
-    //        Seul un cycle déjà commencé le jour de la DEMANDE est concerné : si
-    //        FedaPay confirme le lendemain, le cycle suivant, démarré entre-temps,
-    //        n'est pas touché.
-    const jourDemande = dateLocaleISO(
-      await this.paysService.fuseauDuMembre(membreId),
-      transaction.dateOperation,
-    );
-    if (!transaction.estRetraitTotal) {
-      await this.arreterCycleBoucle(membreId, jourDemande, manager);
+    // 3. Décision du 17/12/2026 : un retrait ferme le cycle choisi s'il est
+    //    encore en cours (« Tout retirer », ou retrait sur un cycle bouclé).
+    //    Le jour de la DEMANDE est gardé : FedaPay peut confirmer plus tard.
+    if (cycleRetrait && cycleRetrait.statut === StatutCycle.EN_COURS) {
+      const jourDemande = dateLocaleISO(
+        await this.paysService.fuseauDuMembre(membreId),
+        transaction.dateOperation,
+      );
+      await this.fermerCycle(cycleRetrait.id, jourDemande, manager);
     }
 
-    // 3. Traitement spécifique au retrait total.
+    // 4. Notification du retrait total (le cycle choisi est vidé).
     if (transaction.estRetraitTotal) {
-      // Écriture de libération des fonds de caisse (retrait total uniquement).
-      // Le type LIBERATION_FONDS (débit) annule le résidu non retirable
-      // (fondsCaisseRetenu). Montant exact = fondsCaisseRetenu du membre.
-      // Résultat après recalculerPortefeuille :
-      //   soldeCotisation = SUM(cotisation credit)
-      //                   - SUM(retrait + retenue debit) [= montant retrait]
-      //                   - SUM(liberation_fonds debit) [= fondsCaisseRetenu]
-      //                   = 0  ✓
-      // Aucune ligne dans CaisseApplication : les fonds y sont déjà acquis.
-      const fondsCaisseRetenu = await fondsCaisseVerrouilles(
-        manager.getRepository(EcritureComptable),
-        membreId,
-      );
-      if (fondsCaisseRetenu > 0) {
-        await EcritureComptable.enregistrer(manager, {
-          type: TypeEcriture.LIBERATION_FONDS,
-          montant: fondsCaisseRetenu,
-          sens: SensEcriture.DEBIT,
-          description: 'Libération des fonds de caisse retenus (retrait total)',
-          membre: { id: membreId },
-          transaction: { id: transaction.id },
-          cycle: null,
-          pret: null,
-          remboursement: null,
-        });
-      }
-      // a. Une tontine = un cycle (décision du 15/12/2026) : le retrait total
-      //    ne termine que le cycle en cours. La souscription reste active et
-      //    un cycle « à venir » déjà lancé est conservé.
-      const cyclesEnCours = await manager
-        .getRepository(Cycle)
-        .createQueryBuilder('c')
-        .innerJoin('c.souscription', 's')
-        .where('s.membre_id = :membreId', { membreId })
-        .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
-        .andWhere('c.date_debut <= :jourDemande', { jourDemande })
-        .getMany();
-
-      for (const cycle of cyclesEnCours) {
-        // b. Passer les jours A_PAYER en PERDU.
-        await manager
-          .getRepository(JourCotisation)
-          .createQueryBuilder()
-          .update()
-          .set({ statut: StatutJourCotisation.PERDU })
-          .where('cycle_id = :cycleId AND statut = :statut', {
-            cycleId: cycle.id,
-            statut: StatutJourCotisation.A_PAYER,
-          })
-          .execute();
-
-        // c. Clôturer le cycle.
-        await manager
-          .getRepository(Cycle)
-          .update(cycle.id, { statut: StatutCycle.TERMINE });
-      }
-
-      // d. Notification.
       try {
         const { symboleDevise } = await this.paysService.duMembre(membreId);
         await this.notificationService.create({
@@ -1029,28 +973,36 @@ export class TransactionService implements OnApplicationBootstrap {
   // ─────────────────────────────────────────────────────────────────────────
 
   /**
-   * Termine le cycle en cours du membre s'il est bouclé (tous ses jours
-   * payés). Sans effet sinon, ni sur un cycle commencé après `jourDemande`.
+   * Ferme un cycle en cours après un retrait : jours non payés perdus (pas de
+   * rattrapage), statut `termine`, `fermeLe` = jour de la demande. La
+   * condition « encore en cours » est dans la requête.
    */
-  private async arreterCycleBoucle(
-    membreId: number,
+  private async fermerCycle(
+    cycleId: number,
     jourDemande: string,
     manager: EntityManager,
   ): Promise<void> {
-    const cycle = await manager
+    const resultat = await manager
       .getRepository(Cycle)
-      .createQueryBuilder('c')
-      .innerJoin('c.souscription', 's')
-      .leftJoinAndSelect('c.jourCotisations', 'j')
-      .where('s.membre_id = :membreId', { membreId })
-      .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
-      .andWhere('c.date_debut <= :jourDemande', { jourDemande })
-      .getOne();
-    if (cycle && estCycleBoucle(cycle.jourCotisations ?? [])) {
-      await manager
-        .getRepository(Cycle)
-        .update(cycle.id, { statut: StatutCycle.TERMINE });
-    }
+      .createQueryBuilder()
+      .update()
+      .set({ statut: StatutCycle.TERMINE, fermeLe: jourDemande })
+      .where('id = :cycleId AND statut = :statut', {
+        cycleId,
+        statut: StatutCycle.EN_COURS,
+      })
+      .execute();
+    if (!resultat.affected) return;
+    await manager
+      .getRepository(JourCotisation)
+      .createQueryBuilder()
+      .update()
+      .set({ statut: StatutJourCotisation.PERDU })
+      .where('cycle_id = :cycleId AND statut = :statut', {
+        cycleId,
+        statut: StatutJourCotisation.A_PAYER,
+      })
+      .execute();
   }
 
   /** Met à jour le statut du jour avec le bon manager de transaction. */
@@ -1094,7 +1046,11 @@ export class TransactionService implements OnApplicationBootstrap {
    * Recalcule le portefeuille du membre depuis le grand livre des écritures.
    *
    * - soldeCotisation = SUM(cotisation credit) − SUM(cotisation debit)
-   *                     − SUM(retrait debit)
+   *                     − SUM(retrait|penalite_cotisation|retenue_cotisation debit)
+   *                     − SUM(fonds_caisse debit)
+   *   Le fonds de caisse appartient à l'application dès son prélèvement
+   *   (décision du 18/12/2026) : il n'est jamais dans le solde du membre.
+   *   `liberation_fonds` n'est plus écrite (anciennes données : base remise à zéro).
    * - soldeEpargne    = SUM(epargne credit) − SUM(epargne|retrait_epargne|penalite|retenue_epargne debit)
    * - soldeBloque     = SUM(gage_bloque credit) − SUM(gage_libere|gage_preleve debit)
    */
@@ -1115,7 +1071,7 @@ export class TransactionService implements OnApplicationBootstrap {
         'coti_debit',
       )
       .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type IN ('retrait','liberation_fonds','penalite_cotisation','retenue_cotisation') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
+        `COALESCE(SUM(CASE WHEN e.type IN ('retrait','fonds_caisse','penalite_cotisation','retenue_cotisation') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
         'retrait_debit',
       )
       .addSelect(

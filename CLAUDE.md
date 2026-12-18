@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 16/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 18/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -101,7 +101,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
 - Bas d'écran : `Ecran` ajoute toujours la barre de navigation du téléphone
   (`paddingBas` vient en plus). Page avec son propre `ScrollView` : ajouter
   `useSafeAreaInsets().bottom` à la marge basse.
-- Dire **« verrouillé »** (jamais « retenu ») pour le fonds de caisse.
+- Fonds de caisse : il appartient à l'app (18/12/2026). À l'écran : « fonds de caisse,
+  gardé par l'app » (plus « verrouillé », qui laissait croire à l'argent du membre).
 - **Aucun taux écrit en dur**, ni côté mobile ni côté serveur. Les taux sont lus
   dans `ParametreSysteme` : `penalite_epargne_anticipee`, `retenue_epargne_echeance`
   (projets), `penalite_retrait_cotisation`, `retenue_retrait_cotisation`
@@ -153,33 +154,43 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 - **Paiement en avance** : `POST /depots` avec `jourIds` accepte tout jour
   `a_payer` **du cycle en cours** (retard dans le cycle, aujourd'hui, ou à venir).
 - **Fonds de caisse** = la mise, prélevée **au premier dépôt de chaque cycle**,
-  jamais rendue. Sans rapport avec la pénalité. Lié à **un seul cycle** (confirmé
-  par Pédro le 14/12/2026) : un retrait partiel n'y touche pas, un retrait total
-  solde ceux des cycles passés. Toujours le calculer avec `fondsCaisseVerrouilles`
-  (`ecriture-comptable/fonds-caisse.util.ts`).
-- **Une tontine = un cycle** (décision de Pédro du 15/12/2026). Le **retrait
-  total** vide tout l'argent disponible (anciens cycles compris) et termine
-  **seulement le cycle en cours** : la souscription reste `active`, un cycle
-  `a_venir` déjà lancé est conservé et démarre à sa date ; sinon le membre en
-  relance un quand il veut. Un retrait (total, ou partiel sur cycle bouclé)
-  n'arrête que le cycle commencé **au plus tard le jour de la demande**
-  (`jourDemande` dans `confirmerRetrait`), même si FedaPay confirme après.
-  ⚠️ **Changement de plan** : avant, le retrait total clôturait la souscription.
+  jamais rendue. ⚠️ **Changement de plan (18/12/2026, Pédro)** : il **appartient à
+  l'app dès son prélèvement** (renfloue la caisse) : `soldeCotisation` ne le contient
+  plus (`recalculerPortefeuille` déduit `fonds_caisse`), `liberation_fonds` n'est plus
+  écrite, `fonds-caisse.util.ts` supprimé. Le membre le **voit quand même** dans la
+  barre de répartition (« Fonds de caisse (pour l'app) », `fondsCaisseAffiche` : cycles
+  en cours ou avec de l'argent), à garder sauf décision contraire de M. Roland.
+- **Une tontine = un cycle** (décision de Pédro du 15/12/2026) : la souscription
+  reste `active` après un retrait ; un cycle `a_venir` déjà lancé est conservé et
+  démarre à sa date ; sinon le membre en relance un quand il veut.
 - **Cycle bouclé** = ses 31 jours payés (`estCycleBoucle`, `cycle.util.ts`).
-- **Retrait de cotisation** (décisions du 14/12/2026, remplacent la règle
-  « avant le dernier jour » et l'option A du 03/12) : l'argent des cycles
-  **bouclés** est libre (`retenue_retrait_cotisation` = 0) et part en premier ;
-  l'argent des cycles **non bouclés** (en cours, ou terminés sans être bouclés,
-  pour toujours) est pénalisé à `penalite_retrait_cotisation` (5 %). La date
-  ne compte plus. Le même argent n'est jamais pénalisé deux fois
-  (`transactions.montant_penalise`). Un retrait pendant un cycle bouclé
-  **arrête ce cycle** (le membre peut en lancer un nouveau).
-  Code : `calculerArgentPenalisable` et `determinerRetenue`
-  (`retrait.service.ts`), `repartirRetraitCotisation` (`retrait.util.ts`),
-  `arreterCycleBoucle` (`transaction.service.ts`).
-  Écritures : `PENALITE_COTISATION` (source caisse `PENALITE`), ou
-  `RETENUE_COTISATION` si la retenue redevient > 0. **Ne pas utiliser
-  `PENALITE`**, compté dans le solde épargne.
+- **Retrait de cotisation par cycle — CODÉ le 18/12/2026, commité et poussé, migré sur Neon** (règle de
+  M. Roland du 17/12 + décisions de Pédro des 17-18/12). ⚠️ **Changement de plan** :
+  remplace la pénalité des cycles non bouclés (14/12) et « Tout retirer = tous les
+  cycles » (15/12).
+  - Le membre **choisit un cycle** (`GET /retraits/cycles`, `cycleId` obligatoire dans
+    `GET /retraits/apercu` et `POST /retraits`). Argent d'un cycle = ses cotisations
+    − son fonds − ses retraits (attente comprise) : **une seule fonction**,
+    `etatsCyclesRetrait` (`retrait/cycles-retrait.util.ts`).
+  - **Cycle fini** (terminé, ou en cours mais **bouclé**) : partiel ou total, sans malus.
+    **Cycle en cours non bouclé** : **seulement « Tout retirer »** (400 sinon) =
+    retrait **anticipé** (`estAnticipe`).
+  - « Tout retirer » = **vider le cycle choisi** seulement.
+  - Un retrait **ferme** le cycle choisi s'il est encore en cours (`fermerCycle`,
+    `transaction.service.ts`) : jours `a_payer` → `perdu`, `cycles.ferme_le` = jour de
+    la demande. Un cycle déjà terminé ou `a_venir` n'est pas touché.
+  - **Pas de pénalité** : `penalite_retrait_cotisation` à **0** (à régler sur le site
+    admin ; le code reste). Elle ne s'applique qu'au retrait anticipé. Taux 0 → l'écran
+    Retirer n'affiche **rien** sur la pénalité ; > 0 → « Si tu retires maintenant, X %
+    seront retenus ». `retenue_retrait_cotisation` (0) pour un cycle fini.
+  - **Score** : un retrait anticipé garde le **malus** (même à 0 %) ; régularité d'un
+    cycle fermé comptée **jusqu'à `ferme_le`** ; « bouclé » = ses 31 jours payés.
+  - Écritures du retrait rattachées au cycle : `RETRAIT`, puis `PENALITE_COTISATION`
+    (source caisse `PENALITE`) ou `RETENUE_COTISATION` si retenue > 0. **Ne pas utiliser
+    `PENALITE`**, compté dans le solde épargne.
+  - Migration `1796900000000-RetraitParCycle` (`transactions.cycle_id`,
+    `cycles.ferme_le`, `transactions.montant_penalise` supprimée).
+  - Projets : règles inchangées.
 
 ### Plusieurs pays — PLAN VALIDÉ le 11/12/2026 (lot 1 backend commité `1cf6002`, migré sur Neon, déployé ; lot 2 mobile testé et commité par Pédro, `c388134`)
 - Le code ne doit **pas dépendre du FCFA** ni du Bénin : tout est porté par les
@@ -413,9 +424,6 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
   rappels d'un cycle attendent le premier passage (hh:05) serveur réveillé.
-- Retrait pénalisé, puis cycle bouclé quand même : une partie de l'argent du
-  cycle suivant peut échapper aux 5 % (voir `calculerArgentPenalisable`).
-  Dépend des questions 3 et 4 ci-dessous : ne pas corriger avant.
 
 ### Questions encore sans réponse de M. Roland (ne pas les trancher seul)
 1. Récupération de compte (mot de passe / code de retrait oublié) : par SMS ou
@@ -427,18 +435,10 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
    au restant (objectif − montant, dépôts en attente compris, vérifié à la
    création du dépôt) ; C) B + permettre d'**augmenter** l'objectif après le
    1er dépôt (lié au `TODO(decision)` de `modifier`). Avis de Claude : C.
-3. **Retrait partiel sur un cycle non bouclé** (question envoyée par Pédro le
-   15/12/2026) : A) le cycle se **ferme** (règle de Pédro, avis de Claude : A) ;
-   B) il continue (**code actuel**) ; si B, la pénalité déjà payée est-elle gardée
-   ou rendue quand le membre finit ses 31 jours ? Dans tous les cas, un retrait
-   pris seulement sur d'anciens cycles bouclés n'arrête pas un cycle en cours
-   non bouclé (confirmé par Pédro, déjà le cas).
-4. **Choisir le cycle du retrait** (idée de Pédro du 15/12/2026, PAS DÉCIDÉE,
-   rien codé) : le membre choisit de quelle tontine il retire ; solde et
-   pénalité propres à chaque cycle ; proposition : un seul cycle par retrait,
-   « Tout retirer » = vider le cycle choisi (⚠️ changerait la décision du
-   15/12). Demande une migration (retraits reliés à un cycle), le calcul serveur
-   et l'écran Retirer. Plan à présenter **avec** la réponse à la question 3.
+3. ~~Retrait partiel sur un cycle non bouclé~~ → **RÉPONDU le 17/12/2026** : pas de
+   partiel sur un cycle en cours non bouclé ; un retrait ferme le cycle, sans pénalité.
+4. ~~Choisir le cycle du retrait~~ → **CODÉ le 18/12/2026** (section « Retrait de
+   cotisation par cycle »).
 Vocabulaire : « bouclé » = 31 jours payés ; « fermé » = arrêté, complet ou non.
 Plus tard : épargne obligatoire (détails) et prêts.
 
@@ -447,8 +447,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 ### Backend
 - Auth, cycles, cotisation, dépôts, retraits avec jeton, épargne/projets, webhook
   idempotent, rapport.
-- Pénalité de retrait de cotisation (5 % avant la fin du cycle) + aperçu
-  `GET /retraits/apercu`.
+- Retrait de cotisation **par cycle** (18/12/2026) : `GET /retraits/cycles`,
+  aperçu `GET /retraits/apercu?cycleId=…`, pénalité paramétrable (0).
 - Aperçu de retrait de projet `GET /epargnes/:id/apercu-retrait`.
 - **Module admin minimal** (`src/admin/`) : tableau de bord, membres, fiche,
   déblocage, réinitialisations, statut (suspendre/réactiver/clôturer),
@@ -457,8 +457,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **511 tests**, 29 suites (`npm test`) + **27 tests d'intégrité**
-  (`npm run test:integrite`), le 16/12/2026.
+- Dernier compte : **500 tests**, 29 suites (`npm test`) + **29 tests d'intégrité**
+  (`npm run test:integrite`), le 18/12/2026 (anciens tests de pénalité remplacés).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -466,6 +466,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Neon le 15/12**.
   Puis `1796800000000-CodeRetraitCinqChiffres` (efface les anciens codes de
   retrait), **exécutée sur Neon le 15/12** après le déploiement de Render.
+  Puis `1796900000000-RetraitParCycle` : **Neon remise à zéro et migrée le 18/12**
+  (`npm run db:reset -- --force --yes`, accord de Pédro ; tous les comptes effacés,
+  admin recréé par le seed).
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
@@ -508,8 +511,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    (2 bis) code de retrait à l'inscription + page Paramètres → **commité**
    (`f97c498`) ; (2 ter) OTP par WhatsApp : plan à présenter ;
    (3) refonte des cycles → **en ligne** (PR #1, 15/12), pas encore testée sur
-   téléphone : **tests dans Expo Go d'abord**, APK après le plan sur les
-   retraits (questions 3 et 4, section 4) ; correction du retrait total → **commitée**
+   téléphone : **tests dans Expo Go d'abord** ; retrait par cycle **en ligne le 18/12**
+   (à tester dans Expo Go ; `penalite_retrait_cotisation` à mettre à 0), puis nouvelle APK ; correction du retrait total → **commitée**
    (`649808d`) ; clavier du code après une erreur → **commité** (`52cd5a8`) ; animations sans rebond, numéro vérifié dès « Continuer », code de retrait à 5 chiffres → **codés** (état : `PASSATION.md`) ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
    (4) score de fiabilité → **en ligne** (PR #1), puis groupes ;
    (5) épargne obligatoire, prêts.

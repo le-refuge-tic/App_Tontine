@@ -16,6 +16,7 @@ import { EcritureComptable } from '../../ecriture-comptable/entities/ecriture-co
 import { RetraitEpargne } from '../../retrait-epargne/entities/retrait-epargne.entity';
 import { Epargne } from '../../epargne/entities/epargne.entity';
 import { MoyenPaiement } from '../../pays/entities/moyen-paiement.entity';
+import { Cycle } from '../../cycle/entities/cycle.entity';
 
 /**
  * Transaction Mobile Money (dépôt / retrait). Création publique interdite :
@@ -73,8 +74,17 @@ export class Transaction {
   moyenPaiement?: MoyenPaiement | null;
 
   /**
-   * Indique si ce retrait est un retrait total du solde disponible.
-   * Faux pour les dépôts et les retraits partiels.
+   * Retrait de cotisation : cycle choisi par le membre (décision du
+   * 17/12/2026). Null pour les dépôts et les retraits de projet.
+   */
+  @ManyToOne(() => Cycle, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'cycle_id' })
+  @Index('idx_transaction_cycle')
+  cycle?: Cycle | null;
+
+  /**
+   * Retrait de cotisation : vrai si le membre vide le cycle choisi
+   * (« Tout retirer »). Faux pour les dépôts et les retraits partiels.
    */
   @Column({ type: 'boolean', default: false })
   estRetraitTotal!: boolean;
@@ -99,16 +109,12 @@ export class Transaction {
   })
   tauxRetenue!: number | null;
 
-  /** Retrait de cotisation : vrai si une pénalité s'applique (argent de cycles non bouclés). Null sinon. */
+  /**
+   * Retrait de cotisation : vrai si le membre vide son cycle en cours avant de
+   * l'avoir bouclé (malus du score, `penalite_retrait_cotisation`). Null sinon.
+   */
   @Column({ type: 'boolean', nullable: true })
   estAnticipe!: boolean | null;
-
-  /**
-   * Retrait de cotisation : part du montant prise sur l'argent de cycles non
-   * bouclés, donc pénalisée. Sert à ne pas pénaliser deux fois le même argent.
-   */
-  @Column({ type: 'int', default: 0 })
-  montantPenalise!: number;
 
   /**
    * Épargne ciblée par cette transaction (dépôt ou retrait d'épargne).

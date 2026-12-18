@@ -4,6 +4,89 @@
 
 ---
 
+## Session du 17-18/12/2026 — retrait sans pénalité, cycle fermé, choix du cycle (CODÉ, commité, poussé, migré)
+
+Vérifications de départ : backend `npm test` → 29 suites, **511 passés** ; `eslint` → exit 0 ;
+mobile `tsc` et `lint` → exit 0.
+
+### Décisions (M. Roland via Pédro, puis Pédro)
+⚠️ **Changement de plan** : remplace la pénalité des cycles non bouclés (14/12).
+1. Retrait de tontine **à tout moment, sans pénalité** ; l'app garde seulement le fonds de caisse.
+2. Après un retrait, **le cycle se ferme**, sans rattrapage (répond à la question 3).
+3. Projets : règles inchangées pour le moment.
+4. Pénalité : **paramètre `penalite_retrait_cotisation` à 0**, pas de code supprimé. Taux 0 →
+   l'écran Retirer n'affiche rien sur la pénalité ; taux > 0 → il annonce le pourcentage.
+5. **Choix du cycle du retrait gardé** (question 4).
+
+### Constaté dans le code (lecture seulement)
+- Taux à 0 aujourd'hui : l'écran Retirer afficherait quand même « pénalité de 0 % » en orange
+  et la répartition « sans pénalité / soumis à la pénalité » (`estAnticipe` reste vrai).
+- Le score compterait encore ces retraits comme « pénalisés » (`est_anticipe = true`,
+  `score.service.ts`).
+- `arreterCycleBoucle` (`transaction.service.ts`) ne ferme que les cycles **bouclés**.
+
+### Réponses de Pédro (18/12/2026)
+1. « Tout retirer » = vider **le cycle choisi**. ⚠️ Changement de plan : remplace la décision
+   du 15/12 (le retrait total vidait tous les cycles).
+2. Score : régularité comptée **jusqu'à la fermeture** du cycle, **et** un **malus** pour tout
+   retrait avant la fin du cycle (même sans pénalité d'argent).
+3. Le fonds de caisse revient à l'app, pas besoin que le membre retire tout d'abord.
+4. Base Neon : remise à zéro acceptée pour cette étape.
+
+### Corrections de Pédro au plan (18/12/2026)
+- **Fonds de caisse = argent de l'app dès son prélèvement**, plus celui du membre (sert à
+  renflouer la caisse de l'app). ⚠️ Changement : aujourd'hui il reste dans le solde du
+  membre (« verrouillé ») jusqu'au retrait total (`liberation_fonds`).
+- **Pas de retrait partiel sur un cycle en cours** : partiel seulement sur un cycle fini
+  (sinon retirer 100 sur 1 000 fermerait le cycle). Sur le cycle en cours : « Tout retirer ».
+- Plan « A + B ensemble » : OK.
+
+### Dernières réponses et accord (18/12/2026)
+- Cycle en cours **déjà bouclé** = cycle fini (partiel permis, sans malus).
+- Pénalité (si remise > 0) : **seulement** « Tout retirer » d'un cycle en cours non bouclé.
+- Fonds de caisse : à l'app, mais **gardé dans la barre de répartition** (le membre doit savoir).
+- Accord pour coder.
+
+### Fait (règles complètes : `CLAUDE.md`, « Retrait de cotisation par cycle »)
+- Serveur : migration `1796900000000-RetraitParCycle` ; `retrait/cycles-retrait.util.ts`
+  (argent par cycle) ; `RetraitService` réécrit (`preparerRetrait`, `cyclesRetirables`,
+  `GET /retraits/cycles`, `cycleId` obligatoire) ; `confirmerRetrait` : écritures reliées
+  au cycle, `fermerCycle`, plus de `liberation_fonds` ; solde sans le fonds ; score
+  (régularité jusqu'à `ferme_le`, « bouclé » sur les 31 jours) ; tableau de bord admin
+  (`fondsVerrouilles` retiré) ; seed `membre-solde` corrigé. Supprimés :
+  `fonds-caisse.util.ts`, `repartirRetraitCotisation`, `calculerArgentPenalisable`.
+- Mobile : `ChoixCycleRetrait`, écran Retirer réécrit (cycle → montant ou « Tout retirer »
+  seul → aperçu), `useCyclesRetrait`, aperçu sans ligne de pénalité à 0 %, libellés « fonds
+  de caisse, gardé par l'app » (plus « verrouillé »), mode démo adapté.
+- Site admin : « argent dû aux membres » = soldes de cotisation (le fonds n'y est plus).
+- Pas fait (non demandé) : afficher le cycle de chaque retrait dans la fiche admin.
+
+### Vérifications (sorties réelles, 18/12/2026)
+- Backend : `npm test` → 29 suites, **500 passés** ; `test:integrite` → 2 suites, **29 passés**
+  (7 nouveaux : fonds hors du solde, « Tout retirer » qui ferme, partiel sur cycle bouclé ou
+  fini, cycle réservé, cycles successifs, score) ; `eslint src test` et `tsc` → exit 0.
+- Mobile : `tsc` et `lint` → exit 0. Site admin : lint OK, **15 tests passés**, build OK.
+- **Pas vu à l'écran** : dans Chromium (web), l'app de démo reste sur la connexion (le
+  stockage sécurisé n'existe pas sur le web) ; à vérifier dans Expo Go.
+
+### Mise en ligne (18/12/2026, à la demande de Pédro)
+- Neon : `npm run db:reset -- --force --yes` → 24 migrations dont `RetraitParCycle`, seed
+  (9 paramètres ajoutés, 17 venus des migrations), compte admin recréé. Puis
+  `npm run migration:run` → « No migrations are pending ». **Tous les comptes effacés.**
+- Commit et push sur `main` (sans mention de Claude) : Render se redéploie seul.
+
+### Par où reprendre (dans cet ordre)
+1. Site admin, page Paramètres : `penalite_retrait_cotisation` → **0** (la migration de 1795800000000
+   l'a remise à 5 lors de la remise à zéro).
+2. Attendre le déploiement de Render, se réinscrire dans **Expo Go**, tester : « Tout retirer » sur
+   le cycle en cours, puis un retrait partiel sur un cycle fini (membre de test :
+   `npm run seed:membre-solde`).
+3. Nouvelle APK (l'ancienne ne peut plus retirer : `cycleId` obligatoire).
+5. Signaler à M. Roland : le fonds de caisse reste montré au membre ; un retrait sur le cycle
+   en cours le ferme (jours restants perdus).
+
+---
+
 ## Session du 16/12/2026 (suite 4) — reflet de l'accueil plus fréquent (CODÉ, commité)
 
 Demande de Pédro : répétition plus rapide, vitesse de la lumière inchangée.

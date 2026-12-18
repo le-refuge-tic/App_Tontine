@@ -12,6 +12,8 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { buildDataSourceOptions } from '../src/config/typeorm.config';
 import {
+  SensEcriture,
+  StatutCycle,
   StatutSouscription,
   StatutTransaction,
   TypeEcriture,
@@ -40,6 +42,12 @@ import { Transaction } from '../src/transaction/entities/transaction.entity';
 import { TransactionService } from '../src/transaction/transaction.service';
 import { WebhookFedapay } from '../src/webhook-fedapay/entities/webhook-fedapay.entity';
 import { WebhookFedapayService } from '../src/webhook-fedapay/webhook-fedapay.service';
+import { JwtService } from '@nestjs/jwt';
+import { RetraitService } from '../src/retrait/retrait.service';
+import { JetonRetraitConsomme } from '../src/jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
+import { ScoreService } from '../src/score/score.service';
+import { ScoreFiabilite } from '../src/score/entities/score-fiabilite.entity';
+import type { DonneesScore } from '../src/score/calcul-score';
 
 const MISE = 500;
 
@@ -169,6 +177,17 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       .getRepository(Portefeuille)
       .findOneByOrFail({ membre: { id: membreId } });
 
+  /**
+   * Cotisations créditées au grand livre (fonds de caisse non déduit) : ce que
+   * vérifient les tests « crédité une seule fois ». Le solde du membre, lui,
+   * ne contient plus le fonds de caisse (décision du 18/12/2026).
+   */
+  const cotise = async (membreId: number) =>
+    (await ecritures(membreId, TypeEcriture.COTISATION)).reduce(
+      (s, e) => s + (e.sens === SensEcriture.CREDIT ? e.montant : -e.montant),
+      0,
+    );
+
   const ecritures = (membreId: number, type: TypeEcriture) =>
     ds
       .getRepository(EcritureComptable)
@@ -182,7 +201,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       const { membreId, jours } = await creerMembre();
       const id = await creerDepot(membreId, { jours: [jours[0]] });
       await Promise.all([1, 2, 3, 4, 5].map(() => confirmer(id)));
-      expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+      expect(await cotise(membreId)).toBe(MISE);
       expect(await ecritures(membreId, TypeEcriture.COTISATION)).toHaveLength(
         1,
       );
@@ -198,7 +217,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
           ids.push(await creerDepot(membreId, { jours: [j] }));
         }
         await Promise.all(ids.map(confirmer));
-        expect((await soldes(membreId)).soldeCotisation).toBe(3 * MISE);
+        expect(await cotise(membreId)).toBe(3 * MISE);
         expect(
           await ecritures(membreId, TypeEcriture.FONDS_CAISSE),
         ).toHaveLength(1);
@@ -242,7 +261,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       const ancien = await creerDepot(membreId, { jours: [jours[0]] });
       const annule = await service.annuler(ancien, membreId);
       expect(annule.statut).toBe(StatutTransaction.ANNULE);
-      expect((await soldes(membreId)).soldeCotisation).toBe(0);
+      expect(await cotise(membreId)).toBe(0);
 
       await confirmer(await creerDepot(membreId, { jours: [jours[0]] }));
       expect(await notifications(membreId)).toHaveLength(0);
@@ -250,7 +269,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       // Deux fois : un paiement tardif rejoué ne crédite pas deux fois.
       await Promise.all([confirmer(ancien), confirmer(ancien)]);
       expect(await statutDe(ancien)).toBe(StatutTransaction.REUSSI);
-      expect((await soldes(membreId)).soldeCotisation).toBe(2 * MISE);
+      expect(await cotise(membreId)).toBe(2 * MISE);
       expect(await notifications(membreId)).toHaveLength(1);
     });
 
@@ -286,7 +305,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       } finally {
         await ds.query(`ALTER TABLE notifications DROP CONSTRAINT panne`);
       }
-      expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+      expect(await cotise(membreId)).toBe(MISE);
       expect(await notifications(membreId)).toHaveLength(0);
     });
     it('dépôt refusé puis payé au 2e essai : crédité', async () => {
@@ -298,7 +317,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       );
       await confirmer(id);
       expect(await statutDe(id)).toBe(StatutTransaction.REUSSI);
-      expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+      expect(await cotise(membreId)).toBe(MISE);
     });
 
     it('mêmes jours payés deux fois en même temps : jour payé une fois, argent crédité en entier', async () => {
@@ -311,7 +330,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
           .getRepository(JourCotisation)
           .findOneByOrFail({ id: jours[0] });
         expect(jour.montantPaye).toBe(MISE);
-        expect((await soldes(membreId)).soldeCotisation).toBe(2 * MISE);
+        expect(await cotise(membreId)).toBe(2 * MISE);
       }
     });
   });
@@ -322,7 +341,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
       const id = await creerDepot(membreId, { jours: [jours[0]] });
       await Promise.all([service.annuler(id, membreId), confirmer(id)]);
       expect(await statutDe(id)).toBe(StatutTransaction.REUSSI);
-      expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+      expect(await cotise(membreId)).toBe(MISE);
     }
   });
 
@@ -358,7 +377,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
     await recevoir('transaction.transferred');
     await recevoir('transaction.canceled');
     expect(await statutDe(id)).toBe(StatutTransaction.REUSSI);
-    expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+    expect(await cotise(membreId)).toBe(MISE);
   });
 
   it('tâche automatique : dépôt annulé mais payé chez FedaPay → crédité', async () => {
@@ -371,7 +390,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
     fedapay.definirStatut('approved');
     await service.verifierDepotsFermes();
     expect(await statutDe(id)).toBe(StatutTransaction.REUSSI);
-    expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+    expect(await cotise(membreId)).toBe(MISE);
   });
 
   it('dépôt jamais transmis à FedaPay : fermé après 15 minutes', async () => {
@@ -515,7 +534,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
           depots.creer(membreId, dto),
         ]);
         expect(demandes).not.toHaveBeenCalled();
-        expect((await soldes(membreId)).soldeCotisation).toBe(MISE);
+        expect(await cotise(membreId)).toBe(MISE);
       }
     });
 
@@ -547,70 +566,179 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
     });
   });
 
-  describe('fonds de caisse : la mise du cycle, une seule fois', () => {
+  describe('retraits par cycle et fonds de caisse (décisions du 17-18/12/2026)', () => {
     const portefeuille = (membreId: number) =>
       new PortefeuilleService(
         ds.getRepository(Portefeuille),
-        ds.getRepository(EcritureComptable),
         ds.getRepository(Transaction),
       ).trouverMoi(membreId);
 
-    async function retirer(membreId: number, montant: number, total = false) {
+    /** Vrai RetraitService : seuls l'aperçu et la liste des cycles servent ici. */
+    const retraits = () =>
+      new RetraitService(
+        ds.getRepository(Transaction),
+        ds.getRepository(Membre),
+        ds.getRepository(Portefeuille),
+        ds.getRepository(EcritureComptable),
+        ds.getRepository(JetonRetraitConsomme),
+        fedapay,
+        {
+          getNumber: (cle: string) =>
+            cle === 'pourcentage_frais_retrait'
+              ? Promise.reject(new Error('absent'))
+              : Promise.resolve(0),
+        } as unknown as ParametreSystemeService,
+        new JwtService(),
+        paysServiceFaux as PaysService,
+      );
+
+    const cycleDuJour = async (jourId: number) =>
+      (
+        await ds.query<{ cycle_id: number }[]>(
+          `SELECT cycle_id FROM jours_cotisation WHERE id = $1`,
+          [jourId],
+        )
+      )[0].cycle_id;
+
+    /** Retrait sur un cycle, confirmé comme par FedaPay. */
+    async function retirer(
+      membreId: number,
+      cycleId: number,
+      montant: number,
+      total = false,
+      estAnticipe = false,
+    ) {
       const id = await creerDepot(
         membreId,
         { jours: [] },
         StatutTransaction.EN_ATTENTE,
         montant,
       );
-      await ds
-        .getRepository(Transaction)
-        .update(id, { type: TypeTransaction.RETRAIT, estRetraitTotal: total });
+      await ds.getRepository(Transaction).update(id, {
+        type: TypeTransaction.RETRAIT,
+        estRetraitTotal: total,
+        estAnticipe,
+        cycle: { id: cycleId },
+      });
       await confirmer(id);
     }
 
-    it('retrait partiel : le fonds du cycle reste verrouillé, le reste est retirable', async () => {
+    const cycle = (cycleId: number) =>
+      ds.getRepository(Cycle).findOneByOrFail({ id: cycleId });
+
+    const statutsJours = async (cycleId: number) =>
+      (
+        await ds.query<{ statut: string }[]>(
+          `SELECT statut FROM jours_cotisation WHERE cycle_id = $1 ORDER BY numero_jour`,
+          [cycleId],
+        )
+      ).map((j) => j.statut);
+
+    it('le fonds de caisse sort du solde du membre dès le premier dépôt', async () => {
       const { membreId, jours } = await creerMembre();
       await confirmer(await creerDepot(membreId, { jours }));
-      await retirer(membreId, 300);
       expect(await portefeuille(membreId)).toMatchObject({
-        soldeCotisation: 1200,
+        soldeCotisation: 2 * MISE,
         fondsCaisseRetenu: MISE,
-        retirable: 700,
+        retirable: 2 * MISE,
+      });
+      expect(
+        (await ecritures(membreId, TypeEcriture.FONDS_CAISSE)).map(
+          (e) => e.montant,
+        ),
+      ).toEqual([MISE]);
+    });
+
+    it('cycle en cours non bouclé : seul « Tout retirer », qui le vide et le ferme', async () => {
+      const { membreId, jours } = await creerMembre();
+      await confirmer(await creerDepot(membreId, { jours: jours.slice(0, 2) }));
+      const cycleId = await cycleDuJour(jours[0]);
+
+      await expect(
+        retraits().apercu(membreId, { cycleId, montant: 100 }),
+      ).rejects.toThrow('seul « Tout retirer »');
+      expect(
+        await retraits().apercu(membreId, { cycleId, total: true }),
+      ).toMatchObject({ montant: MISE, estAnticipe: true, fermeLeCycle: true });
+
+      await retirer(membreId, cycleId, MISE, true, true);
+      const ferme = await cycle(cycleId);
+      expect(ferme.statut).toBe('termine');
+      expect(ferme.fermeLe).not.toBeNull();
+      expect(await statutsJours(cycleId)).toEqual(['paye', 'paye', 'perdu']);
+      expect(await portefeuille(membreId)).toMatchObject({
+        soldeCotisation: 0,
+        fondsCaisseRetenu: 0,
+        retirable: 0,
+      });
+      expect(await retraits().cyclesRetirables(membreId)).toEqual([]);
+    });
+
+    it('cycle en cours bouclé : retrait partiel permis, le cycle se ferme, le reste reste retirable', async () => {
+      const { membreId, jours } = await creerMembre();
+      await confirmer(await creerDepot(membreId, { jours }));
+      const cycleId = await cycleDuJour(jours[0]);
+      expect(
+        await retraits().apercu(membreId, { cycleId, montant: 300 }),
+      ).toMatchObject({ estAnticipe: false, fermeLeCycle: true });
+
+      await retirer(membreId, cycleId, 300);
+      expect((await cycle(cycleId)).statut).toBe('termine');
+      expect(await retraits().cyclesRetirables(membreId)).toEqual([
+        expect.objectContaining({
+          cycleId,
+          disponible: 2 * MISE - 300,
+          retraitPartielPermis: true,
+          fermeraLeCycle: false,
+        }),
+      ]);
+    });
+
+    it('retrait partiel sur un cycle fini : le cycle en cours continue', async () => {
+      const { membreId, jours } = await creerMembre();
+      await confirmer(await creerDepot(membreId, { jours }));
+      const cycle1 = await cycleDuJour(jours[0]);
+      await ds
+        .getRepository(Cycle)
+        .update(cycle1, { statut: StatutCycle.TERMINE });
+      const jours2 = await ajouterCycle(membreId);
+      await confirmer(
+        await creerDepot(membreId, { jours: jours2.slice(0, 2) }),
+      );
+      const cycle2 = await cycleDuJour(jours2[0]);
+
+      await retirer(membreId, cycle1, 300);
+      expect((await cycle(cycle2)).statut).toBe('en_cours');
+      expect(
+        (await retraits().cyclesRetirables(membreId)).map((c) => [
+          c.cycleId,
+          c.disponible,
+        ]),
+      ).toEqual([
+        [cycle2, MISE],
+        [cycle1, 2 * MISE - 300],
+      ]);
+      expect(await portefeuille(membreId)).toMatchObject({
+        soldeCotisation: 3 * MISE - 300,
+        fondsCaisseRetenu: 2 * MISE,
+        retirable: 3 * MISE - 300,
       });
     });
 
-    /** Cycles du membre (souscription comprise), du plus ancien au plus récent. */
-    const cyclesDe = (membreId: number) =>
-      ds.query<
-        { id: number; numero: number; statut: string; souscription: string }[]
-      >(
-        `SELECT c.id, c.numero, c.statut, s.statut AS souscription
-           FROM cycles c JOIN souscriptions s ON s.id = c.souscription_id
-          WHERE s.membre_id = $1 ORDER BY c.id`,
-        [membreId],
-      );
-
-    /** Cycle 2 de la même souscription. */
-    const ajouterCycle2 = (membreId: number, debut: string, statut: string) =>
-      inserer(
-        `INSERT INTO cycles (numero, mise_base, regularite, date_debut, date_fin, fonds_caisse_retenu, souscription_id, statut)
-         SELECT 2, $1, c.regularite, $2, '2099-12-31', $1, c.souscription_id, $3
-           FROM cycles c JOIN souscriptions s ON s.id = c.souscription_id
-          WHERE s.membre_id = $4`,
-        [MISE, debut, statut, membreId],
-      );
-
-    it('retrait total avec un cycle réservé : seul le cycle en cours s’arrête, le suivant démarre', async () => {
+    it('« Tout retirer » le cycle en cours avec un cycle réservé : le suivant démarre quand même', async () => {
       const { membreId, jours } = await creerMembre();
-      await confirmer(await creerDepot(membreId, { jours: [jours[0]] }));
-      await confirmer(await creerDepot(membreId, { jours: [jours[1]] }));
-      const cycle2 = await ajouterCycle2(membreId, '2026-12-02', 'a_venir');
+      await confirmer(await creerDepot(membreId, { jours: jours.slice(0, 2) }));
+      const cycleId = await cycleDuJour(jours[0]);
+      const cycle2 = await inserer(
+        `INSERT INTO cycles (numero, mise_base, regularite, date_debut, date_fin, fonds_caisse_retenu, souscription_id, statut)
+         SELECT 2, $1, c.regularite, '2026-12-02', '2099-12-31', $1, c.souscription_id, 'a_venir'
+           FROM cycles c WHERE c.id = $2`,
+        [MISE, cycleId],
+      );
 
-      await retirer(membreId, MISE, true);
-      expect(await cyclesDe(membreId)).toMatchObject([
-        { numero: 1, statut: 'termine', souscription: 'active' },
-        { numero: 2, statut: 'a_venir', souscription: 'active' },
-      ]);
+      await retirer(membreId, cycleId, MISE, true, true);
+      expect((await cycle(cycleId)).statut).toBe('termine');
+      expect((await cycle(cycle2)).statut).toBe('a_venir');
 
       // Le jour venu, la vraie tâche horaire démarre le cycle réservé.
       const souscriptions = {
@@ -630,50 +758,68 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
         } as unknown as ParametreSystemeService,
       );
       await cycles.cloturerEchus();
-      // Le membre le voit comme son cycle en cours.
       expect((await cycles.enCours(membreId)).id).toBe(cycle2);
     });
 
-    it('retrait total demandé avant le cycle 2, confirmé après son départ : le cycle 2 continue', async () => {
+    it('cycles l’un après l’autre : chaque fonds est pris une fois, jamais rendu ni « libéré »', async () => {
       const { membreId, jours } = await creerMembre();
-      await confirmer(await creerDepot(membreId, { jours: [jours[0]] }));
-      await confirmer(await creerDepot(membreId, { jours: [jours[1]] }));
-      // Démarré après la demande (faite aujourd'hui, en temps réel).
-      await ajouterCycle2(membreId, '2099-12-01', 'en_cours');
-      await retirer(membreId, MISE, true);
-      expect(await cyclesDe(membreId)).toMatchObject([
-        { numero: 1, statut: 'termine' },
-        { numero: 2, statut: 'en_cours' },
-      ]);
-    });
-
-    it('retrait partiel, puis total, puis nouvelle cotisation : seul le nouveau fonds est déduit', async () => {
-      const { membreId, jours } = await creerMembre();
-      await confirmer(await creerDepot(membreId, { jours }));
-      await retirer(membreId, 300);
-      await retirer(membreId, 700, true);
-      expect(await portefeuille(membreId)).toMatchObject({
-        soldeCotisation: 0,
-        fondsCaisseRetenu: 0,
-        retirable: 0,
-      });
-
-      // Trois départs de suite : le compte reste juste à chaque fois.
+      let joursCycle = jours;
       for (let i = 0; i < 3; i++) {
-        const nouveaux = await ajouterCycle(membreId);
-        await confirmer(await creerDepot(membreId, { jours: nouveaux }));
+        await confirmer(await creerDepot(membreId, { jours: joursCycle }));
         expect(await portefeuille(membreId)).toMatchObject({
-          soldeCotisation: 3 * MISE,
+          soldeCotisation: 2 * MISE,
           fondsCaisseRetenu: MISE,
           retirable: 2 * MISE,
         });
-        await retirer(membreId, 2 * MISE, true);
+        await retirer(
+          membreId,
+          await cycleDuJour(joursCycle[0]),
+          2 * MISE,
+          true,
+        );
+        expect((await portefeuille(membreId)).soldeCotisation).toBe(0);
+        joursCycle = await ajouterCycle(membreId);
       }
-      const liberations = await ecritures(
-        membreId,
-        TypeEcriture.LIBERATION_FONDS,
+      expect(await ecritures(membreId, TypeEcriture.LIBERATION_FONDS)).toEqual(
+        [],
       );
-      expect(liberations.map((e) => e.montant)).toEqual([500, 500, 500, 500]);
+      expect(
+        (await ecritures(membreId, TypeEcriture.FONDS_CAISSE)).length,
+      ).toBe(3);
+    });
+
+    it('score : régularité comptée jusqu’à la fermeture, malus du retrait anticipé, pas « bouclé »', async () => {
+      const { membreId, jours } = await creerMembre();
+      // Jours 2 et 3 prévus après la fermeture (fermeture = aujourd'hui).
+      await ds.query(
+        `UPDATE jours_cotisation SET date_prevue = '2099-01-01' WHERE id = ANY($1)`,
+        [jours.slice(1)],
+      );
+      await confirmer(await creerDepot(membreId, { jours: [jours[0]] }));
+      await confirmer(await creerDepot(membreId, { jours: [jours[1]] }));
+      const cycleId = await cycleDuJour(jours[0]);
+      await retirer(membreId, cycleId, MISE, true, true);
+
+      const score = new ScoreService(
+        ds.getRepository(Membre),
+        ds.getRepository(ScoreFiabilite),
+        {} as ParametreSystemeService,
+        paysServiceFaux as PaysService,
+      );
+      const { donnees } = await (
+        score as unknown as {
+          lireDonnees: (
+            id: number,
+            mois: number,
+          ) => Promise<{ donnees: DonneesScore }>;
+        }
+      ).lireDonnees(membreId, 6);
+      // Seul le jour 1 était dû avant la fermeture ; le jour 2, payé en
+      // avance, est prévu après : il n'est pas compté.
+      expect(donnees.cyclesTermines).toEqual([
+        { joursDus: 1, joursPayes: 1, boucle: false },
+      ]);
+      expect(donnees.retraitsPenalises).toBe(1);
     });
   });
 });

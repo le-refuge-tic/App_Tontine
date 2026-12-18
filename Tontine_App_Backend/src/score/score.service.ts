@@ -140,17 +140,25 @@ export class ScoreService {
     >(
       `SELECT SUM(j.coefficient) AS dus,
               SUM(CASE WHEN j.statut IN ('paye', 'rattrape') THEN j.coefficient ELSE 0 END) AS payes,
-              BOOL_AND(j.statut IN ('paye', 'rattrape')) AS boucle
+              -- Bouclé = ses 31 jours payés, pas seulement ceux comptés ci-dessus.
+              NOT EXISTS (
+                SELECT 1 FROM jours_cotisation j2
+                 WHERE j2.cycle_id = c.id AND j2.statut NOT IN ('paye', 'rattrape')
+              ) AS boucle
          FROM cycles c
          JOIN souscriptions s ON s.id = c.souscription_id
          JOIN jours_cotisation j ON j.cycle_id = c.id
         WHERE s.membre_id = $1 AND c.statut = 'termine' AND c.date_fin >= $2
+          -- Cycle fermé par un retrait : régularité comptée jusqu'à ce jour
+          -- seulement (décision du 18/12/2026) ; le retrait anticipé a son malus.
+          AND (c.ferme_le IS NULL OR j.date_prevue <= c.ferme_le)
         GROUP BY c.id`,
       [membreId, debut],
     );
 
-    // Retraits réussis avec pénalité : cotisation (transaction) ou projet
-    // (retrait d'épargne).
+    // Retraits anticipés réussis (malus, même si la pénalité vaut 0) :
+    // cotisation (cycle en cours vidé avant d'être bouclé) ou projet
+    // (objectif non atteint).
     const [retraits] = await this.membreRepo.query<{ total: string }[]>(
       `SELECT COUNT(*) AS total
          FROM transactions t
