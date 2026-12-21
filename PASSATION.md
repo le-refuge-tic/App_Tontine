@@ -83,7 +83,28 @@
 3. Fusionner `kyc-lot1` dans `main` (Render se redéploie seul, Vercel aussi).
 
 ### Par où reprendre (Pédro, le 22/12 au matin)
-- Pédro choisit le service de stockage ; Claude peut préparer le plan du lot 2 (mobile).
+- ~~Pédro choisit le service de stockage~~ → fait (voir ci-dessous) ; Claude peut préparer le
+  plan du lot 2 (mobile).
+
+### Suite du 21/12 (après-midi, PC Windows de Refuge TIC)
+- **Stockage : Cloudflare R2** (choix de Pédro ; Supabase écarté : pause après 1 semaine
+  d'inactivité, 1 Go). Bucket privé `kyc`, jeton limité à ce bucket. 5 `STOCKAGE_S3_*`
+  remplies dans le `.env` de ce PC. **Essai réel** (script hors du projet, aucune clé
+  affichée) : envoi, lecture, contenu identique, suppression → OK ; `refuge-sauvegardes`
+  → **403** (jeton bien limité). Pas encore fait : envoi d'une photo par `POST /kyc`.
+- `npm install` lancé (`@aws-sdk/client-s3` manquait sur ce PC) ; `package-lock.json`
+  remis comme avant (npm le modifiait sous Windows).
+- ⚠️ `.env.example` modifié à la main (endpoint R2 réel + `kyc`, aucune clé) : à annuler
+  (`git checkout -- .env.example`), ce fichier doit rester un modèle vide.
+- Membre de test : `SEED_MEMBRE_PHONE` / `SEED_MEMBRE_PASSWORD` absents du `.env` de ce PC
+  (étaient dans celui du Codespace). Conseil : numéro de test FedaPay `64000001`. Le seed
+  ne crée pas de code de retrait (écran « définir le code » au premier lancement).
+- **Ce PC** : pas d'identifiants GitHub (`git push` à faire par Pédro, connexion dans le
+  navigateur, puis effacer `git:https://github.com` du Gestionnaire d'identification) ;
+  `.expo/types/router.d.ts` périmé (8 erreurs `tsc` mobile, régler par `npx expo start`).
+- ⚠️ Branche `main` : un commit de notes **local, non poussé** (`docs: reprise du 21/12…`),
+  qui dit à tort « KYC : rien dans les fichiers » ; `PASSATION.md` modifié des deux côtés →
+  conflit à la fusion de `kyc-lot1` : garder les deux sessions, corriger cette ligne.
 
 ---
 

@@ -452,8 +452,11 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   notifications `kyc_verifie` / `kyc_refuse`).
 - **Stockage** : interface `StockageFichiers` ; `StockageS3` (tout service compatible S3)
   si les 5 variables `STOCKAGE_S3_*` sont remplies (`.env.example`), sinon
-  `StockageNonConfigure` (503). Fournisseur **pas encore choisi** (Pédro compare). **Jamais
-  testé sur un vrai stockage** (MinIO indisponible dans le Codespace).
+  `StockageNonConfigure` (503). **Fournisseur choisi le 21/12 : Cloudflare R2** (compte de
+  Refuge TIC, bucket **privé** `kyc`, région `auto`, jeton « Object Read & Write » limité au
+  bucket `kyc` : il n'a **pas** accès à `refuge-sauvegardes`). Vérifié le 21/12 depuis le
+  `.env` du PC Windows : envoi, lecture, suppression OK ; autre bucket → 403. Pas encore
+  testé : un envoi de photo par `POST /kyc`. Variables à copier sur Render à la fusion.
 - **Site admin** : page « Vérifications » (`pages/Verifications.tsx`, onglet « KYC »),
   dossier (`pages/DossierKyc.tsx`, photos en `data:` : la CSP de Vercel n'accepte pas
   `blob:`), carte « Identité (KYC) » sur la fiche membre.
@@ -567,7 +570,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 5. **Site administrateur** : lot 1 en ligne sur Vercel ; `CORS_ORIGIN` réglé (Pédro, 16/12) ;
    pages Revenus et Paramètres commitées. Lot 2 (alerte gros retraits) **remplacé par le
    KYC** (21/12) : page Vérifications codée, branche `kyc-lot1`.
-5 bis. **KYC** : lot 1 sur la branche `kyc-lot1` (21/12) ; choisir le stockage, puis lot 2 mobile.
+5 bis. **KYC** : lot 1 sur la branche `kyc-lot1` (21/12) ; stockage **R2 choisi et vérifié**
+   (21/12) ; reste : migration sur Neon, variables sur Render, fusion, puis lot 2 mobile.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
