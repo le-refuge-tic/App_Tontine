@@ -568,8 +568,18 @@ export const LIB_KYC_STATUTS = {
 
 export const LIB_KYC_BANDEAU_A_FAIRE = (plafond: string) => `Vérifie ton identité pour retirer plus de ${plafond}.`;
 export const LIB_KYC_BANDEAU_A_FAIRE_SANS_CHIFFRE = "Vérifie ton identité pour retirer sans plafond.";
-export const LIB_KYC_BANDEAU_REFUSE = "Ton dossier d'identité a été refusé : renvoie-le.";
-export const LIB_KYC_BANDEAU_EN_ATTENTE = "Vérification de ton identité en cours.";
+export const LIB_KYC_BANDEAU_REFUSE = "Corrige ton dossier et renvoie-le pour retirer sans plafond.";
+export const LIB_KYC_BANDEAU_EN_ATTENTE = "Un administrateur vérifie ton dossier.";
+export const LIB_KYC_BANDEAU_TITRES = {
+  a_faire: "Identité non vérifiée",
+  en_attente: "Vérification en cours",
+  refuse: "Dossier d'identité refusé",
+} as const;
+export const LIB_KYC_BANDEAU_ACTIONS = {
+  a_faire: "Vérifier",
+  en_attente: "Voir",
+  refuse: "Renvoyer",
+} as const;
 
 export const LIB_KYC_REQUIS_TITRE = "Vérification d'identité nécessaire";
 export const LIB_KYC_REQUIS_RESTE = (reste: string, jours: number) =>
