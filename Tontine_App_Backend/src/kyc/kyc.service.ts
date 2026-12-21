@@ -42,6 +42,8 @@ export type PhotosKycRecues = Partial<
 /** Réponse de `GET /kyc/moi` et de `POST /kyc`. */
 export interface EtatKycVue extends EtatKyc {
   plafond: Omit<SituationPlafond, 'statutKyc'>;
+  /** Âge minimum pour envoyer un dossier (le mobile vérifie avant l'envoi). */
+  ageMinimum: number;
 }
 
 /** Ligne de `GET /admin/kyc`. */
@@ -66,6 +68,8 @@ export interface DetailDossierKyc {
 
 const STATUTS_ACTIFS = [StatutKyc.EN_ATTENTE, StatutKyc.VERIFIE];
 const DATE_NAISSANCE_MIN = '1900-01-01';
+/** Âge minimum pour envoyer un dossier KYC : être majeur (Pédro, 21/12/2026). */
+export const AGE_MINIMUM_KYC = 18;
 
 /**
  * Vérification d'identité (KYC), décisions du 21/12/2026 : le membre envoie
@@ -95,7 +99,7 @@ export class KycService {
       this.plafond.situation(manager, membreId),
     ]);
     const { statutKyc: _statut, ...plafond } = situation;
-    return { ...etat, plafond };
+    return { ...etat, plafond, ageMinimum: AGE_MINIMUM_KYC };
   }
 
   /**
@@ -365,10 +369,19 @@ interface PhotoLue {
 }
 
 /** Date passée, après 1900. Aucun âge minimum : pas décidé par M. Roland. */
-function verifierDateNaissance(date: string): void {
-  const aujourdhui = new Date().toISOString().slice(0, 10);
+function verifierDateNaissance(date: string, maintenant = new Date()): void {
+  const aujourdhui = maintenant.toISOString().slice(0, 10);
   if (date < DATE_NAISSANCE_MIN || date >= aujourdhui) {
     throw new BadRequestException('Date de naissance invalide.');
+  }
+  // Majeur si né au plus tard le même jour, AGE_MINIMUM_KYC ans plus tôt.
+  // Comparaison de textes AAAA-MM-JJ : valable aussi un 29 février.
+  const annee = Number(aujourdhui.slice(0, 4)) - AGE_MINIMUM_KYC;
+  const limite = `${String(annee).padStart(4, '0')}${aujourdhui.slice(4)}`;
+  if (date > limite) {
+    throw new BadRequestException(
+      `Il faut avoir au moins ${AGE_MINIMUM_KYC} ans pour vérifier son identité.`,
+    );
   }
 }
 

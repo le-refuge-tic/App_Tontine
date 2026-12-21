@@ -15,7 +15,9 @@ import {
 import { ErreurApi } from "@/api";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { formaterTaux } from "@/utils/formaterTaux";
+import { lireErreurKycRequis } from "@/utils/kyc";
 import { Carte } from "./Carte";
+import { EncadreKycRequis } from "./EncadreKycRequis";
 import { Icone } from "./Icone";
 import { LigneApercu } from "./LigneApercu";
 import { Squelette } from "./Squelette";
@@ -52,6 +54,17 @@ export function CarteApercuRetrait({ apercu, aTerme, messageTaux, libelleRetenue
       <Text style={[theme.typographie.titre3, styles.textePrimaire]}>{LIB_APERCU_TITRE}</Text>
     </View>
   );
+
+  // Au-delà du plafond sans KYC : explication et accès à la vérification.
+  const kycRequis = lireErreurKycRequis(erreur);
+  if (!apercu && kycRequis && erreur) {
+    return (
+      <Carte style={styles.carte}>
+        {entete}
+        <EncadreKycRequis detail={kycRequis} message={erreur.message} />
+      </Carte>
+    );
+  }
 
   if (!apercu) {
     let message = LIB_SAISIR_MONTANT;

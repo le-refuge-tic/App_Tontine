@@ -10,11 +10,25 @@ if (!API_URL || API_URL.includes("IP_DU_PC")) {
   );
 }
 
-/** Erreur normalisée : message en français (du serveur ou par défaut), statut HTTP éventuel. */
+/**
+ * Erreur normalisée : message en français (du serveur ou par défaut), statut
+ * HTTP éventuel, et corps de la réponse quand le serveur en donne un (ex.
+ * `code: "KYC_REQUIS"` et les chiffres du plafond).
+ */
 export class ErreurApi extends Error {
-  constructor(message: string, public statut?: number) {
+  constructor(
+    message: string,
+    public statut?: number,
+    public corps?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "ErreurApi";
+  }
+
+  /** Code d'erreur métier envoyé par le serveur (ex. « KYC_REQUIS »). */
+  get code(): string | undefined {
+    const c = this.corps?.code;
+    return typeof c === "string" ? c : undefined;
   }
 }
 
@@ -115,6 +129,8 @@ export interface OptionsRequete {
   sansAuth?: boolean;
   /** Réponse en texte brut (ex : jeton de retrait), pas de JSON. */
   brut?: boolean;
+  /** Délai maximal en ms (défaut : DELAI_TIMEOUT_REQUETE_MS). Ex. : envoi de photos. */
+  delaiMs?: number;
 }
 
 async function executer<T>(chemin: string, options: OptionsRequete, dejaRafraichi: boolean): Promise<T> {
@@ -126,22 +142,25 @@ async function executer<T>(chemin: string, options: OptionsRequete, dejaRafraich
     );
   }
 
-  const { method = "GET", body, sansAuth = false, brut = false } = options;
+  const { method = "GET", body, sansAuth = false, brut = false, delaiMs = DELAI_TIMEOUT_REQUETE_MS } = options;
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  // Formulaire avec fichiers : fetch pose lui-même le Content-Type (avec sa
+  // limite multipart). Sinon : JSON.
+  const estFormulaire = body instanceof FormData;
+  const headers: Record<string, string> = estFormulaire ? {} : { "Content-Type": "application/json" };
   if (!sansAuth) {
     const access = await getAccessToken();
     if (access) headers["Authorization"] = `Bearer ${access}`;
   }
 
   const controleur = new AbortController();
-  const t = setTimeout(() => controleur.abort(), DELAI_TIMEOUT_REQUETE_MS);
+  const t = setTimeout(() => controleur.abort(), delaiMs);
 
   try {
     const res = await fetch(`${API_URL}${chemin}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: estFormulaire ? body : body !== undefined ? JSON.stringify(body) : undefined,
       signal: controleur.signal,
     });
 
@@ -171,7 +190,8 @@ async function executer<T>(chemin: string, options: OptionsRequete, dejaRafraich
           /* corps reste le texte brut */
         }
       }
-      throw new ErreurApi(messageDepuisCorps(corps, res.status), res.status);
+      const objet = corps && typeof corps === "object" ? (corps as Record<string, unknown>) : undefined;
+      throw new ErreurApi(messageDepuisCorps(corps, res.status), res.status, objet);
     }
 
     if (brut) {

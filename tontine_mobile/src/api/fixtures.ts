@@ -7,6 +7,7 @@ import type {
   CycleAvecJours,
   DocumentLegal,
   EcritureComptable,
+  EtatKycComplet,
   EpargneVue,
   JourCotisation,
   ProchainCycle,
@@ -99,6 +100,19 @@ export const membreDemo: Membre = {
   codePays: "BJ",
   pays: paysDemo[0],
   codeRetraitDefini: true,
+  kyc: { statut: "a_faire", dossierId: null, motifRefus: null, soumisLe: null, decideLe: null },
+};
+
+// ── Vérification d'identité (GET /kyc/moi) ─────────────────────────────────
+// Démo : « à faire » au départ, « en attente » après l'envoi (api/kyc.ts).
+export const kycDemo: EtatKycComplet = {
+  statut: "a_faire",
+  dossierId: null,
+  motifRefus: null,
+  soumisLe: null,
+  decideLe: null,
+  plafond: { sansPlafond: false, plafond: 100000, dureeJours: 30, dejaRetire: 15000, resteSansKyc: 85000 },
+  ageMinimum: 18,
 };
 
 // ── Règles de la mise (GET /souscriptions/regles) ──────────────────────────

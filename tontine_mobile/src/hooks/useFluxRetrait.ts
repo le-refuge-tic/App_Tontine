@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { POLLING_TRANSACTION_INTERVAL_MS, POLLING_TRANSACTION_DUREE_MAX_MS } from "@/constants/app";
 import { LIB_RETRAIT_ERREUR_DEFAUT } from "@/constants/libelles";
 import { transactions, ErreurApi } from "@/api";
+import { lireErreurKycRequis } from "@/utils/kyc";
 import type { ResultatRetrait } from "@/api/retraits";
 import type { Transaction } from "@/api/types";
 import { hapticSucces, hapticErreur } from "@/utils/haptics";
@@ -104,7 +105,10 @@ export function useFluxRetrait(envoyer: EnvoyerRetrait) {
     } catch (e) {
       const statut = e instanceof ErreurApi ? e.statut : undefined;
       const msg = e instanceof ErreurApi ? e.message : LIB_RETRAIT_ERREUR_DEFAUT;
-      if (statut !== undefined && STATUTS_ERREUR_GLOBALE.includes(statut)) {
+      // Plafond sans KYC dépassé : ce n'est pas le code, on ferme la feuille
+      // et le message du serveur dit quoi faire (vérifier son identité).
+      const kycRequis = lireErreurKycRequis(e) !== null;
+      if (kycRequis || (statut !== undefined && STATUTS_ERREUR_GLOBALE.includes(statut))) {
         setFeuilleVisible(false);
         setMessageEchec(msg);
         setEtat("echec");

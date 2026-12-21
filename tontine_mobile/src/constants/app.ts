@@ -42,6 +42,15 @@ export const DELAI_RELANCE_MOI_MAX_MS = 30000;
 /** Délai maximum d'une requête réseau (ms). */
 export const DELAI_TIMEOUT_REQUETE_MS = 20000;
 
+/** Délai maximum de l'envoi d'un dossier KYC (3 photos, serveur parfois endormi) (ms). */
+export const DELAI_ENVOI_KYC_MS = 60000;
+
+/** Taille maximale d'une photo KYC, comme le serveur (5 Mo). */
+export const TAILLE_MAX_PHOTO_KYC = 5 * 1024 * 1024;
+
+/** Qualité JPEG des photos KYC (0 à 1) : lisible, et bien sous 5 Mo. */
+export const QUALITE_PHOTO_KYC = 0.6;
+
 /** Polling du statut d'une transaction : intervalle (ms). */
 export const POLLING_TRANSACTION_INTERVAL_MS = 3000;
 

@@ -40,7 +40,13 @@ export type TypeEcriture =
   | "gage_preleve"
   | "pret_octroye"
   | "remboursement";
-export type TypeNotification = "rappel_paiement" | "retrait_effectue" | "fin_cycle" | "depot_confirme";
+export type TypeNotification =
+  | "rappel_paiement"
+  | "retrait_effectue"
+  | "fin_cycle"
+  | "depot_confirme"
+  | "kyc_verifie"
+  | "kyc_refuse";
 export type Role = "membre" | "admin";
 export type StatutMembre = "actif" | "suspendu" | "cloture";
 
@@ -102,6 +108,72 @@ export interface Membre {
    * `false` → écran « définir le code » ; absent = pas encore su.
    */
   codeRetraitDefini?: boolean;
+  /** État de la vérification d'identité (renvoyé par GET /auth/moi). */
+  kyc?: EtatKyc;
+}
+
+// ── Vérification d'identité (KYC) ──────────────────────────────────────────
+
+/** `a_faire` : aucun dossier envoyé ; sinon statut du dernier dossier. */
+export type StatutKyc = "a_faire" | "en_attente" | "verifie" | "refuse";
+
+export type TypePieceIdentite = "carte_identite" | "passeport" | "permis_conduire" | "autre";
+
+export interface EtatKyc {
+  statut: StatutKyc;
+  dossierId: number | null;
+  /** Motif du dernier refus (statut `refuse` seulement). */
+  motifRefus: string | null;
+  soumisLe: string | null; // ISO UTC
+  decideLe: string | null; // ISO UTC
+}
+
+/** Plafond des retraits sans KYC vérifié (cumul sur `dureeJours` jours). */
+export interface PlafondKyc {
+  /** Vrai si le KYC est vérifié : aucun plafond. */
+  sansPlafond: boolean;
+  plafond: number;
+  dureeJours: number;
+  dejaRetire: number;
+  resteSansKyc: number;
+}
+
+/** GET /kyc/moi et réponse de POST /kyc. */
+export interface EtatKycComplet extends EtatKyc {
+  plafond: PlafondKyc;
+  /** Âge minimum pour envoyer un dossier (18). */
+  ageMinimum: number;
+}
+
+/** Photo prise ou choisie sur le téléphone, prête à être envoyée. */
+export interface PhotoKyc {
+  uri: string;
+  /** Type MIME (ex. image/jpeg). */
+  type: string;
+  nom: string;
+}
+
+/** Contenu de POST /kyc. `verso` est absent pour un passeport. */
+export interface DossierKyc {
+  nomComplet: string;
+  /** AAAA-MM-JJ. */
+  dateNaissance: string;
+  adresse: string;
+  typePiece: TypePieceIdentite;
+  numeroPiece: string;
+  recto: PhotoKyc;
+  verso: PhotoKyc | null;
+  selfie: PhotoKyc;
+}
+
+/** Corps de l'erreur 403 `KYC_REQUIS` (retrait au-delà du plafond). */
+export interface ErreurKycRequis {
+  code: "KYC_REQUIS";
+  statutKyc: StatutKyc;
+  plafond: number;
+  dureeJours: number;
+  dejaRetire: number;
+  resteSansKyc: number;
 }
 
 /** Textes légaux à accepter pour utiliser l'application. */

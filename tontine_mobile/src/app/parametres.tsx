@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErreurApi } from "@/api";
@@ -38,6 +39,8 @@ import {
   LIB_ERREUR_CHANGER_MDP,
   LIB_ERREUR_CHANGER_NOM,
   LIB_ERREUR_NOM,
+  LIB_KYC_LIGNE_PARAMETRES,
+  LIB_KYC_STATUTS,
   LIB_MASQUER_SOLDES,
   LIB_MASQUER_SOLDES_DESCRIPTION,
   LIB_MDP_ACTUEL,
@@ -163,6 +166,14 @@ export default function Parametres() {
                 libelle={LIB_MEMBRE_DEPUIS}
                 valeur={formaterMoisAnnee(membre.dateInscription)}
               />
+              {membre.kyc && membre.role !== "admin" ? (
+                <LigneReglage
+                  icone="shield-checkmark-outline"
+                  libelle={LIB_KYC_LIGNE_PARAMETRES}
+                  valeur={LIB_KYC_STATUTS[membre.kyc.statut]}
+                  onPress={() => router.push("/verifier-identite")}
+                />
+              ) : null}
             </GroupeReglages>
           ) : null}
 

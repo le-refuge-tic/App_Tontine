@@ -11,7 +11,7 @@ import {
   StatutKyc,
   TypePieceIdentite,
 } from './entities/dossier-kyc.entity';
-import { KycService, PhotosKycRecues } from './kyc.service';
+import { AGE_MINIMUM_KYC, KycService, PhotosKycRecues } from './kyc.service';
 import type { PlafondRetraitKycService } from './plafond-retrait-kyc.service';
 import { StockageMemoireFaux } from './stockage/stockage-memoire.faux';
 import { StockageNonConfigure } from './stockage/stockage-non-configure';
@@ -139,6 +139,36 @@ describe('KycService.soumettre', () => {
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
     }
+  });
+
+  describe('âge minimum (18 ans)', () => {
+    /** Date AAAA-MM-JJ d'il y a `ans` années, décalée de `jours`. */
+    const ilYa = (ans: number, jours = 0): string => {
+      const d = new Date();
+      d.setUTCFullYear(d.getUTCFullYear() - ans);
+      d.setUTCDate(d.getUTCDate() + jours);
+      return d.toISOString().slice(0, 10);
+    };
+
+    it('mineur (18 ans demain) : 400, rien n’est envoyé', async () => {
+      await expect(
+        service.soumettre(
+          5,
+          { ...dossierValide(), dateNaissance: ilYa(AGE_MINIMUM_KYC, 1) },
+          photosCompletes(),
+        ),
+      ).rejects.toThrow(`au moins ${AGE_MINIMUM_KYC} ans`);
+      expect(stockage.fichiers.size).toBe(0);
+    });
+
+    it('18 ans aujourd’hui : accepté', async () => {
+      await service.soumettre(
+        5,
+        { ...dossierValide(), dateNaissance: ilYa(AGE_MINIMUM_KYC) },
+        photosCompletes(),
+      );
+      expect(enregistres.dossiers).toHaveLength(1);
+    });
   });
 
   it('dossier déjà en attente ou vérifié : 409, rien n’est envoyé', async () => {

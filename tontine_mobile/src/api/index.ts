@@ -26,3 +26,4 @@ export * as dev from "./dev";
 export * as pays from "./pays";
 export * as documentsLegaux from "./documentsLegaux";
 export * as score from "./score";
+export * as kyc from "./kyc";

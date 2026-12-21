@@ -6,6 +6,7 @@ import {
   documentsLegaux,
   ecritures,
   epargnes,
+  kyc,
   notifications,
   retraits,
   score,
@@ -17,6 +18,7 @@ import {
 import type {
   DemandeRetraitCotisation,
   DemandeRetraitEpargne,
+  DossierKyc,
   PaiementDemande,
   Regularite,
   VersionsAcceptees,
@@ -33,6 +35,7 @@ export const clesRequetes = {
   cycleEnCours: ["cycle", "enCours"] as const,
   prochainCycle: ["cycle", "prochain"] as const,
   monScore: ["score", "moi"] as const,
+  monKyc: ["kyc", "moi"] as const,
   ecritures: ["ecritures"] as const,
   notifications: ["notifications"] as const,
   rapport: (mois: string, type: string) => ["rapport", mois, type] as const,
@@ -74,6 +77,16 @@ export function useMonScore(actif = true) {
   return useQuery({
     queryKey: clesRequetes.monScore,
     queryFn: () => score.obtenirMonScore(),
+    enabled: estAuthentifie && actif,
+  });
+}
+
+/** État de ma vérification d'identité et plafond des retraits sans KYC. */
+export function useMonKyc(actif = true) {
+  const { estAuthentifie } = useAuth();
+  return useQuery({
+    queryKey: clesRequetes.monKyc,
+    queryFn: () => kyc.obtenirMonKyc(),
     enabled: estAuthentifie && actif,
   });
 }
@@ -174,6 +187,8 @@ export function useInvaliderDonnees() {
     void qc.invalidateQueries({ queryKey: clesRequetes.cycleEnCours });
     void qc.invalidateQueries({ queryKey: clesRequetes.prochainCycle });
     void qc.invalidateQueries({ queryKey: clesRequetes.monScore });
+    // Le plafond sans KYC compte les retraits récents.
+    void qc.invalidateQueries({ queryKey: clesRequetes.monKyc });
     void qc.invalidateQueries({ queryKey: clesRequetes.ecritures });
     void qc.invalidateQueries({ queryKey: clesRequetes.souscriptionActive });
     void qc.invalidateQueries({ queryKey: ["rapport"] });
@@ -211,6 +226,19 @@ export function useAccepterDocuments() {
   return useMutation({
     mutationFn: (versions: VersionsAcceptees) => auth.accepterDocuments(versions),
     onSuccess: () => rafraichirMembre(),
+  });
+}
+
+/** Envoie le dossier KYC, puis recharge l'état (écran, bandeau, Paramètres). */
+export function useEnvoyerKyc() {
+  const qc = useQueryClient();
+  const { rafraichirMembre } = useAuth();
+  return useMutation({
+    mutationFn: (dossier: DossierKyc) => kyc.envoyerDossierKyc(dossier),
+    onSuccess: (etat) => {
+      qc.setQueryData(clesRequetes.monKyc, etat);
+      void rafraichirMembre().catch(() => undefined);
+    },
   });
 }
 

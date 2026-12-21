@@ -30,6 +30,14 @@
       "expo-secure-store",
       "expo-notifications",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "L'application a besoin de tes photos pour joindre ta pièce d'identité (vérification d'identité).",
+          "cameraPermission": "L'application a besoin de l'appareil photo pour photographier ta pièce d'identité et prendre un selfie (vérification d'identité).",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FAF8F3",

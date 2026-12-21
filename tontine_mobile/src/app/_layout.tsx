@@ -25,6 +25,7 @@ import { ToastProvider } from "@/components/Toast";
 import { useChargementSouscription, useEtatSouscription } from "@/hooks/useRequetes";
 import { Bouton } from "@/components/Bouton";
 import { useEtatPresentation } from "@/utils/presentation";
+import { useEtatPropositionKyc } from "@/utils/propositionKyc";
 import { restaurerPreferences } from "@/utils/preferencesAffichage";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -130,6 +131,7 @@ function RacineApp() {
         <Stack.Screen name="documents-legaux/[type]" options={{ presentation: "card" }} />
         <Stack.Screen name="accepter-conditions" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="definir-code-retrait" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="verifier-identite" options={{ presentation: "card" }} />
         <Stack.Screen name="paiement-retour" options={{ animation: "none" }} />
       </Stack>
 
@@ -254,6 +256,11 @@ function GateNavigation() {
   // Ancien membre, ou code effacé par un administrateur (GET /auth/moi).
   const doitDefinirCode = membre?.codeRetraitDefini === false;
 
+  // Vérification d'identité proposée une fois (jamais imposée), avant le
+  // choix de la mise. Lu sur le téléphone, pour ce membre.
+  const kycAFaire = !estAdmin && membre?.kyc?.statut === "a_faire";
+  const etatPropositionKyc = useEtatPropositionKyc(estAuthentifie && !estAdmin ? membre?.id : undefined);
+
   useEffect(() => {
     if (etatSession === "chargement") return;
     if (etatPresentation === "chargement") return;
@@ -294,13 +301,31 @@ function GateNavigation() {
       if (!dansCode) router.replace("/definir-code-retrait");
       return;
     }
+    if (kycAFaire && etatPropositionKyc === "chargement") return;
+    if (kycAFaire && etatPropositionKyc === "a_voir") {
+      if (segment0 !== "verifier-identite") {
+        router.replace({ pathname: "/verifier-identite", params: { proposition: "1" } });
+      }
+      return;
+    }
     if (etatSouscription === "non") {
       const dansOnboarding = segment0 === "(onboarding)";
       if (!dansOnboarding) router.replace("/choisir-mise");
     } else {
       if (dansAuth || dansPresentation || dansConditions || dansCode || segment0 === "(onboarding)") router.replace("/");
     }
-  }, [estAuthentifie, estAdmin, doitAccepterConditions, doitDefinirCode, etatSession, etatSouscription, etatPresentation, segments]);
+  }, [
+    estAuthentifie,
+    estAdmin,
+    doitAccepterConditions,
+    doitDefinirCode,
+    kycAFaire,
+    etatPropositionKyc,
+    etatSession,
+    etatSouscription,
+    etatPresentation,
+    segments,
+  ]);
 
   return null;
 }

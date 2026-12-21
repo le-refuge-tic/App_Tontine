@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
 import { SoldeAccueil } from "@/components/SoldeAccueil";
+import { BandeauKyc } from "@/components/BandeauKyc";
 import { BarreEtatClaire } from "@/components/BarreEtatClaire";
 import { FondFonce } from "@/components/FondFonce";
 import { BarreRepartition } from "@/components/BarreRepartition";
@@ -144,6 +145,9 @@ export default function Accueil() {
       </FondFonce>
 
       <View style={styles.contenu}>
+        {/* Rappel de vérification d'identité, sous les boutons Cotiser / Retirer. */}
+        <BandeauKyc />
+
         {tdb.isError && !tdb.data ? (
           <Carte sansPadding>
             <EtatErreur message={LIB_ERREUR_SOLDE} onReessayer={() => tdb.refetch()} />

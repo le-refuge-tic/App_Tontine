@@ -488,3 +488,90 @@ export const LIB_CONSEILS_SCORE = {
   projets: "Atteins l'objectif d'un projet.",
 } as const;
 export const LIB_POINTS_SUR = (points: string, maximum: number) => `${points} / ${maximum}`;
+
+// ── Vérification d'identité (KYC) ──────────────────────────────────────────
+export const LIB_KYC_TITRE = "Vérifier mon identité";
+export const LIB_KYC_LIGNE_PARAMETRES = "Identité";
+export const LIB_KYC_INTRO = (plafond: string, jours: number) =>
+  `Sans vérification, tu peux retirer jusqu'à ${plafond} sur ${jours} jours. Une fois ton identité vérifiée, il n'y a plus de plafond.`;
+export const LIB_KYC_INTRO_SANS_CHIFFRES =
+  "Une fois ton identité vérifiée, tu peux faire de gros retraits sans plafond.";
+export const LIB_KYC_PROPOSITION =
+  "Tu peux le faire maintenant (2 minutes, avec ta pièce d'identité) ou plus tard depuis les Paramètres.";
+export const LIB_KYC_ETAPE = (n: number, total: number) => `Étape ${n} sur ${total}`;
+export const LIB_KYC_ETAPE_INFOS = "Tes informations";
+export const LIB_KYC_ETAPE_PHOTOS = "Tes photos";
+export const LIB_KYC_ETAPE_RECAP = "Vérifie avant d'envoyer";
+
+export const LIB_KYC_NOM_COMPLET = "Nom complet (comme sur la pièce)";
+export const LIB_KYC_DATE_NAISSANCE = "Date de naissance";
+export const LIB_KYC_DATE_PLACEHOLDER = "JJ/MM/AAAA";
+export const LIB_KYC_ADRESSE = "Adresse (ville, quartier, rue)";
+export const LIB_KYC_TYPE_PIECE = "Type de pièce";
+export const LIB_KYC_NUMERO_PIECE = "Numéro de la pièce";
+export const LIB_KYC_TYPES_PIECE = {
+  carte_identite: "Carte d'identité",
+  passeport: "Passeport",
+  permis_conduire: "Permis de conduire",
+  autre: "Autre pièce officielle",
+} as const;
+
+export const LIB_KYC_ERREUR_NOM = "Écris ton nom complet (3 caractères au moins).";
+export const LIB_KYC_ERREUR_DATE = "Date invalide. Exemple : 14/05/1990.";
+export const LIB_KYC_ERREUR_AGE = (age: number) => `Il faut avoir au moins ${age} ans pour vérifier son identité.`;
+export const LIB_KYC_ERREUR_ADRESSE = "Écris ton adresse (5 caractères au moins).";
+export const LIB_KYC_ERREUR_TYPE_PIECE = "Choisis le type de ta pièce.";
+export const LIB_KYC_ERREUR_NUMERO = "Écris le numéro de ta pièce (3 caractères au moins).";
+export const LIB_KYC_ERREUR_PHOTOS = "Ajoute toutes les photos demandées.";
+export const LIB_KYC_ERREUR_PHOTO_LOURDE = "Cette photo est trop lourde (5 Mo au plus). Reprends-la.";
+export const LIB_KYC_ERREUR_PERMISSION_CAMERA =
+  "L'application n'a pas accès à l'appareil photo. Autorise-le dans les réglages du téléphone.";
+export const LIB_KYC_ERREUR_PERMISSION_PHOTOS =
+  "L'application n'a pas accès à tes photos. Autorise-le dans les réglages du téléphone.";
+export const LIB_KYC_ERREUR_PHOTO = "Impossible d'ouvrir l'appareil photo. Réessaie.";
+export const LIB_KYC_ERREUR_ENVOI = "L'envoi de ton dossier a échoué. Réessaie.";
+export const LIB_KYC_ERREUR_CHARGEMENT = "Impossible de charger ta vérification d'identité.";
+
+export const LIB_KYC_PHOTO_RECTO = "Recto de la pièce";
+export const LIB_KYC_PHOTO_VERSO = "Verso de la pièce";
+export const LIB_KYC_PHOTO_SELFIE = "Selfie";
+export const LIB_KYC_AIDE_PIECE =
+  "Pose la pièce à plat, bien éclairée, sans reflet. Les 4 coins doivent être visibles.";
+export const LIB_KYC_AIDE_SELFIE = "Visage bien visible, sans lunettes de soleil ni casquette.";
+export const LIB_KYC_PRENDRE_PHOTO = "Prendre une photo";
+export const LIB_KYC_CHOISIR_GALERIE = "Galerie";
+export const LIB_KYC_REPRENDRE = "Reprendre";
+export const LIB_KYC_PHOTO_AJOUTEE = "Photo ajoutée";
+
+export const LIB_KYC_ENVOYER = "Envoyer mon dossier";
+export const LIB_KYC_PLUS_TARD = "Plus tard";
+export const LIB_KYC_ENVOYE = "Dossier envoyé";
+export const LIB_KYC_CONFIDENTIALITE =
+  "Tes photos sont gardées dans un espace privé. Elles servent seulement à vérifier ton identité.";
+
+export const LIB_KYC_EN_ATTENTE_TITRE = "Vérification en cours";
+export const LIB_KYC_EN_ATTENTE_MSG = (date: string) =>
+  `Dossier envoyé le ${date}. Un administrateur le vérifie : tu recevras une notification.`;
+export const LIB_KYC_VERIFIE_TITRE = "Identité vérifiée";
+export const LIB_KYC_VERIFIE_MSG = "Tu peux faire tes retraits sans plafond.";
+export const LIB_KYC_REFUSE_TITRE = "Dossier refusé";
+export const LIB_KYC_MOTIF = (motif: string) => `Motif : ${motif}`;
+export const LIB_KYC_REFUSE_MSG = "Corrige ce qui est demandé et renvoie ton dossier.";
+export const LIB_KYC_RENVOYER = "Renvoyer un dossier";
+
+export const LIB_KYC_STATUTS = {
+  a_faire: "À faire",
+  en_attente: "En cours",
+  verifie: "Vérifiée",
+  refuse: "Refusée",
+} as const;
+
+export const LIB_KYC_BANDEAU_A_FAIRE = (plafond: string) => `Vérifie ton identité pour retirer plus de ${plafond}.`;
+export const LIB_KYC_BANDEAU_A_FAIRE_SANS_CHIFFRE = "Vérifie ton identité pour retirer sans plafond.";
+export const LIB_KYC_BANDEAU_REFUSE = "Ton dossier d'identité a été refusé : renvoie-le.";
+export const LIB_KYC_BANDEAU_EN_ATTENTE = "Vérification de ton identité en cours.";
+
+export const LIB_KYC_REQUIS_TITRE = "Vérification d'identité nécessaire";
+export const LIB_KYC_REQUIS_RESTE = (reste: string, jours: number) =>
+  `Sans vérification, il te reste ${reste} à retirer sur ${jours} jours glissants.`;
+export const LIB_KYC_VOIR_DOSSIER = "Voir mon dossier";

@@ -77,7 +77,8 @@ export async function deconnecter(refreshToken: string): Promise<void> {
 export async function obtenirMoi(): Promise<Membre> {
   if (EST_MODE_DEMO) {
     await delaiDemo();
-    return membreDemo;
+    // Copie : un changement de la démo (ex. KYC envoyé) doit se voir à l'écran.
+    return { ...membreDemo };
   }
   return requete<Membre>("/auth/moi");
 }

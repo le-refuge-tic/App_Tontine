@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -14,7 +16,8 @@ import {
   LIB_ERREUR_NOTIFICATIONS,
   LIB_NOTIFICATIONS,
 } from "@/constants/libelles";
-import { useNotifications, useMarquerLue } from "@/hooks/useRequetes";
+import { clesRequetes, useNotifications, useMarquerLue } from "@/hooks/useRequetes";
+import { useAuth } from "@/hooks/useAuth";
 import { formaterRelatif } from "@/utils/dates";
 import type { Notification, TypeNotification } from "@/api/types";
 
@@ -24,13 +27,33 @@ const ICONES_NOTIFICATION: Record<TypeNotification, NomIcone> = {
   retrait_effectue: "arrow-up-circle-outline",
   fin_cycle: "refresh-outline",
   depot_confirme: "arrow-down-circle-outline",
+  kyc_verifie: "shield-checkmark-outline",
+  kyc_refuse: "alert-circle-outline",
 };
+
+const estNotificationKyc = (n: Notification) => n.type === "kyc_verifie" || n.type === "kyc_refuse";
 
 export default function NotificationsEcran() {
   const { bottom } = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = useNotifications();
   const marquerLue = useMarquerLue();
   const [rafraichit, setRafraichit] = useState(false);
+  const { rafraichirMembre } = useAuth();
+  const qc = useQueryClient();
+
+  // Une décision KYC reçue : l'état (bandeau, Paramètres, plafond) suit tout
+  // de suite, sans redémarrer l'app.
+  const derniereKyc = data?.find(estNotificationKyc)?.id;
+  useEffect(() => {
+    if (derniereKyc === undefined) return;
+    void rafraichirMembre().catch(() => undefined);
+    void qc.invalidateQueries({ queryKey: clesRequetes.monKyc });
+  }, [derniereKyc, rafraichirMembre, qc]);
+
+  const ouvrir = (n: Notification) => {
+    if (!n.lue) marquerLue.mutate(n.id);
+    if (estNotificationKyc(n)) router.push("/verifier-identite");
+  };
 
   const rafraichir = async () => {
     setRafraichit(true);
@@ -58,7 +81,7 @@ export default function NotificationsEcran() {
           ) : (
             (data ?? []).map((n) => (
               <Animated.View key={n.id} entering={FadeIn.duration(200)}>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => { if (!n.lue) marquerLue.mutate(n.id); }}>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => ouvrir(n)}>
                   <LigneNotification notif={n} />
                 </TouchableOpacity>
               </Animated.View>
