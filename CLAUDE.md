@@ -10,7 +10,7 @@ Ne contient aucun secret : ne jamais y en ajouter.
   construit une app mobile de **tontine** pour **M. Roland** (le client).
 - Claude (dans l'application de chat Claude) joue le rôle d'**architecte** :
   il prépare les prompts, relit les plans et les récaps. Pédro utilise aussi
-  **Claude Code** sur le PC d'un collègue de Refuge TIC.
+  **Claude Code** sur **son propre PC Windows** (depuis le 21/12/2026).
 - Réponds **toujours en français**, avec des étapes **détaillées et claires**
   (Pédro est junior : dis où cliquer, quelle commande lancer, quoi vérifier).
 - **Signale clairement tout changement de plan.**
@@ -39,9 +39,16 @@ Ne contient aucun secret : ne jamais y en ajouter.
 - **Hébergement (depuis le 07/12/2026)** : base sur **Neon**, backend sur **Render**
   (`https://app-tontine-hrci.onrender.com/api/v1`, offre gratuite : s'endort après
   ~15 min, réveil ~50 s). APK Android via EAS, profil `preview` (mode réel → Render).
-- **Poste de travail** : Pédro travaille dans **GitHub Codespaces depuis une
-  tablette** (Linux). Plus de base locale `tontine_dev` ici. Identifiants dans les
-  `.env` (jamais dans Git).
+- **Postes de travail** : **son PC Windows** (`E:\Projet\Projet\Le_refuge_tic`,
+  PowerShell ; Docker absent → pas de `test:integrite` ici ; `.expo/types` à régénérer par
+  `npx expo start` si `tsc` signale des routes inconnues) et **GitHub Codespaces depuis une
+  tablette** (Linux). Plus de base locale `tontine_dev`. Identifiants dans les
+  `.env` (jamais dans Git ; chaque poste a le sien).
+- **Git sur le PC** : deux comptes GitHub dans `gh`. Dossier `Le_refuge_tic` → **Pedro-tic**
+  (`~/.gitconfig-refuge`, via `includeIf`), ailleurs → **Pedro-raven14**. Chaque fichier
+  demande à `gh auth token --user <compte>` : le bon compte est pris selon le dossier,
+  sans `gh auth switch`. `gh` n'est pas dans le PATH du terminal de Claude :
+  `C:\Program Files\GitHub CLI\gh.exe`.
 
 ### Lancer en local
 - Backend : `cd Tontine_App_Backend && npm run start:dev` (port 3000).
@@ -628,7 +635,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Ne jamais écrire de clé FedaPay, de secret JWT ou de mot de passe dans un
   fichier versionné, un test ou un message de commit.
 - Le compte admin vient du `.env` (`ADMIN_PHONE`, `ADMIN_PASSWORD`) via `npm run seed`.
-- Sur ce PC (prêté) : supprimer les identifiants GitHub à la fin de la session.
+- Le PC Windows est celui de Pédro (21/12/2026) : les accès GitHub y restent enregistrés.
 - Respecter la limite d'utilisation de ce PC : demandes ciblées, pas d'exploration
   inutile de tout le dépôt.
 
