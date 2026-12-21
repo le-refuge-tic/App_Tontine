@@ -47,6 +47,23 @@
 2. Relire, puis commiter et pousser (le contrôle des 18 ans part avec le serveur).
 3. Ensuite : nouvelle APK (nouvelle dépendance native `expo-image-picker`).
 
+### Suite : commit, Render, remise à zéro de Neon
+- Commits `8c6812e` (code) et `10a9b1a` (notes), **poussés par Claude à la demande de Pédro**.
+- Pédro a copié les `STOCKAGE_S3_*` sur Render et mis `tontine_mobile/.env` sur Render
+  (`…onrender.com/api/v1`, vérifié sans l'afficher : `/api/v1` manquait au début).
+- **Neon remise à zéro** (demande de Pédro) : `NODE_ENV=development npm run db:reset -- --force --yes`
+  puis `NODE_ENV=development npm run seed:membre-solde` (garde-fous « production » du `.env`
+  du PC, voir `CLAUDE.md`). Résultat : 23 migrations, 9 paramètres ajoutés, admin créé ;
+  « Membre Test Retrait » : cycle terminé (01/11 → 30/11, 31000 cotisés) et cycle en cours
+  (01/12 → 31/12, 21000 cotisés), retirable attendu 50000.
+- ⚠️ `penalite_retrait_cotisation` = **5** de nouveau : à remettre à 0 sur le site admin.
+- Le membre test n'a pas de code de retrait : écran « définir le code » à la connexion.
+- **Bandeau KYC plus visible** (Pédro, 22/12 : « passe trop inaperçu ») : fond et bordure
+  colorés selon le statut, rond plein avec icône blanche, titre en gras (« Identité non
+  vérifiée », « Vérification en cours », « Dossier d'identité refusé ») et action à droite
+  (« Vérifier », « Voir », « Renvoyer »). Pas d'orange (réservé à l'action principale).
+  Mobile : `tsc` → exit 0, `lint` → exit 0. Pas vu sur téléphone.
+
 ---
 
 ## Session du 21/12/2026 (après-midi) — PC Windows : reprise, stockage R2, mise en ligne du KYC lot 1

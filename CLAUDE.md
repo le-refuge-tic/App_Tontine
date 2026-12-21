@@ -482,7 +482,9 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   qualité 0,6, `exif: false`, 5 Mo max). Proposé **une fois** par `GateNavigation` (après
   conditions et code, **avant** le choix de la mise), mémoire par membre sur le téléphone
   (`utils/propositionKyc.ts`). Rappel `BandeauKyc` : dans `EnTeteEcran` (4 onglets) et sous
-  les boutons de l'accueil ; absent si vérifié ou admin. `KYC_REQUIS` : `ErreurApi` garde
+  les boutons de l'accueil ; absent si vérifié ou admin. **Rendu plus visible le 22/12**
+  (demande de Pédro) : fond et bordure de la couleur du statut (avertissement « à faire » et
+  « en cours », danger « refusé »), titre en gras, action à droite ; **jamais d'orange**. `KYC_REQUIS` : `ErreurApi` garde
   le corps (`code`), `lireErreurKycRequis` (`utils/kyc.ts`), `EncadreKycRequis` dans
   `CarteApercuRetrait` ; au retrait, échec avec le message du serveur. Ligne « Identité »
   dans les Paramètres ; notifications `kyc_verifie` / `kyc_refuse` rechargent l'état.
@@ -537,6 +539,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Puis `1796900000000-RetraitParCycle` : **Neon remise à zéro et migrée le 18/12**
   (`npm run db:reset -- --force --yes`, accord de Pédro ; tous les comptes effacés,
   admin recréé par le seed).
+  **Nouvelle remise à zéro le 21/12 (soir)**, demandée par Pédro, depuis le PC Windows : le
+  `.env` du PC a `NODE_ENV=production` (= « en ligne » pour Pédro, toujours en test), et
+  `db:reset` comme `seed:membre-solde` le refusent → lancés avec `NODE_ENV=development`
+  **pour la commande seulement** (`.env` inchangé). 23 migrations, admin et membre test recréés ;
+  `penalite_retrait_cotisation` revenue à **5** → à remettre à 0 sur le site admin.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
