@@ -4,6 +4,29 @@
 
 ---
 
+## Session du 21/12/2026 — reprise sur le PC Windows (en cours)
+
+- Vérifications : backend `npm test` → 29 suites, **500 passés** ; `eslint src test` → exit 0 ;
+  mobile `lint` → exit 0 ; mobile `tsc` → **8 erreurs de routes**, propres à ce PC :
+  `.expo/types/router.d.ts` (hors Git) date du 27/11 et ne connaît pas les écrans récents.
+  Corriger : `npx expo start` une fois, puis relancer `tsc`.
+- `penalite_retrait_cotisation` : était à **5** (remise par la remise à zéro du 18/12),
+  **mise à 0 par Pédro** sur le site admin. Point 1 ci-dessous fait.
+- **Payouts refusés par FedaPay** (vu par Pédro, 21/12) : **mis de côté par Pédro**, non
+  diagnostiqué. Piste principale : le payout part vers le **numéro d'inscription** du membre
+  (`creerEtEnvoyerPayout`), et la sandbox n'accepte que ses numéros de test (64000001…).
+  Autres pistes : solde sandbox insuffisant, code `mode` du moyen de retrait. À reprendre avec
+  le statut et le motif affichés par FedaPay.
+- **Confirmé par Pédro** (déjà tranché, ne plus le présenter comme « à signaler ») : cycle de
+  31 jours (du 15 au 14), jours non payés perdus à la fin du cycle, fonds de caisse montré,
+  retrait sur le cycle en cours = cycle fermé. Autres questions à M. Roland : « on verra ».
+- Feu vert : plan OTP WhatsApp ; cycle de chaque retrait dans le site admin ; meilleur
+  message pendant le réveil de Render.
+- **KYC** : Pédro pense en avoir parlé avec l'alerte des gros retraits ; **rien dans les
+  fichiers**. Lot 2 du site admin : questions notées dans la session du 15/12 (suite 3).
+
+---
+
 ## Session du 17-18/12/2026 — retrait sans pénalité, cycle fermé, choix du cycle (CODÉ, commité, poussé, migré)
 
 Vérifications de départ : backend `npm test` → 29 suites, **511 passés** ; `eslint` → exit 0 ;
@@ -76,7 +99,7 @@ mobile `tsc` et `lint` → exit 0.
 - Commit et push sur `main` (sans mention de Claude) : Render se redéploie seul.
 
 ### Par où reprendre (dans cet ordre)
-1. Site admin, page Paramètres : `penalite_retrait_cotisation` → **0** (la migration de 1795800000000
+1. ~~Site admin, page Paramètres : `penalite_retrait_cotisation` → **0**~~ (fait le 21/12) (la migration de 1795800000000
    l'a remise à 5 lors de la remise à zéro).
 2. Attendre le déploiement de Render, se réinscrire dans **Expo Go**, tester : « Tout retirer » sur
    le cycle en cours, puis un retrait partiel sur un cycle fini (membre de test :

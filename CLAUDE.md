@@ -179,8 +179,9 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   - Un retrait **ferme** le cycle choisi s'il est encore en cours (`fermerCycle`,
     `transaction.service.ts`) : jours `a_payer` → `perdu`, `cycles.ferme_le` = jour de
     la demande. Un cycle déjà terminé ou `a_venir` n'est pas touché.
-  - **Pas de pénalité** : `penalite_retrait_cotisation` à **0** (à régler sur le site
-    admin ; le code reste). Elle ne s'applique qu'au retrait anticipé. Taux 0 → l'écran
+  - **Pas de pénalité** : `penalite_retrait_cotisation` à **0** (réglé sur le site
+    admin par Pédro le 21/12/2026 ; le code reste. ⚠️ une remise à zéro de la base le
+    remet à 5 : migration `1795800000000`). Elle ne s'applique qu'au retrait anticipé. Taux 0 → l'écran
     Retirer n'affiche **rien** sur la pénalité ; > 0 → « Si tu retires maintenant, X %
     seront retenus ». `retenue_retrait_cotisation` (0) pour un cycle fini.
   - **Score** : un retrait anticipé garde le **malus** (même à 0 %) ; régularité d'un
@@ -251,18 +252,21 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 3. Choisir un fournisseur d'**OTP** : étude faite le 14/12/2026, voir
    `ETUDE_OTP.md` (avis : WhatsApp via Meta, SMS en secours, code géré par notre
    serveur ; devis Wirepick à demander). **Pédro veut WhatsApp** (14/12) et
-   commencer avec le numéro de test de Meta. Accord de M. Roland à obtenir.
+   commencer avec le numéro de test de Meta. **21/12 : feu vert de Pédro** (« si c'est
+   le moins cher, il sera d'accord ») → plan à présenter.
    → **PAS CODÉ** (étude seulement).
 4. **Mise de départ ≥ 500 F** (avant : `mise_minimale` = 200 dans
    `ParametreSysteme` : changer la valeur, pas le code). → **CODÉ** (vaut 500).
 5. **Cycle « du jour au jour »** (ex. du 15 au 15 du mois suivant), toujours
    31 jours de cotisation. ⚠️ **Changement de plan** : remplace le cycle =
    mois calendaire. → **CODÉ** : du 15 au **14** inclus (M. Roland avait écrit
-   « du 15 au 15 » : à lui signaler).
+   « du 15 au 15 » ; **tranché par Pédro, confirmé le 21/12** : 31 jours, du 15 au 14).
 6. **Suppression des rattrapages** : un cycle terminé est bouclé.
    ⚠️ **Changement de plan** : le rattrapage existait avant. → **CODÉ** : jours perdus
    **dès la fin du cycle**, même sans nouveau cycle (M. Roland avait écrit « une fois
-   un autre mois commencé » : à lui signaler).
+   un autre mois commencé » ; **tranché par Pédro, confirmé le 21/12**).
+   Aussi confirmés le 21/12 : fonds de caisse montré au membre, retrait sur le cycle en
+   cours = cycle fermé. Plus rien à signaler à M. Roland sur ces points.
 7. **Paiement en avance** des échéances suivantes (voire tout le cycle d'un coup).
    → **CODÉ**, cycle en cours seulement.
 8. **Score de fiabilité** des membres (règles à définir). → **CODÉ**, affichage
@@ -512,7 +516,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
    (`f97c498`) ; (2 ter) OTP par WhatsApp : plan à présenter ;
    (3) refonte des cycles → **en ligne** (PR #1, 15/12), pas encore testée sur
    téléphone : **tests dans Expo Go d'abord** ; retrait par cycle **en ligne le 18/12**
-   (à tester dans Expo Go ; `penalite_retrait_cotisation` à mettre à 0), puis nouvelle APK ; correction du retrait total → **commitée**
+   (à tester dans Expo Go ; `penalite_retrait_cotisation` mise à 0 le 21/12), puis nouvelle APK ; correction du retrait total → **commitée**
    (`649808d`) ; clavier du code après une erreur → **commité** (`52cd5a8`) ; animations sans rebond, numéro vérifié dès « Continuer », code de retrait à 5 chiffres → **codés** (état : `PASSATION.md`) ; push serveur (Firebase + push Expo) : plus tard, lot à part ;
    (4) score de fiabilité → **en ligne** (PR #1), puis groupes ;
    (5) épargne obligatoire, prêts.
