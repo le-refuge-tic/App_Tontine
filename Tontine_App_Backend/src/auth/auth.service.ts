@@ -37,6 +37,7 @@ import { CODE_PAYS_PAR_DEFAUT, PaysService } from '../pays/pays.service';
 import { DocumentsLegauxService } from '../documents-legaux/documents-legaux.service';
 import { VersionsAccepteesDto } from '../documents-legaux/dto/versions-acceptees.dto';
 import { TypeDocumentLegal } from '../documents-legaux/types-document';
+import { EtatKyc, lireEtatKyc } from '../kyc/etat-kyc.util';
 
 /** Hash bcrypt factice utilisé pour égaliser le temps de réponse quand le phone est inconnu. */
 const HASH_FACTICE = '$2b$12$invalidhashfacticeXXXXXXXXXXXXXXXXXXXXXXXXXXXXX';
@@ -66,6 +67,8 @@ export interface ConnexionResult extends TokenPair {
 export type ProfilMembre = Membre & {
   documentsAAccepter: TypeDocumentLegal[];
   codeRetraitDefini: boolean;
+  /** État du KYC : l'application rappelle de le faire tant qu'il n'est pas envoyé. */
+  kyc: EtatKyc;
 };
 
 @Injectable()
@@ -189,11 +192,16 @@ export class AuthService {
         .filter((m) => m.actif)
         .sort((a, b) => a.ordre - b.ordre);
     }
-    const [documentsAAccepter, codeRetraitDefini] = await Promise.all([
+    const [documentsAAccepter, codeRetraitDefini, kyc] = await Promise.all([
       this.documentsLegaux.documentsAAccepter(membreId),
       this.membreRepo.existsBy({ id: membreId, codeRetrait: Not(IsNull()) }),
+      lireEtatKyc(this.membreRepo.manager, membreId),
     ]);
-    return Object.assign(membre, { documentsAAccepter, codeRetraitDefini });
+    return Object.assign(membre, {
+      documentsAAccepter,
+      codeRetraitDefini,
+      kyc,
+    });
   }
 
   /**

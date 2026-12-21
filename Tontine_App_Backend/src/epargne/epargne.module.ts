@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { KycModule } from '../kyc/kyc.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Epargne } from './entities/epargne.entity';
 import { Membre } from '../membre/entities/membre.entity';
@@ -14,6 +15,7 @@ import { RetraitEpargneModule } from '../retrait-epargne/retrait-epargne.module'
     TypeOrmModule.forFeature([Epargne, Transaction, Membre]),
     FedapayModule,
     ParametreSystemeModule,
+    KycModule,
     // RetraitEpargneService pour la route POST /epargnes/:id/retraits.
     RetraitEpargneModule,
   ],

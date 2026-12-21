@@ -44,6 +44,12 @@ import { WebhookFedapay } from '../src/webhook-fedapay/entities/webhook-fedapay.
 import { WebhookFedapayService } from '../src/webhook-fedapay/webhook-fedapay.service';
 import { JwtService } from '@nestjs/jwt';
 import { RetraitService } from '../src/retrait/retrait.service';
+import type { PlafondRetraitKycService } from '../src/kyc/plafond-retrait-kyc.service';
+
+/** Le plafond sans KYC a ses propres tests (`kyc.integrite-spec.ts`). */
+const sansPlafondKyc = {
+  verifier: () => Promise.resolve(),
+} as unknown as PlafondRetraitKycService;
 import { JetonRetraitConsomme } from '../src/jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import { ScoreService } from '../src/score/score.service';
 import { ScoreFiabilite } from '../src/score/entities/score-fiabilite.entity';
@@ -475,6 +481,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
         parametres,
         config,
         paysServiceFaux as PaysService,
+        sansPlafondKyc,
       );
       jest.spyOn(depots['logger'], 'log').mockImplementation();
       jest.spyOn(depots['logger'], 'debug').mockImplementation();
@@ -590,6 +597,7 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
         } as unknown as ParametreSystemeService,
         new JwtService(),
         paysServiceFaux as PaysService,
+        sansPlafondKyc,
       );
 
     const cycleDuJour = async (jourId: number) =>

@@ -45,6 +45,13 @@ export const validationSchema = Joi.object({
   // ---- FedaPay webhook + URL publique ----
   FEDAPAY_WEBHOOK_SECRET: Joi.string().allow('').default(''),
   APP_PUBLIC_URL: Joi.string().uri().allow('').default(''),
+  // ---- Stockage externe des photos KYC (compatible S3 : R2, Supabase…) ----
+  // Vides : le serveur démarre, l'envoi des photos KYC répond 503.
+  STOCKAGE_S3_ENDPOINT: Joi.string().uri().allow('').default(''),
+  STOCKAGE_S3_REGION: Joi.string().allow('').default('auto'),
+  STOCKAGE_S3_BUCKET: Joi.string().allow('').default(''),
+  STOCKAGE_S3_ACCESS_KEY_ID: Joi.string().allow('').default(''),
+  STOCKAGE_S3_SECRET_ACCESS_KEY: Joi.string().allow('').default(''),
   APP_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),

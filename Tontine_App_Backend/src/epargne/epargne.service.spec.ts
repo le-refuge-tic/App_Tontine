@@ -1,3 +1,4 @@
+import { fournisseurPlafondKycFaux } from '../kyc/plafond-retrait-kyc.faux';
 /**
  * Tests unitaires d'EpargneService (création + dépôt initial, dépôt
  * additionnel, lecture avec aperçu) et de TransactionService.confirmerDepotEpargne().
@@ -161,6 +162,7 @@ describe('EpargneService', () => {
       providers: [
         fournisseurPaysServiceFaux,
         EpargneService,
+        fournisseurPlafondKycFaux,
         { provide: EPARGNE_REPO, useValue: epargneRepoMock },
         { provide: TX_REPO, useValue: txRepoMock },
         { provide: MEMBRE_REPO, useValue: membreRepoMock },

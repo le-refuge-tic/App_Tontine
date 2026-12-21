@@ -4,6 +4,86 @@
 
 ---
 
+## Session du 21/12/2026 — KYC lot 1 (serveur + site admin) CODÉ, non commité ; coût des codes décidé
+
+### Nouvelles consignes de M. Roland (via Pédro)
+- **Gros retraits** : pas de blocage si le membre a fait son **KYC**. ⚠️ Changement de plan :
+  remplace l'alerte avant les gros décaissements (lot 2 du site admin).
+- **Codes OTP** : SMS = 12 F chez son fournisseur, prix WhatsApp inconnu de lui → prendre le
+  moins cher. Il voulait que le coût « ne se fasse pas sentir » au membre. Claude a refusé
+  un prélèvement caché (pratique trompeuse, frais à annoncer). **Décision de Pédro** : le coût
+  est payé **par l'app, sur le fonds de caisse** (aucun frais en plus pour le membre).
+
+### Réponses de Pédro sur le KYC
+1. Dossier : pièce d'identité recto/verso, selfie, nom complet, date de naissance, adresse.
+2. Vérification **manuelle par un admin** sur le site.
+3. Sans KYC vérifié : retraits jusqu'à un **plafond** (100 000 F par exemple) ; au-delà,
+   message « KYC pas encore fait » ou « pas encore vérifié ».
+4. KYC demandé **dès l'inscription**.
+
+### Plan proposé — ACCEPTÉ par Pédro (21/12)
+- Lot 1 : serveur (tables `dossiers_kyc` et `pieces_kyc`, paramètre
+  `plafond_retrait_sans_kyc`, `GET /kyc/moi`, `POST /kyc`, routes admin valider/refuser
+  journalisées, contrôle dans les retraits de cotisation et de projet) + page
+  « Vérifications » du site admin + politique de confidentialité v2.
+- Lot 2 : mobile (écran « Vérifier mon identité », `expo-image-picker`, état dans les
+  Paramètres, message sur l'écran Retirer).
+
+### Réponses de Pédro aux points ouverts (21/12)
+1. Photos : **stockage externe** (option B), pas dans Neon. Fournisseur à choisir
+   (code par l'API S3, compatible R2 / Supabase / autres).
+2. Plafond : Pédro penche pour **par retrait** ; Claude a signalé le contournement
+   (plusieurs retraits de 100 000 F) → **à confirmer**.
+3. KYC **passable** à l'inscription (« Plus tard »), avec un **rappel sur chaque page**
+   tant qu'il n'est pas fait.
+4. Politique de confidentialité v2 (photos d'identité) : Claude rédige le brouillon.
+5. Déclaration à l'APDP : à signaler à M. Roland.
+6. Plafond **cumulé sur 30 jours** (confirmé par Pédro après explication du contournement).
+7. Stockage : Pédro cherche le meilleur fournisseur ; Claude code tout le reste.
+
+### Fait — lot 1 (serveur + site admin), non commité
+- Serveur : module `src/kyc/` (entités, `KycService`, `PlafondRetraitKycService`,
+  `lireEtatKyc`, contrôleurs membre et admin, stockage S3 / non configuré / faux) ;
+  migration `1797000000000-Kyc` ; paramètres `plafond_retrait_sans_kyc` et
+  `duree_plafond_retrait_sans_kyc_jours` ; plafond branché dans les 2 aperçus et les 2
+  retraits ; verrou du portefeuille ajouté au retrait de projet (avant celui du projet) ;
+  `/auth/moi` et fiche admin renvoient `kyc` ; actions du journal `valider_kyc`,
+  `refuser_kyc`, `consulter_photo_kyc` ; politique de confidentialité v2.
+- Nouvelles dépendances : `@aws-sdk/client-s3`, `@types/multer` (dev).
+- Site admin : pages Vérifications et dossier, carte KYC de la fiche membre, onglet « KYC »
+  (7 onglets : barre du téléphone passée à 7 colonnes), paramètres KYC dans Paramètres ;
+  le client montre maintenant le message des erreurs 503 (ex. stockage pas configuré).
+- Ajout non demandé, signalé : la **durée** du cumul est un paramètre (30 jours), et chaque
+  ouverture d'une photo par un admin est journalisée.
+
+### Vérifications (sorties réelles, 21/12/2026)
+- Serveur : `npm test` → 32 suites, **520 passés** (20 nouveaux) ; `test:integrite` →
+  3 suites, **34 passés** (5 nouveaux, `test/kyc.integrite-spec.ts`) ; `eslint src test` et
+  `tsc` → exit 0.
+- Serveur démarré sur la base jetable : 7 routes KYC enregistrées ; requêtes réelles :
+  `/kyc/moi` → `a_faire`, plafond 100000/30 j ; envoi sans selfie → 400 ; envoi complet sans
+  stockage → 503 ; route admin par un membre → 403 ; `/auth/moi` renvoie `kyc`.
+- Site admin : `tsc` OK, lint OK, **15 tests** passés, build OK.
+- **Pas testé** : envoi vers un vrai stockage S3 (MinIO inaccessible depuis le Codespace) ;
+  pages du site admin **pas vues à l'écran**.
+
+### Points ouverts (KYC)
+- Âge minimum : la politique de confidentialité dit « réservée aux majeurs », le code ne
+  contrôle pas l'âge (pas décidé par M. Roland).
+- Révoquer un KYC déjà validé (fraude découverte) : pas prévu.
+- CGU : ne parlent pas encore du plafond sans KYC (seule la politique de confidentialité
+  est passée en v2).
+- Mobile (lot 2) : l'app actuelle affiche l'erreur 403 `KYC_REQUIS` comme un message
+  d'erreur simple, et demandera de réaccepter la politique de confidentialité v2.
+
+### Avant de commiter / mettre en ligne (dans cet ordre)
+1. Choisir le stockage, créer un bucket **privé**, remplir les 5 `STOCKAGE_S3_*` dans le
+   `.env` (Codespace) **et** dans les variables d'environnement de Render.
+2. `npm run migration:run` sur Neon (`1797000000000-Kyc`) **avant** de pousser.
+3. Commit et push (Render se redéploie seul, Vercel aussi).
+
+---
+
 ## Session du 17-18/12/2026 — retrait sans pénalité, cycle fermé, choix du cycle (CODÉ, commité, poussé, migré)
 
 Vérifications de départ : backend `npm test` → 29 suites, **511 passés** ; `eslint` → exit 0 ;

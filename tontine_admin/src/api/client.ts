@@ -41,16 +41,17 @@ async function lireErreur(reponse: Response): Promise<ErreurApi> {
   if (reponse.status === 429) {
     return new ErreurApi(429, "Trop de demandes. Patientez une minute, puis réessayez.");
   }
-  if (reponse.status >= 500) {
+  const corps = (await reponse.json().catch(() => null)) as {
+    message?: string | string[];
+  } | null;
+  const message = Array.isArray(corps?.message) ? corps.message.join(" ") : corps?.message;
+  // 503 : service indisponible avec une raison claire (ex. stockage des photos pas configuré).
+  if (reponse.status >= 500 && !(reponse.status === 503 && message)) {
     return new ErreurApi(
       reponse.status,
       "Le serveur ne répond pas correctement. Réessayez dans un instant.",
     );
   }
-  const corps = (await reponse.json().catch(() => null)) as {
-    message?: string | string[];
-  } | null;
-  const message = Array.isArray(corps?.message) ? corps.message.join(" ") : corps?.message;
   return new ErreurApi(reponse.status, message ?? `Erreur ${reponse.status}.`);
 }
 
@@ -89,17 +90,27 @@ export function renouvelerSession(): Promise<boolean> {
   return renouvellementEnCours;
 }
 
-/** Requête authentifiée. Jeton expiré : la session est prolongée, puis la requête rejouée une fois. */
-export async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
-  let reponse = await appeler(chemin, init);
-  if (reponse.status === 401) {
-    if (!(await renouvelerSession())) {
-      surSessionPerdue();
-      throw new ErreurApi(401, "Session terminée. Reconnectez-vous.");
-    }
-    reponse = await appeler(chemin, init);
+/** Jeton expiré : la session est prolongée, puis la requête rejouée une fois. */
+async function appelerConnecte(chemin: string, init?: RequestInit): Promise<Response> {
+  const reponse = await appeler(chemin, init);
+  if (reponse.status !== 401) return reponse;
+  if (!(await renouvelerSession())) {
+    surSessionPerdue();
+    throw new ErreurApi(401, "Session terminée. Reconnectez-vous.");
   }
-  return lire<T>(reponse);
+  return appeler(chemin, init);
+}
+
+/** Requête authentifiée, réponse JSON. */
+export async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
+  return lire<T>(await appelerConnecte(chemin, init));
+}
+
+/** Requête authentifiée, réponse en fichier (photo d'identité). Rien n'est écrit dans le navigateur. */
+export async function requeteFichier(chemin: string): Promise<Blob> {
+  const reponse = await appelerConnecte(chemin);
+  if (!reponse.ok) throw await lireErreur(reponse);
+  return reponse.blob();
 }
 
 /** Requête sans session (connexion, déconnexion, liste des pays). */

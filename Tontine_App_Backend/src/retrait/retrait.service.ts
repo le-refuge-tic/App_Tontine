@@ -36,6 +36,7 @@ import {
   calculerRetraitAvecRetenue,
 } from '../common/utils/retrait.util';
 import { EtatCycleRetrait, etatsCyclesRetrait } from './cycles-retrait.util';
+import { PlafondRetraitKycService } from '../kyc/plafond-retrait-kyc.service';
 
 export interface ResultatRetrait {
   transaction: Transaction;
@@ -109,6 +110,7 @@ export class RetraitService {
     private readonly parametres: ParametreSystemeService,
     private readonly jwtService: JwtService,
     private readonly paysService: PaysService,
+    private readonly plafondKyc: PlafondRetraitKycService,
   ) {}
 
   /**
@@ -304,6 +306,8 @@ export class RetraitService {
       await this.retraitsEnAttente(membreId, manager),
       manager,
     );
+    // Sans KYC vérifié : plafond des retraits (403 KYC_REQUIS), annoncé dès l'aperçu.
+    await this.plafondKyc.verifier(manager, membreId, prepare.montant);
     return {
       cycleId: prepare.cycle.cycleId,
       montant: prepare.montant,
@@ -423,6 +427,8 @@ export class RetraitService {
         retraitReserve,
         manager,
       );
+      // d. Sans KYC vérifié : plafond des retraits, sous le verrou du portefeuille.
+      await this.plafondKyc.verifier(manager, membreId, prepare.montant);
       const calcul = prepare.calcul;
       if (calcul.net <= 0) {
         throw new UnprocessableEntityException(

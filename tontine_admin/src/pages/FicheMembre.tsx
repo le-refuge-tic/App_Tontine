@@ -16,6 +16,7 @@ import {
   Erreur,
   Pagination,
   Pastille,
+  PastilleKyc,
   PastilleMembre,
   Squelette,
   Vide,
@@ -92,6 +93,7 @@ function Contenu({ id }: { id: number }) {
           <Historique id={id} />
         </div>
         <div>
+          {estMembre && <Identite fiche={fiche.data} pays={p} />}
           {estMembre && <Score id={id} />}
           <GestionCompte fiche={fiche.data} pays={p} />
         </div>
@@ -166,6 +168,31 @@ function Cycle({ fiche, pays }: { fiche: Fiche; pays?: Pays }) {
           ["Fin", formaterDate(cycle.dateFin)],
         ]}
       />
+    </Carte>
+  );
+}
+
+const TEXTES_KYC = {
+  a_faire: "Pas encore envoyée : ses retraits sont plafonnés.",
+  en_attente: "Dossier envoyé, à vérifier : ses retraits restent plafonnés d'ici là.",
+  verifie: "Identité vérifiée : ses retraits ne sont pas plafonnés.",
+  refuse: "Dossier refusé : ses retraits restent plafonnés jusqu'à un nouvel envoi.",
+} as const;
+
+function Identite({ fiche, pays }: { fiche: Fiche; pays?: Pays }) {
+  const { kyc } = fiche;
+  return (
+    <Carte titre="Identité (KYC)" action={<PastilleKyc statut={kyc.statut} />}>
+      <p className="texte-doux">{TEXTES_KYC[kyc.statut]}</p>
+      {kyc.motifRefus && <p className="texte-doux">Motif : {kyc.motifRefus}</p>}
+      {kyc.dossierId !== null && (
+        <p>
+          <Link to={`/verifications/${kyc.dossierId}`}>
+            Voir le dossier
+            {kyc.soumisLe && ` du ${formaterDate(kyc.soumisLe, pays?.fuseau)}`}
+          </Link>
+        </p>
+      )}
     </Carte>
   );
 }

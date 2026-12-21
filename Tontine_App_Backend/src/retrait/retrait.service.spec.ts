@@ -1,3 +1,4 @@
+import { fournisseurPlafondKycFaux } from '../kyc/plafond-retrait-kyc.faux';
 /**
  * Tests unitaires du RetraitService + TransactionService.confirmerRetrait.
  *
@@ -296,6 +297,7 @@ describe('RetraitService', () => {
       providers: [
         fournisseurPaysServiceFaux,
         RetraitService,
+        fournisseurPlafondKycFaux,
         { provide: TX_REPO_TOKEN, useValue: txRepoMock },
         { provide: MEMBRE_REPO_TOKEN, useValue: membreRepoMock },
         { provide: PORTEFEUILLE_REPO_TOKEN, useValue: {} },

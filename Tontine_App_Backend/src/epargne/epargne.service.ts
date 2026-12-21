@@ -43,6 +43,7 @@ import {
   preparerPaiementDirect,
 } from '../fedapay/paiement-direct';
 import { PaysService } from '../pays/pays.service';
+import { PlafondRetraitKycService } from '../kyc/plafond-retrait-kyc.service';
 import { CreateEpargneDto } from './dto/create-epargne.dto';
 import { AjouterDepotEpargneDto } from './dto/ajouter-depot-epargne.dto';
 import { UpdateEpargneDto } from './dto/update-epargne.dto';
@@ -174,6 +175,7 @@ export class EpargneService {
     private readonly parametres: ParametreSystemeService,
     private readonly config: ConfigService,
     private readonly paysService: PaysService,
+    private readonly plafondKyc: PlafondRetraitKycService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -241,6 +243,8 @@ export class EpargneService {
         "Montant supérieur au solde de l'épargne.",
       );
     }
+    // Même plafond sans KYC que le retrait réel (403 KYC_REQUIS).
+    await this.plafondKyc.verifier(this.epargneRepo.manager, membreId, montant);
 
     const taux = await this.lireTaux();
     const atteint = objectifEstAtteint(

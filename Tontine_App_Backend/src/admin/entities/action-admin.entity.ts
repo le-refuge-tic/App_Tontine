@@ -18,6 +18,10 @@ export enum TypeActionAdmin {
   MODIFIER_PAYS = 'modifier_pays',
   CREER_PARAMETRE = 'creer_parametre',
   MODIFIER_PARAMETRE = 'modifier_parametre',
+  VALIDER_KYC = 'valider_kyc',
+  REFUSER_KYC = 'refuser_kyc',
+  /** Lecture d'une photo d'identité (donnée sensible : on garde qui l'a vue). */
+  CONSULTER_PHOTO_KYC = 'consulter_photo_kyc',
 }
 
 /**

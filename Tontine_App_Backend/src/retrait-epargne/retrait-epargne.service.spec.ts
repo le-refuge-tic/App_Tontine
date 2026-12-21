@@ -1,3 +1,4 @@
+import { fournisseurPlafondKycFaux } from '../kyc/plafond-retrait-kyc.faux';
 /**
  * Tests unitaires des retraits d'épargne : RetraitEpargneService.creer() et
  * TransactionService.confirmerRetraitEpargne().
@@ -121,12 +122,21 @@ function fabriqueManager(
     create: jest.fn((d: Partial<JetonRetraitConsomme>) => ({ ...d })),
     save: jetonSave,
   };
+  // Verrou du portefeuille, posé avant celui de l'épargne.
+  const portefeuilleRepoInternal = {
+    createQueryBuilder: jest.fn().mockReturnValue({
+      setLock: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue({ id: 1 }),
+    }),
+  };
   const getRepository = jest.fn().mockImplementation((entity: unknown) => {
     const name = (entity as { name?: string }).name ?? String(entity);
     if (name === 'Transaction') return txRepoInternal;
     if (name === 'Epargne') return epargneRepoInternal;
     if (name === 'RetraitEpargne') return retraitRepoInternal;
     if (name === 'JetonRetraitConsomme') return jetonRepoInternal;
+    if (name === 'Portefeuille') return portefeuilleRepoInternal;
     return {};
   });
   return { getRepository };
@@ -205,6 +215,7 @@ describe('RetraitEpargneService', () => {
       providers: [
         fournisseurPaysServiceFaux,
         RetraitEpargneService,
+        fournisseurPlafondKycFaux,
         { provide: RETRAIT_REPO, useValue: {} },
         { provide: EPARGNE_REPO, useValue: {} },
         { provide: TX_REPO, useValue: txRepoMock },
