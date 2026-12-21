@@ -424,7 +424,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   (`totalFondsCaisseVerrouilles`) + projets.
 - Manque encore : double authentification (à faire avec l'OTP).
 
-### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), non commité ; lot 2 (mobile) PAS CODÉ
+### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), commité sur la branche **`kyc-lot1`** (`b704f7a`, poussée ; pas fusionnée dans `main`) ; lot 2 (mobile) PAS CODÉ
 - M. Roland : un membre dont le KYC est fait peut faire de **gros retraits** sans blocage.
 - Réponses de Pédro (21/12) : dossier = pièce d'identité (recto/verso), selfie, nom
   complet, date de naissance, adresse ; **vérifié à la main par un admin** sur le site ;
@@ -566,8 +566,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
 5. **Site administrateur** : lot 1 en ligne sur Vercel ; `CORS_ORIGIN` réglé (Pédro, 16/12) ;
    pages Revenus et Paramètres commitées. Lot 2 (alerte gros retraits) **remplacé par le
-   KYC** (21/12) : page Vérifications codée, non commitée.
-5 bis. **KYC** : lot 1 codé (21/12, non commité) ; choisir le stockage, puis lot 2 mobile.
+   KYC** (21/12) : page Vérifications codée, branche `kyc-lot1`.
+5 bis. **KYC** : lot 1 sur la branche `kyc-lot1` (21/12) ; choisir le stockage, puis lot 2 mobile.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 

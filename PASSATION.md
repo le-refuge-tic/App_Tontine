@@ -4,7 +4,7 @@
 
 ---
 
-## Session du 21/12/2026 — KYC lot 1 (serveur + site admin) CODÉ, non commité ; coût des codes décidé
+## Session du 21/12/2026 — KYC lot 1 (serveur + site admin) CODÉ, commité sur la branche `kyc-lot1` ; coût des codes décidé
 
 ### Nouvelles consignes de M. Roland (via Pédro)
 - **Gros retraits** : pas de blocage si le membre a fait son **KYC**. ⚠️ Changement de plan :
@@ -41,7 +41,7 @@
 6. Plafond **cumulé sur 30 jours** (confirmé par Pédro après explication du contournement).
 7. Stockage : Pédro cherche le meilleur fournisseur ; Claude code tout le reste.
 
-### Fait — lot 1 (serveur + site admin), non commité
+### Fait — lot 1 (serveur + site admin), commité sur la branche `kyc-lot1` (`b704f7a`, poussée par Claude à la demande de Pédro ; Render ne la déploie pas)
 - Serveur : module `src/kyc/` (entités, `KycService`, `PlafondRetraitKycService`,
   `lireEtatKyc`, contrôleurs membre et admin, stockage S3 / non configuré / faux) ;
   migration `1797000000000-Kyc` ; paramètres `plafond_retrait_sans_kyc` et
@@ -80,7 +80,10 @@
 1. Choisir le stockage, créer un bucket **privé**, remplir les 5 `STOCKAGE_S3_*` dans le
    `.env` (Codespace) **et** dans les variables d'environnement de Render.
 2. `npm run migration:run` sur Neon (`1797000000000-Kyc`) **avant** de pousser.
-3. Commit et push (Render se redéploie seul, Vercel aussi).
+3. Fusionner `kyc-lot1` dans `main` (Render se redéploie seul, Vercel aussi).
+
+### Par où reprendre (Pédro, le 22/12 au matin)
+- Pédro choisit le service de stockage ; Claude peut préparer le plan du lot 2 (mobile).
 
 ---
 
