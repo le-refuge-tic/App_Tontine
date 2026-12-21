@@ -435,7 +435,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   (`totalFondsCaisseVerrouilles`) + projets.
 - Manque encore : double authentification (à faire avec l'OTP).
 
-### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), commité sur la branche **`kyc-lot1`** (`b704f7a`, poussée ; pas fusionnée dans `main`) ; lot 2 (mobile) PAS CODÉ
+### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), fusionné dans `main` et poussé ; **lot 2 (mobile) CODÉ le 21/12, non commité, pas testé sur téléphone**
 - M. Roland : un membre dont le KYC est fait peut faire de **gros retraits** sans blocage.
 - Réponses de Pédro (21/12) : dossier = pièce d'identité (recto/verso), selfie, nom
   complet, date de naissance, adresse ; **vérifié à la main par un admin** sur le site ;
@@ -473,6 +473,20 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   `blob:`), carte « Identité (KYC) » sur la fiche membre.
 - Politique de confidentialité **version 2** (brouillon) : tous les membres devront la
   réaccepter.
+- **Âge minimum 18 ans** (Pédro, 21/12 ; ⚠️ changement de plan, avant : aucun contrôle) :
+  `AGE_MINIMUM_KYC` dans `kyc.service.ts` (400 sinon), renvoyé par `GET /kyc/moi`
+  (`ageMinimum`) ; le mobile vérifie avant l'envoi.
+- **Lot 2 (mobile)** : écran `app/verifier-identite.tsx` (3 étapes : infos, photos, récap ;
+  sinon état du dossier ; `?proposition=1` = « Plus tard »). Photos par `expo-image-picker`
+  (`CartePhotoKyc` : pièce = appareil photo ou galerie, **selfie = caméra avant seulement**,
+  qualité 0,6, `exif: false`, 5 Mo max). Proposé **une fois** par `GateNavigation` (après
+  conditions et code, **avant** le choix de la mise), mémoire par membre sur le téléphone
+  (`utils/propositionKyc.ts`). Rappel `BandeauKyc` : dans `EnTeteEcran` (4 onglets) et sous
+  les boutons de l'accueil ; absent si vérifié ou admin. `KYC_REQUIS` : `ErreurApi` garde
+  le corps (`code`), `lireErreurKycRequis` (`utils/kyc.ts`), `EncadreKycRequis` dans
+  `CarteApercuRetrait` ; au retrait, échec avec le message du serveur. Ligne « Identité »
+  dans les Paramètres ; notifications `kyc_verifie` / `kyc_refuse` rechargent l'état.
+  Envoi : `api/kyc.ts` (`FormData`, délai 60 s).
 - Détail et points ouverts : `PASSATION.md`, session du 21/12/2026.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
@@ -511,8 +525,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **520 tests**, 32 suites (`npm test`) + **34 tests d'intégrité**,
-  3 suites (`npm run test:integrite`), le 21/12/2026 (KYC ajouté).
+- Dernier compte : **522 tests**, 32 suites (`npm test`, 21/12/2026, âge minimum KYC)
+  + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, pas relancé : Docker absent).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -583,7 +597,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    KYC** (21/12) : page Vérifications codée, branche `kyc-lot1`.
 5 bis. **KYC** : lot 1 (21/12) ; stockage **R2 choisi et vérifié** ; migration
    `1797000000000-Kyc` **exécutée sur Neon** et branche **fusionnée dans `main`** (21/12) ;
-   reste : variables sur Render, push par Pédro, puis lot 2 mobile.
+   lot 2 mobile **codé le 21/12** (non commité) : tests dans Expo Go, relecture, commit par
+   Pédro ; push du contrôle des 18 ans (serveur) ; variables `STOCKAGE_S3_*` sur Render.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 

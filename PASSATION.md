@@ -4,6 +4,51 @@
 
 ---
 
+## Session du 21/12/2026 (soir) — KYC lot 2 (mobile) CODÉ, non commité ; âge minimum 18 ans
+
+### Plan accepté par Pédro, avec ses réponses
+1. Pièce d'identité : appareil photo **ou** galerie ; selfie : **appareil photo seulement** (caméra avant).
+2. Proposition à l'inscription **avant** le choix de la mise.
+3. Bandeau de l'accueil **sous les boutons** Cotiser / Retirer (« essayons comme ça »).
+4. **18 ans minimum** (« il faut être majeur »). ⚠️ Changement de plan : Claude proposait de ne
+   rien contrôler ; contrôle ajouté **côté serveur** (`AGE_MINIMUM_KYC`, 400) et côté mobile.
+
+### Fait
+- Serveur : `verifierDateNaissance` refuse un mineur ; `GET /kyc/moi` renvoie `ageMinimum` ;
+  2 tests (« 18 ans demain » refusé, « 18 ans aujourd'hui » accepté).
+- Mobile : voir `CLAUDE.md`, section KYC, « Lot 2 ». Nouvelle dépendance `expo-image-picker`
+  (`npx expo install`), textes de permission dans `app.json`.
+- `package-lock.json` du mobile : npm (Windows) retirait des champs `libc` ; reconstruit à
+  partir de la version Git + les 2 paquets ajoutés (`expo-image-picker`, `expo-image-loader`),
+  soit 22 lignes ajoutées et rien d'autre.
+- Types de routes de ce PC régénérés (`npx expo start` lancé 90 s) : les 8 erreurs `tsc`
+  d'avant ont disparu.
+
+### Vérifications (sorties réelles, 21/12/2026)
+- Serveur : `npm test` → 32 suites, **522 passés** ; `eslint src test` → exit 0 (après
+  `--fix` de fins de ligne sur le test) ; `tsc -p tsconfig.build.json --noEmit` → exit 0.
+  `test:integrite` pas relancé (Docker absent).
+- Mobile : `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0. Pas de tests automatiques
+  dans le mobile.
+- **Pas testé** : rien n'a été vu sur un téléphone.
+
+### À savoir
+- Les membres **déjà inscrits** verront aussi la proposition une fois (au 1er lancement de
+  cette version), avec « Plus tard ».
+- L'âge est calculé sur la date UTC du serveur (pas le fuseau du pays) : au plus un jour
+  d'écart le jour de l'anniversaire.
+- Mode démo : statut « à faire », puis « en attente » après l'envoi (rien n'est envoyé).
+
+### À faire (Pédro)
+1. Tests dans Expo Go : en démo (proposition, « Plus tard », bandeau, formulaire, envoi),
+   puis en réel une fois les `STOCKAGE_S3_*` copiées sur Render et le serveur poussé
+   (envoi réel vers R2, validation et refus sur le site admin, notification, bandeau qui change,
+   retrait au-delà de 100 000 F → encadré).
+2. Relire, puis commiter et pousser (le contrôle des 18 ans part avec le serveur).
+3. Ensuite : nouvelle APK (nouvelle dépendance native `expo-image-picker`).
+
+---
+
 ## Session du 21/12/2026 (après-midi) — PC Windows : reprise, stockage R2, mise en ligne du KYC lot 1
 
 Détails du stockage et de ce PC : « Suite du 21/12 », dans la session KYC juste en dessous.
