@@ -56,13 +56,24 @@
   du PC, voir `CLAUDE.md`). Résultat : 23 migrations, 9 paramètres ajoutés, admin créé ;
   « Membre Test Retrait » : cycle terminé (01/11 → 30/11, 31000 cotisés) et cycle en cours
   (01/12 → 31/12, 21000 cotisés), retirable attendu 50000.
-- ⚠️ `penalite_retrait_cotisation` = **5** de nouveau : à remettre à 0 sur le site admin.
+- `penalite_retrait_cotisation` revenue à 5 : **remise à 0 par Pédro** sur le site admin.
 - Le membre test n'a pas de code de retrait : écran « définir le code » à la connexion.
 - **Bandeau KYC plus visible** (Pédro, 22/12 : « passe trop inaperçu ») : fond et bordure
   colorés selon le statut, rond plein avec icône blanche, titre en gras (« Identité non
   vérifiée », « Vérification en cours », « Dossier d'identité refusé ») et action à droite
   (« Vérifier », « Voir », « Renvoyer »). Pas d'orange (réservé à l'action principale).
   Mobile : `tsc` → exit 0, `lint` → exit 0. Pas vu sur téléphone.
+
+### 22/12 — bandeau sur une ligne, pénalité à 0 après chaque remise à zéro
+- Bandeau KYC jugé trop haut par Pédro : ramené à **une ligne** (rond 26 px, titre en gras,
+  action à droite), toujours fond et bordure colorés ; la phrase d'explication reste pour le
+  lecteur d'écran. Mobile : `tsc` et `lint` → exit 0.
+- Pénalité de cotisation : le seed seul ne suffisait pas (la migration `1795800000000` la crée
+  à 5, et le seed n'ajoute que les absents). Nouvelle migration
+  `1797100000000-PenaliteRetraitCotisationZero` : 0 **seulement si elle vaut encore 5** (un
+  choix de l'admin n'est jamais écrasé) + nouvelle description ; seed à 0.
+  **Exécutée sur Neon** (« executed successfully », `COMMIT` ; valeur déjà à 0, seule la
+  description a changé). Serveur : `eslint`, `tsc` → exit 0.
 
 ---
 

@@ -187,8 +187,9 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
     `transaction.service.ts`) : jours `a_payer` → `perdu`, `cycles.ferme_le` = jour de
     la demande. Un cycle déjà terminé ou `a_venir` n'est pas touché.
   - **Pas de pénalité** : `penalite_retrait_cotisation` à **0** (réglé sur le site
-    admin par Pédro le 21/12/2026 ; le code reste. ⚠️ une remise à zéro de la base le
-    remet à 5 : migration `1795800000000`). Elle ne s'applique qu'au retrait anticipé. Taux 0 → l'écran
+    admin par Pédro le 21/12/2026 ; le code reste. Depuis le 22/12, la migration
+    `1797100000000-PenaliteRetraitCotisationZero` la met à 0 si elle vaut encore 5, et le
+    seed dit 0 : une remise à zéro de la base ne la remet plus à 5). Elle ne s'applique qu'au retrait anticipé. Taux 0 → l'écran
     Retirer n'affiche **rien** sur la pénalité ; > 0 → « Si tu retires maintenant, X %
     seront retenus ». `retenue_retrait_cotisation` (0) pour un cycle fini.
   - **Score** : un retrait anticipé garde le **malus** (même à 0 %) ; régularité d'un
@@ -484,7 +485,8 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   (`utils/propositionKyc.ts`). Rappel `BandeauKyc` : dans `EnTeteEcran` (4 onglets) et sous
   les boutons de l'accueil ; absent si vérifié ou admin. **Rendu plus visible le 22/12**
   (demande de Pédro) : fond et bordure de la couleur du statut (avertissement « à faire » et
-  « en cours », danger « refusé »), titre en gras, action à droite ; **jamais d'orange**. `KYC_REQUIS` : `ErreurApi` garde
+  « en cours », danger « refusé »), titre en gras, action à droite ; **jamais d'orange** ;
+  **une seule ligne** (trop haut sur deux, Pédro 22/12), explication pour le lecteur d'écran. `KYC_REQUIS` : `ErreurApi` garde
   le corps (`code`), `lireErreurKycRequis` (`utils/kyc.ts`), `EncadreKycRequis` dans
   `CarteApercuRetrait` ; au retrait, échec avec le message du serveur. Ligne « Identité »
   dans les Paramètres ; notifications `kyc_verifie` / `kyc_refuse` rechargent l'état.
@@ -543,7 +545,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `.env` du PC a `NODE_ENV=production` (= « en ligne » pour Pédro, toujours en test), et
   `db:reset` comme `seed:membre-solde` le refusent → lancés avec `NODE_ENV=development`
   **pour la commande seulement** (`.env` inchangé). 23 migrations, admin et membre test recréés ;
-  `penalite_retrait_cotisation` revenue à **5** → à remettre à 0 sur le site admin.
+  `penalite_retrait_cotisation` revenue à **5** → remise à 0 par Pédro (22/12).
+  Puis `1797100000000-PenaliteRetraitCotisationZero` **exécutée sur Neon le 22/12**.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
