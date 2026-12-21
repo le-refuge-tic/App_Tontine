@@ -19,9 +19,11 @@ import { APPARENCE_STATUT_KYC } from "./PastilleKyc";
 /**
  * Rappel de la vérification d'identité, en haut des onglets et sous les
  * boutons de l'accueil, tant qu'elle n'est pas faite (« à faire »,
- * « refusé ») ou pendant la vérification. Bien visible (fond et bordure de
- * la couleur du statut, titre en gras, action à droite) mais sans orange,
- * réservé à l'action principale de l'écran. Disparaît une fois l'identité
+ * « refusé ») ou pendant la vérification. Une seule ligne, pour prendre peu
+ * de place, mais bien visible : fond et bordure de la couleur du statut,
+ * titre en gras, action à droite. Sans orange, réservé à l'action principale
+ * de l'écran. La phrase d'explication est lue par le lecteur d'écran (et
+ * détaillée sur l'écran de vérification). Disparaît une fois l'identité
  * vérifiée. Jamais pour l'administrateur.
  */
 export function BandeauKyc({ style }: { style?: ViewStyle }) {
@@ -59,12 +61,11 @@ export function BandeauKyc({ style }: { style?: ViewStyle }) {
       ]}
     >
       <View style={[styles.rond, { backgroundColor: apparence.couleur }]}>
-        <Icone nom={apparence.icone} taille={20} couleur={theme.couleurs.blanc} />
+        <Icone nom={apparence.icone} taille={15} couleur={theme.couleurs.blanc} />
       </View>
-      <View style={styles.textes}>
-        <Text style={[theme.typographie.titre3, { color: apparence.couleur }]}>{titre}</Text>
-        <Text style={[theme.typographie.corps2, styles.texte]}>{texte}</Text>
-      </View>
+      <Text style={[theme.typographie.corps2Medium, styles.titre, { color: apparence.couleur }]} numberOfLines={1}>
+        {titre}
+      </Text>
       <View style={styles.action}>
         <Text style={[theme.typographie.corps2Medium, { color: apparence.couleur }]}>{action}</Text>
         <Icone nom="chevron-forward" taille={18} couleur={apparence.couleur} />
@@ -77,28 +78,25 @@ const styles = StyleSheet.create({
   bandeau: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     borderWidth: 1.5,
     borderRadius: theme.rayons.bouton,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   presse: {
     opacity: 0.7,
   },
   rond: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
   },
-  textes: {
+  titre: {
     flex: 1,
-    gap: 2,
-  },
-  texte: {
-    color: theme.couleurs.textePrimaire,
+    fontFamily: theme.typographie.familles.bold,
   },
   action: {
     flexDirection: "row",

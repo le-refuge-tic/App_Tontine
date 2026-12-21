@@ -80,9 +80,9 @@ const parametres: Array<{ cle: string; valeur: string; description: string }> =
     // ---- Retrait de cotisation ----
     {
       cle: 'penalite_retrait_cotisation',
-      valeur: '5',
+      valeur: '0',
       description:
-        "Pénalité (%) sur l'argent d'un cycle non bouclé (31 jours pas tous payés)",
+        'Pénalité (%) sur un retrait anticipé (cycle en cours non bouclé). 0 = aucune pénalité',
     },
     {
       cle: 'retenue_retrait_cotisation',
