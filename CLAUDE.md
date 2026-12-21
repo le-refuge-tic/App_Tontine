@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 18/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 21/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -252,8 +252,10 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 3. Choisir un fournisseur d'**OTP** : étude faite le 14/12/2026, voir
    `ETUDE_OTP.md` (avis : WhatsApp via Meta, SMS en secours, code géré par notre
    serveur ; devis Wirepick à demander). **Pédro veut WhatsApp** (14/12) et
-   commencer avec le numéro de test de Meta. **21/12 : feu vert de Pédro** (« si c'est
-   le moins cher, il sera d'accord ») → plan à présenter.
+   commencer avec le numéro de test de Meta. **M. Roland (21/12)** : prendre le
+   **moins cher** (SMS = 12 F chez son fournisseur ; WhatsApp ≈ 2,4 F, à confirmer
+   sur la grille de Meta) ; le coût est **payé par l'app, sur le fonds de caisse**,
+   jamais prélevé en plus au membre. **21/12 : feu vert de Pédro** → plan à présenter.
    → **PAS CODÉ** (étude seulement).
 4. **Mise de départ ≥ 500 F** (avant : `mise_minimale` = 200 dans
    `ParametreSysteme` : changer la valeur, pas le code). → **CODÉ** (vaut 500).
@@ -277,8 +279,9 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
    comptes et fiche détaillée (score, transactions, groupes), historique complet des
    transactions, alerte **avant** les gros décaissements (≥ 500 000 F « par exemple »,
-   à décider). → **Lot 1 CODÉ** (16/12, voir « Site administrateur ») ; alerte sur les
-   gros retraits (lot 2) et groupes (lot 3) **PAS CODÉS**.
+   à décider). → **Lot 1 CODÉ** (16/12, voir « Site administrateur ») ; groupes (lot 3)
+   **PAS CODÉS**. ⚠️ **Changement de plan (21/12)** : plus d'alerte sur les gros
+   retraits, remplacée par le **KYC** (section « KYC » ci-dessous).
 Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 (backend + mobile, voir « Cotisation » plus haut).
 
@@ -425,6 +428,46 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   (`totalFondsCaisseVerrouilles`) + projets.
 - Manque encore : double authentification (à faire avec l'OTP).
 
+### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), commité sur la branche **`kyc-lot1`** (`b704f7a`, poussée ; pas fusionnée dans `main`) ; lot 2 (mobile) PAS CODÉ
+- M. Roland : un membre dont le KYC est fait peut faire de **gros retraits** sans blocage.
+- Réponses de Pédro (21/12) : dossier = pièce d'identité (recto/verso), selfie, nom
+  complet, date de naissance, adresse ; **vérifié à la main par un admin** sur le site ;
+  sans KYC vérifié, retraits **plafonnés** (100 000 F « par exemple » → paramètre
+  système, pas de valeur en dur) ; au-delà, message « KYC pas encore fait / pas encore
+  vérifié » ; KYC proposé **dès l'inscription** mais **passable** (« Plus tard »), avec un
+  rappel sur chaque page tant qu'il n'est pas fait ; photos dans un **stockage externe**
+  (API S3), jamais dans Neon ; politique de confidentialité v2.
+- **Plafond = cumul sur 30 jours glissants** (Pédro, 21/12), pas par retrait : retraits de
+  cotisation **et** de projets, en attente ou réussis. Paramètres `plafond_retrait_sans_kyc`
+  (100000) et `duree_plafond_retrait_sans_kyc_jours` (30), avec règles, indispensables,
+  libellés sur le site.
+- **Code (lot 1)** : module `src/kyc/`. Tables `dossiers_kyc` (statut `en_attente` /
+  `verifie` / `refuse`, un seul dossier actif par membre : index unique partiel) et
+  `pieces_kyc` (clé du fichier seulement). Migration `1797000000000-Kyc`.
+  `lireEtatKyc` (`etat-kyc.util.ts`) = **seule lecture de l'état** (`/auth/moi` → `kyc`,
+  `/kyc/moi`, fiche admin). `PlafondRetraitKycService.verifier` = **seul contrôle du
+  plafond**, appelé par les **aperçus et les retraits** (cotisation et projets) ; 403
+  `{ code: 'KYC_REQUIS', statutKyc, plafond, dureeJours, dejaRetire, resteSansKyc }`.
+  Retrait de projet : verrou du **portefeuille posé avant** celui du projet (ne pas
+  inverser). Routes : `GET /kyc/moi`, `POST /kyc` (multipart : `recto`, `verso` sauf
+  passeport, `selfie` ; format reconnu au contenu, 5 Mo max), `GET /admin/kyc`,
+  `GET /admin/kyc/:id`, `GET /admin/kyc/:id/photos/:type` (journalisé
+  `consulter_photo_kyc`), `POST /admin/kyc/:id/valider` et `/refuser` (motif ; journalisés,
+  notifications `kyc_verifie` / `kyc_refuse`).
+- **Stockage** : interface `StockageFichiers` ; `StockageS3` (tout service compatible S3)
+  si les 5 variables `STOCKAGE_S3_*` sont remplies (`.env.example`), sinon
+  `StockageNonConfigure` (503). **Fournisseur choisi le 21/12 : Cloudflare R2** (compte de
+  Refuge TIC, bucket **privé** `kyc`, région `auto`, jeton « Object Read & Write » limité au
+  bucket `kyc` : il n'a **pas** accès à `refuge-sauvegardes`). Vérifié le 21/12 depuis le
+  `.env` du PC Windows : envoi, lecture, suppression OK ; autre bucket → 403. Pas encore
+  testé : un envoi de photo par `POST /kyc`. Variables à copier sur Render à la fusion.
+- **Site admin** : page « Vérifications » (`pages/Verifications.tsx`, onglet « KYC »),
+  dossier (`pages/DossierKyc.tsx`, photos en `data:` : la CSP de Vercel n'accepte pas
+  `blob:`), carte « Identité (KYC) » sur la fiche membre.
+- Politique de confidentialité **version 2** (brouillon) : tous les membres devront la
+  réaccepter.
+- Détail et points ouverts : `PASSATION.md`, session du 21/12/2026.
+
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
   rappels d'un cycle attendent le premier passage (hh:05) serveur réveillé.
@@ -461,8 +504,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **500 tests**, 29 suites (`npm test`) + **29 tests d'intégrité**
-  (`npm run test:integrite`), le 18/12/2026 (anciens tests de pénalité remplacés).
+- Dernier compte : **520 tests**, 32 suites (`npm test`) + **34 tests d'intégrité**,
+  3 suites (`npm run test:integrite`), le 21/12/2026 (KYC ajouté).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -529,7 +572,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
 4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
    `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
 5. **Site administrateur** : lot 1 en ligne sur Vercel ; `CORS_ORIGIN` réglé (Pédro, 16/12) ;
-   pages Revenus et Paramètres commitées. Lot 2 : réponses de M. Roland attendues.
+   pages Revenus et Paramètres commitées. Lot 2 (alerte gros retraits) **remplacé par le
+   KYC** (21/12) : page Vérifications codée, branche `kyc-lot1`.
+5 bis. **KYC** : lot 1 (21/12) ; stockage **R2 choisi et vérifié** ; migration
+   `1797000000000-Kyc` **exécutée sur Neon** et branche **fusionnée dans `main`** (21/12) ;
+   reste : variables sur Render, push par Pédro, puis lot 2 mobile.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 

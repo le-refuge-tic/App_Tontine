@@ -1,6 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { parametres, requete } from "./client";
+import { parametres, requete, requeteFichier } from "./client";
 import type {
+  DetailDossierKyc,
+  ResumeDossierKyc,
+  TypePhotoKyc,
   ActionAdmin,
   FicheMembre,
   LigneRevenu,
@@ -151,5 +154,71 @@ export const useChangerStatut = (id: number) =>
     requete<{ statut: StatutMembre }>(`/admin/membres/${id}/statut`, {
       method: "PATCH",
       body: JSON.stringify(corps),
+    }),
+  );
+
+// ─── Vérification d'identité (KYC) ──────────────────────────────────────────
+
+export const useDossiersKyc = (filtres: Filtres) =>
+  useQuery({
+    queryKey: ["kyc", "liste", filtres],
+    queryFn: () =>
+      requete<PageResultat<ResumeDossierKyc>>(
+        `/admin/kyc${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+export const useDossierKyc = (id: number) =>
+  useQuery({
+    queryKey: ["kyc", "dossier", id],
+    queryFn: () => requete<DetailDossierKyc>(`/admin/kyc/${id}`),
+  });
+
+/**
+ * Photo d'un dossier. Chaque lecture est inscrite au journal du serveur : la
+ * photo n'est pas relue tant qu'elle est en mémoire, et sa clé ne commence
+ * pas par « kyc » pour ne pas être relue après une décision.
+ */
+export const usePhotoKyc = (id: number, type: TypePhotoKyc) =>
+  useQuery({
+    queryKey: ["photo-kyc", id, type],
+    queryFn: async () => enImageIntegree(await requeteFichier(`/admin/kyc/${id}/photos/${type}`)),
+    staleTime: Infinity,
+    retry: false,
+  });
+
+/** Photo → « data:image/… » : rien à libérer ensuite, effacée avec le cache. */
+function enImageIntegree(fichier: Blob): Promise<string> {
+  return new Promise((resoudre, rejeter) => {
+    const lecteur = new FileReader();
+    lecteur.onload = () => resoudre(lecteur.result as string);
+    lecteur.onerror = () => rejeter(new Error("Photo illisible."));
+    lecteur.readAsDataURL(fichier);
+  });
+}
+
+function useDecisionKyc<V>(action: (valeur: V) => Promise<DetailDossierKyc>) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: action,
+    onSuccess: () => {
+      for (const cle of ["kyc", "membre", "actions"]) {
+        void cache.invalidateQueries({ queryKey: [cle] });
+      }
+    },
+  });
+}
+
+export const useValiderKyc = (id: number) =>
+  useDecisionKyc(() =>
+    requete<DetailDossierKyc>(`/admin/kyc/${id}/valider`, { method: "POST" }),
+  );
+
+export const useRefuserKyc = (id: number) =>
+  useDecisionKyc((motif: string) =>
+    requete<DetailDossierKyc>(`/admin/kyc/${id}/refuser`, {
+      method: "POST",
+      body: JSON.stringify({ motif }),
     }),
   );

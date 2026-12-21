@@ -8,6 +8,7 @@ import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-r
 import { FedapayModule } from '../fedapay/fedapay.module';
 import { ParametreSystemeModule } from '../parametre-systeme/parametre-systeme.module';
 import { AuthModule } from '../auth/auth.module';
+import { KycModule } from '../kyc/kyc.module';
 import { RetraitService } from './retrait.service';
 import { RetraitController } from './retrait.controller';
 
@@ -23,6 +24,7 @@ import { RetraitController } from './retrait.controller';
     FedapayModule,
     ParametreSystemeModule,
     AuthModule,
+    KycModule,
   ],
   providers: [RetraitService],
   controllers: [RetraitController],

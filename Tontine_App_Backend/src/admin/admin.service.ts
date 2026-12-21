@@ -25,6 +25,7 @@ import {
   StatutTransaction,
 } from '../common/enums';
 import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
+import { EtatKyc, lireEtatKyc } from '../kyc/etat-kyc.util';
 import {
   ChangerStatutMembreDto,
   PageResultat,
@@ -60,6 +61,8 @@ export interface FicheMembreAdmin {
   avancementCycle: { joursPayes: number; joursTotal: number } | null;
   projets: Epargne[];
   dernieresTransactions: Transaction[];
+  /** Vérification d'identité : état du dossier le plus récent. */
+  kyc: EtatKyc;
   blocage: {
     tentativesConnexionEchouees: number;
     connexionBloqueeJusqua: Date | null;
@@ -187,7 +190,7 @@ export class AdminService {
     const { codeRetrait, ...membreSansSecret } = membre;
 
     const manager = this.membreRepo.manager;
-    const [portefeuille, cycleEnCours, projets, dernieresTransactions] =
+    const [portefeuille, cycleEnCours, projets, dernieresTransactions, kyc] =
       await Promise.all([
         manager
           .getRepository(Portefeuille)
@@ -218,6 +221,7 @@ export class AdminService {
           .orderBy('tx.dateOperation', 'DESC')
           .take(NB_TRANSACTIONS_FICHE)
           .getMany(),
+        lireEtatKyc(manager, id),
       ]);
 
     return {
@@ -229,6 +233,7 @@ export class AdminService {
         : null,
       projets,
       dernieresTransactions,
+      kyc,
       blocage: {
         tentativesConnexionEchouees: membre.tentativesConnexionEchouees,
         connexionBloqueeJusqua: membre.connexionBloqueeJusqua,

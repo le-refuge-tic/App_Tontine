@@ -88,6 +88,18 @@ describe('AuthService', () => {
     createQueryBuilder: jest.fn(),
     manager: {
       transaction: jest.fn(),
+      // Lecture de l'état KYC (`lireEtatKyc`) : aucun dossier.
+      getRepository: jest.fn(() => ({
+        createQueryBuilder: () => {
+          const qbKyc = {
+            where: () => qbKyc,
+            orderBy: () => qbKyc,
+            addOrderBy: () => qbKyc,
+            getOne: () => Promise.resolve(null),
+          };
+          return qbKyc;
+        },
+      })),
     },
   };
 
@@ -335,6 +347,7 @@ describe('AuthService', () => {
       expect(profil.documentsAAccepter).toEqual([TypeDocumentLegal.CGU]);
       expect(documentsLegauxMock.documentsAAccepter).toHaveBeenCalledWith(7);
       expect(profil.codeRetraitDefini).toBe(false);
+      expect(profil.kyc.statut).toBe('a_faire');
     });
 
     it('dit si le membre a un code de retrait', async () => {

@@ -24,8 +24,10 @@ import { Pays } from '../pays/entities/pays.entity';
 import { MoyenPaiement } from '../pays/entities/moyen-paiement.entity';
 import { AcceptationDocument } from '../documents-legaux/entities/acceptation-document.entity';
 import { ScoreFiabilite } from '../score/entities/score-fiabilite.entity';
+import { DossierKyc } from '../kyc/entities/dossier-kyc.entity';
+import { PieceKyc } from '../kyc/entities/piece-kyc.entity';
 
-/** Liste centralisée des 23 entités du projet (20 métier + 3 techniques). */
+/** Liste centralisée des 25 entités du projet (22 métier + 3 techniques). */
 export const entities = [
   Membre,
   Souscription,
@@ -50,6 +52,8 @@ export const entities = [
   MoyenPaiement,
   AcceptationDocument,
   ScoreFiabilite,
+  DossierKyc,
+  PieceKyc,
 ];
 
 /**

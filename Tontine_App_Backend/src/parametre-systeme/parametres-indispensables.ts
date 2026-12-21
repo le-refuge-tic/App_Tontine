@@ -28,4 +28,6 @@ export const PARAMETRES_INDISPENSABLES: ReadonlySet<string> = new Set([
   'duree_blocage_connexion_minutes',
   'max_tentatives_code_retrait',
   'duree_blocage_code_retrait_minutes',
+  'plafond_retrait_sans_kyc',
+  'duree_plafond_retrait_sans_kyc_jours',
 ]);

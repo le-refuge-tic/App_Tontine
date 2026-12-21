@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { KycModule } from '../kyc/kyc.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RetraitEpargne } from './entities/retrait-epargne.entity';
 import { Epargne } from '../epargne/entities/epargne.entity';
@@ -26,6 +27,7 @@ import { AuthModule } from '../auth/auth.module';
     ]),
     FedapayModule,
     ParametreSystemeModule,
+    KycModule,
     // JwtService (vérification du jeton de retrait à usage unique).
     AuthModule,
   ],

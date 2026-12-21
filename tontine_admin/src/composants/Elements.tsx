@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Inbox, type LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import type { StatutMembre, StatutTransaction } from "../api/types";
-import { NOM_APP, STATUTS_MEMBRE, STATUTS_TRANSACTION } from "../constants/libelles";
+import type { StatutKycMembre, StatutMembre, StatutTransaction } from "../api/types";
+import { NOM_APP, STATUTS_KYC, STATUTS_MEMBRE, STATUTS_TRANSACTION } from "../constants/libelles";
 import { formaterNombre } from "../utils/format";
 import { Bouton } from "./Bouton";
 
@@ -75,6 +75,16 @@ export const PastilleMembre = ({ statut }: { statut: StatutMembre }) => (
 );
 export const PastilleTransaction = ({ statut }: { statut: StatutTransaction }) => (
   <Pastille ton={TONS_TRANSACTION[statut]}>{STATUTS_TRANSACTION[statut]}</Pastille>
+);
+
+const TONS_KYC: Record<StatutKycMembre, Ton> = {
+  a_faire: "neutre",
+  en_attente: "attente",
+  verifie: "succes",
+  refuse: "danger",
+};
+export const PastilleKyc = ({ statut }: { statut: StatutKycMembre }) => (
+  <Pastille ton={TONS_KYC[statut]}>{STATUTS_KYC[statut]}</Pastille>
 );
 
 /** Lignes grises pendant le chargement. */

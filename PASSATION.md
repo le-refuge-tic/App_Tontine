@@ -4,7 +4,9 @@
 
 ---
 
-## Session du 21/12/2026 — reprise sur le PC Windows (en cours)
+## Session du 21/12/2026 (après-midi) — PC Windows : reprise, stockage R2, mise en ligne du KYC lot 1
+
+Détails du stockage et de ce PC : « Suite du 21/12 », dans la session KYC juste en dessous.
 
 - Vérifications : backend `npm test` → 29 suites, **500 passés** ; `eslint src test` → exit 0 ;
   mobile `lint` → exit 0 ; mobile `tsc` → **8 erreurs de routes**, propres à ce PC :
@@ -22,8 +24,125 @@
   retrait sur le cycle en cours = cycle fermé. Autres questions à M. Roland : « on verra ».
 - Feu vert : plan OTP WhatsApp ; cycle de chaque retrait dans le site admin ; meilleur
   message pendant le réveil de Render.
-- **KYC** : Pédro pense en avoir parlé avec l'alerte des gros retraits ; **rien dans les
-  fichiers**. Lot 2 du site admin : questions notées dans la session du 15/12 (suite 3).
+- **KYC** : retrouvé sur la branche `kyc-lot1` (session du matin, ci-dessous). Il
+  remplace l'alerte sur les gros retraits.
+
+### Mise en ligne du KYC lot 1 (accord de Pédro)
+- Vérifications sur `kyc-lot1` (sorties réelles) : `npm test` → 32 suites, **520 passés** ;
+  `eslint src test` → exit 0 ; `tsc -p tsconfig.build.json --noEmit` → exit 0.
+  `test:integrite` **pas relancé** : Docker absent de ce PC (34 passés dans le Codespace).
+- Neon : `migration:show` → seule `Kyc1797000000000` en attente ; `npm run migration:run` →
+  « executed successfully », `COMMIT`.
+- `kyc-lot1` fusionnée dans `main` **sur ce PC** (conflits seulement dans `CLAUDE.md` et
+  `PASSATION.md`, réglés en gardant les deux sessions).
+- **Reste (Pédro)** : les 5 `STOCKAGE_S3_*` sur Render, **puis** `git push origin main`
+  (Render et Vercel se redéploient seuls). Ensuite : vérifier `/api/docs` (routes `/kyc`) et
+  la page « Vérifications » du site. Tous les membres devront réaccepter la politique de
+  confidentialité v2.
+
+---
+
+## Session du 21/12/2026 (matin) — KYC lot 1 (serveur + site admin) CODÉ, commité sur la branche `kyc-lot1` ; coût des codes décidé
+
+### Nouvelles consignes de M. Roland (via Pédro)
+- **Gros retraits** : pas de blocage si le membre a fait son **KYC**. ⚠️ Changement de plan :
+  remplace l'alerte avant les gros décaissements (lot 2 du site admin).
+- **Codes OTP** : SMS = 12 F chez son fournisseur, prix WhatsApp inconnu de lui → prendre le
+  moins cher. Il voulait que le coût « ne se fasse pas sentir » au membre. Claude a refusé
+  un prélèvement caché (pratique trompeuse, frais à annoncer). **Décision de Pédro** : le coût
+  est payé **par l'app, sur le fonds de caisse** (aucun frais en plus pour le membre).
+
+### Réponses de Pédro sur le KYC
+1. Dossier : pièce d'identité recto/verso, selfie, nom complet, date de naissance, adresse.
+2. Vérification **manuelle par un admin** sur le site.
+3. Sans KYC vérifié : retraits jusqu'à un **plafond** (100 000 F par exemple) ; au-delà,
+   message « KYC pas encore fait » ou « pas encore vérifié ».
+4. KYC demandé **dès l'inscription**.
+
+### Plan proposé — ACCEPTÉ par Pédro (21/12)
+- Lot 1 : serveur (tables `dossiers_kyc` et `pieces_kyc`, paramètre
+  `plafond_retrait_sans_kyc`, `GET /kyc/moi`, `POST /kyc`, routes admin valider/refuser
+  journalisées, contrôle dans les retraits de cotisation et de projet) + page
+  « Vérifications » du site admin + politique de confidentialité v2.
+- Lot 2 : mobile (écran « Vérifier mon identité », `expo-image-picker`, état dans les
+  Paramètres, message sur l'écran Retirer).
+
+### Réponses de Pédro aux points ouverts (21/12)
+1. Photos : **stockage externe** (option B), pas dans Neon. Fournisseur à choisir
+   (code par l'API S3, compatible R2 / Supabase / autres).
+2. Plafond : Pédro penche pour **par retrait** ; Claude a signalé le contournement
+   (plusieurs retraits de 100 000 F) → **à confirmer**.
+3. KYC **passable** à l'inscription (« Plus tard »), avec un **rappel sur chaque page**
+   tant qu'il n'est pas fait.
+4. Politique de confidentialité v2 (photos d'identité) : Claude rédige le brouillon.
+5. Déclaration à l'APDP : à signaler à M. Roland.
+6. Plafond **cumulé sur 30 jours** (confirmé par Pédro après explication du contournement).
+7. Stockage : Pédro cherche le meilleur fournisseur ; Claude code tout le reste.
+
+### Fait — lot 1 (serveur + site admin), commité sur la branche `kyc-lot1` (`b704f7a`, poussée par Claude à la demande de Pédro ; Render ne la déploie pas)
+- Serveur : module `src/kyc/` (entités, `KycService`, `PlafondRetraitKycService`,
+  `lireEtatKyc`, contrôleurs membre et admin, stockage S3 / non configuré / faux) ;
+  migration `1797000000000-Kyc` ; paramètres `plafond_retrait_sans_kyc` et
+  `duree_plafond_retrait_sans_kyc_jours` ; plafond branché dans les 2 aperçus et les 2
+  retraits ; verrou du portefeuille ajouté au retrait de projet (avant celui du projet) ;
+  `/auth/moi` et fiche admin renvoient `kyc` ; actions du journal `valider_kyc`,
+  `refuser_kyc`, `consulter_photo_kyc` ; politique de confidentialité v2.
+- Nouvelles dépendances : `@aws-sdk/client-s3`, `@types/multer` (dev).
+- Site admin : pages Vérifications et dossier, carte KYC de la fiche membre, onglet « KYC »
+  (7 onglets : barre du téléphone passée à 7 colonnes), paramètres KYC dans Paramètres ;
+  le client montre maintenant le message des erreurs 503 (ex. stockage pas configuré).
+- Ajout non demandé, signalé : la **durée** du cumul est un paramètre (30 jours), et chaque
+  ouverture d'une photo par un admin est journalisée.
+
+### Vérifications (sorties réelles, 21/12/2026)
+- Serveur : `npm test` → 32 suites, **520 passés** (20 nouveaux) ; `test:integrite` →
+  3 suites, **34 passés** (5 nouveaux, `test/kyc.integrite-spec.ts`) ; `eslint src test` et
+  `tsc` → exit 0.
+- Serveur démarré sur la base jetable : 7 routes KYC enregistrées ; requêtes réelles :
+  `/kyc/moi` → `a_faire`, plafond 100000/30 j ; envoi sans selfie → 400 ; envoi complet sans
+  stockage → 503 ; route admin par un membre → 403 ; `/auth/moi` renvoie `kyc`.
+- Site admin : `tsc` OK, lint OK, **15 tests** passés, build OK.
+- **Pas testé** : envoi vers un vrai stockage S3 (MinIO inaccessible depuis le Codespace) ;
+  pages du site admin **pas vues à l'écran**.
+
+### Points ouverts (KYC)
+- Âge minimum : la politique de confidentialité dit « réservée aux majeurs », le code ne
+  contrôle pas l'âge (pas décidé par M. Roland).
+- Révoquer un KYC déjà validé (fraude découverte) : pas prévu.
+- CGU : ne parlent pas encore du plafond sans KYC (seule la politique de confidentialité
+  est passée en v2).
+- Mobile (lot 2) : l'app actuelle affiche l'erreur 403 `KYC_REQUIS` comme un message
+  d'erreur simple, et demandera de réaccepter la politique de confidentialité v2.
+
+### Avant de commiter / mettre en ligne (dans cet ordre)
+1. Choisir le stockage, créer un bucket **privé**, remplir les 5 `STOCKAGE_S3_*` dans le
+   `.env` (Codespace) **et** dans les variables d'environnement de Render.
+2. `npm run migration:run` sur Neon (`1797000000000-Kyc`) **avant** de pousser.
+3. Fusionner `kyc-lot1` dans `main` (Render se redéploie seul, Vercel aussi).
+
+### Par où reprendre (Pédro, le 22/12 au matin)
+- ~~Pédro choisit le service de stockage~~ → fait (voir ci-dessous) ; Claude peut préparer le
+  plan du lot 2 (mobile).
+
+### Suite du 21/12 (après-midi, PC Windows de Refuge TIC)
+- **Stockage : Cloudflare R2** (choix de Pédro ; Supabase écarté : pause après 1 semaine
+  d'inactivité, 1 Go). Bucket privé `kyc`, jeton limité à ce bucket. 5 `STOCKAGE_S3_*`
+  remplies dans le `.env` de ce PC. **Essai réel** (script hors du projet, aucune clé
+  affichée) : envoi, lecture, contenu identique, suppression → OK ; `refuge-sauvegardes`
+  → **403** (jeton bien limité). Pas encore fait : envoi d'une photo par `POST /kyc`.
+- `npm install` lancé (`@aws-sdk/client-s3` manquait sur ce PC) ; `package-lock.json`
+  remis comme avant (npm le modifiait sous Windows).
+- ⚠️ `.env.example` modifié à la main (endpoint R2 réel + `kyc`, aucune clé) : à annuler
+  (`git checkout -- .env.example`), ce fichier doit rester un modèle vide.
+- Membre de test : `SEED_MEMBRE_PHONE` / `SEED_MEMBRE_PASSWORD` absents du `.env` de ce PC
+  (étaient dans celui du Codespace). Conseil : numéro de test FedaPay `64000001`. Le seed
+  ne crée pas de code de retrait (écran « définir le code » au premier lancement).
+- **Ce PC** : pas d'identifiants GitHub (`git push` à faire par Pédro, connexion dans le
+  navigateur, puis effacer `git:https://github.com` du Gestionnaire d'identification) ;
+  `.expo/types/router.d.ts` périmé (8 erreurs `tsc` mobile, régler par `npx expo start`).
+- ⚠️ Branche `main` : un commit de notes **local, non poussé** (`docs: reprise du 21/12…`),
+  qui dit à tort « KYC : rien dans les fichiers » ; `PASSATION.md` modifié des deux côtés →
+  conflit à la fusion de `kyc-lot1` → **réglé** à la fusion (voir session de l'après-midi).
 
 ---
 

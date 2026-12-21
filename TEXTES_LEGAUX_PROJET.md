@@ -139,6 +139,10 @@ compétents de [ville].
 
 # 2. Politique de confidentialité
 
+> **Version 2 (21/12/2026)** : ajout de la vérification d'identité (KYC). Le texte à jour est
+> dans `Tontine_App_Backend/src/documents-legaux/textes/confidentialite.ts` (fait foi) ;
+> la version ci-dessous est la version 1.
+
 **Version 1 — en vigueur le [date]**
 
 ## 1. Qui traite vos données ?

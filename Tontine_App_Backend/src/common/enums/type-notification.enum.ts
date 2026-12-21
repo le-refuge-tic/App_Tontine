@@ -11,4 +11,8 @@ export enum TypeNotification {
   FIN_CYCLE = 'fin_cycle',
   /** Dépôt payé après avoir été refusé ou annulé dans l'application. */
   DEPOT_CONFIRME = 'depot_confirme',
+  /** Identité vérifiée par un administrateur : plus de plafond de retrait. */
+  KYC_VERIFIE = 'kyc_verifie',
+  /** Dossier KYC refusé (motif dans le message) : à renvoyer. */
+  KYC_REFUSE = 'kyc_refuse',
 }

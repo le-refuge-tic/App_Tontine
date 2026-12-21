@@ -1,4 +1,7 @@
 import type {
+  StatutKycMembre,
+  TypePhotoKyc,
+  TypePieceIdentite,
   CritereScore,
   NiveauScore,
   StatutMembre,
@@ -83,6 +86,13 @@ export const GROUPES_PARAMETRES: { titre: string; parametres: LibelleParametre[]
     ],
   },
   {
+    titre: "Vérification d'identité (KYC)",
+    parametres: [
+      { cle: "plafond_retrait_sans_kyc", titre: "Plafond sans vérification", aide: "Total des retraits (cotisation et projets) permis sur la durée ci-dessous à un membre dont l'identité n'est pas vérifiée.", unite: "montant" },
+      { cle: "duree_plafond_retrait_sans_kyc_jours", titre: "Durée du plafond", aide: "Les retraits plus anciens ne comptent plus.", unite: "jours" },
+    ],
+  },
+  {
     titre: "Rappels de fin de cycle",
     parametres: [
       { cle: "rappel_fin_cycle_1", titre: "Premier rappel", aide: "Nombre de jours avant la fin du cycle.", unite: "jours" },
@@ -148,4 +158,27 @@ export const ACTIONS: Record<TypeAction, string> = {
   modifier_pays: "Pays ou moyen de paiement modifié",
   creer_parametre: "Paramètre créé",
   modifier_parametre: "Paramètre modifié",
+  valider_kyc: "Identité validée",
+  refuser_kyc: "Identité refusée",
+  consulter_photo_kyc: "Photo d'identité consultée",
+};
+
+export const STATUTS_KYC: Record<StatutKycMembre, string> = {
+  a_faire: "Pas faite",
+  en_attente: "À vérifier",
+  verifie: "Vérifiée",
+  refuse: "Refusée",
+};
+
+export const TYPES_PIECE: Record<TypePieceIdentite, string> = {
+  carte_identite: "Carte d'identité",
+  passeport: "Passeport",
+  permis_conduire: "Permis de conduire",
+  autre: "Autre pièce",
+};
+
+export const PHOTOS_KYC: Record<TypePhotoKyc, string> = {
+  recto: "Recto de la pièce",
+  verso: "Verso de la pièce",
+  selfie: "Selfie",
 };

@@ -37,6 +37,7 @@ import { AdminModule } from './admin/admin.module';
 import { PaysModule } from './pays/pays.module';
 import { DocumentsLegauxModule } from './documents-legaux/documents-legaux.module';
 import { ScoreModule } from './score/score.module';
+import { KycModule } from './kyc/kyc.module';
 import { DevModule } from './dev/dev.module';
 import { PaiementRetourController } from './paiement-retour/paiement-retour.controller';
 
@@ -103,6 +104,7 @@ const modulesDevSeulement =
     PaysModule,
     DocumentsLegauxModule,
     ScoreModule,
+    KycModule,
     ...modulesDevSeulement,
   ],
   controllers: [AppController, PaiementRetourController],

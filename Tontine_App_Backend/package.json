@@ -29,6 +29,7 @@
     "db:reset": "ts-node src/database/scripts/db-reset.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.0.1",
@@ -62,6 +63,7 @@
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.10.7",
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^6.0.2",

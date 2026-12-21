@@ -32,6 +32,8 @@ import type { JwtRetraitPayload } from '../auth/interfaces/jwt-payload.interface
 import { CreateRetraitEpargneDto } from './dto/create-retrait-epargne.dto';
 import { objectifEstAtteint } from '../epargne/epargne.service';
 import { calculerRetraitAvecRetenue } from '../common/utils/retrait.util';
+import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
+import { PlafondRetraitKycService } from '../kyc/plafond-retrait-kyc.service';
 
 export interface ResultatRetraitEpargne {
   transaction: Transaction;
@@ -79,6 +81,7 @@ export class RetraitEpargneService {
     private readonly parametres: ParametreSystemeService,
     private readonly jwtService: JwtService,
     private readonly paysService: PaysService,
+    private readonly plafondKyc: PlafondRetraitKycService,
   ) {}
 
   /**
@@ -178,7 +181,18 @@ export class RetraitEpargneService {
         );
       }
 
-      // b. Verrou pessimiste sur l'épargne.
+      // b. Verrou sur le portefeuille du membre, AVANT celui de l'épargne
+      //    (même ordre que partout ailleurs) : un retrait de cotisation et un
+      //    retrait de projet simultanés ne passent pas tous les deux sous le
+      //    plafond sans KYC.
+      await manager
+        .getRepository(Portefeuille)
+        .createQueryBuilder('p')
+        .setLock('pessimistic_write')
+        .where('p.membre_id = :membreId', { membreId })
+        .getOne();
+
+      //    Verrou pessimiste sur l'épargne.
       const epargne = await manager
         .getRepository(Epargne)
         .createQueryBuilder('e')
@@ -222,6 +236,8 @@ export class RetraitEpargneService {
           "Montant supérieur au solde de l'épargne.",
         );
       }
+      // Sans KYC vérifié : plafond des retraits (cotisation et projets).
+      await this.plafondKyc.verifier(manager, membreId, montantDemande);
 
       // Taux : objectif atteint → retenue_epargne_echeance (2,75 %) ;
       //         sinon → penalite_epargne_anticipee (5 %).

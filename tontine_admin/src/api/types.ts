@@ -18,7 +18,60 @@ export type TypeAction =
   | "supprimer"
   | "modifier_pays"
   | "creer_parametre"
-  | "modifier_parametre";
+  | "modifier_parametre"
+  | "valider_kyc"
+  | "refuser_kyc"
+  | "consulter_photo_kyc";
+
+/** Vérification d'identité (KYC). */
+export type StatutKyc = "en_attente" | "verifie" | "refuse";
+/** « a_faire » : aucun dossier envoyé. */
+export type StatutKycMembre = "a_faire" | StatutKyc;
+export type TypePieceIdentite = "carte_identite" | "passeport" | "permis_conduire" | "autre";
+export type TypePhotoKyc = "recto" | "verso" | "selfie";
+
+export interface EtatKyc {
+  statut: StatutKycMembre;
+  dossierId: number | null;
+  motifRefus: string | null;
+  soumisLe: string | null;
+  decideLe: string | null;
+}
+
+export interface ResumeDossierKyc {
+  id: number;
+  statut: StatutKyc;
+  nomComplet: string;
+  typePiece: TypePieceIdentite;
+  soumisLe: string;
+  decideLe: string | null;
+  membre: { id: number; nom: string; phone: string; codePays: string };
+}
+
+export interface DetailDossierKyc {
+  dossier: {
+    id: number;
+    statut: StatutKyc;
+    nomComplet: string;
+    dateNaissance: string;
+    adresse: string;
+    typePiece: TypePieceIdentite;
+    numeroPiece: string;
+    motifRefus: string | null;
+    soumisLe: string;
+    decideLe: string | null;
+    decidePar: { id: number; nom: string } | null;
+    membre: Membre;
+    pieces: { id: number; type: TypePhotoKyc; typeMime: string; taille: number }[];
+  };
+  historique: {
+    id: number;
+    statut: StatutKyc;
+    soumisLe: string;
+    decideLe: string | null;
+    motifRefus: string | null;
+  }[];
+}
 
 export interface PageResultat<T> {
   elements: T[];
@@ -128,6 +181,7 @@ export interface FicheMembre {
   } | null;
   avancementCycle: { joursPayes: number; joursTotal: number } | null;
   projets: Projet[];
+  kyc: EtatKyc;
   blocage: {
     tentativesConnexionEchouees: number;
     connexionBloqueeJusqua: string | null;

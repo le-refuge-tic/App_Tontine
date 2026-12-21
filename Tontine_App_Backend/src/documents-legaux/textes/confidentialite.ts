@@ -2,16 +2,17 @@ import { DocumentLegal, TypeDocumentLegal } from '../types-document';
 
 /**
  * BROUILLON du 12/12/2026 (voir `TEXTES_LEGAUX_PROJET.md` à la racine du
- * dépôt) : à faire relire par un juriste. Les passages entre crochets sont à
+ * dépôt), version 2 du 21/12/2026 (vérification d'identité, KYC) : à faire
+ * relire par un juriste. Les passages entre crochets sont à
  * compléter par l'équipe de M. Roland.
  * Changer ce texte = augmenter `version`.
  */
 export const CONFIDENTIALITE: DocumentLegal = {
   type: TypeDocumentLegal.CONFIDENTIALITE,
-  version: '1',
+  version: '2',
   titre: 'Politique de confidentialité',
   contenu: [
-    'Version 1 — en vigueur le [date]',
+    'Version 2 — en vigueur le [date]',
     '',
     '## 1. Qui traite vos données ?',
     '',
@@ -24,14 +25,16 @@ export const CONFIDENTIALITE: DocumentLegal = {
     '- Opérations : mise, cycles, dépôts, retraits, projets, soldes, moyens de paiement utilisés, références de transaction.',
     '- Données techniques : date et heure des connexions, journaux de sécurité (essais erronés, blocages).',
     '- Acceptation des textes : version des présentes conditions acceptée et date.',
+    "- Vérification d'identité (KYC) : nom complet, date de naissance, adresse, type et numéro de la pièce d'identité, photos de la pièce (recto et verso) et une photo de votre visage (selfie).",
     '',
-    "L'Application n'accède pas à vos contacts, à vos photos ni à votre position.",
+    "L'Application n'accède ni à vos contacts ni à votre position. Elle n'utilise l'appareil photo et vos photos que pour les images que vous choisissez d'envoyer pour la vérification d'identité.",
     '',
     '## 3. Pourquoi ?',
     '',
     '- Créer et gérer votre compte (fondement : exécution du contrat, CGU).',
     '- Exécuter dépôts, retraits et projets (fondement : exécution du contrat).',
     '- Sécuriser le compte, prévenir la fraude (fondement : intérêt légitime / obligation légale).',
+    '- Vérifier votre identité, nécessaire pour retirer au-delà du plafond permis sans vérification, et lutter contre la fraude et le blanchiment (fondement : obligation légale / intérêt légitime).',
     '- Tenir la comptabilité des opérations (fondement : obligation légale).',
     '- Vous envoyer des notifications de service et des codes de vérification (fondement : exécution du contrat).',
     '- Statistiques internes anonymisées (fondement : intérêt légitime).',
@@ -45,6 +48,7 @@ export const CONFIDENTIALITE: DocumentLegal = {
     '- le Prestataire de paiement (nom, numéro, montant) pour exécuter les opérations ;',
     "- le prestataire d'envoi de codes (SMS ou messagerie) : votre numéro ;",
     "- les hébergeurs de l'Application et de la base de données ;",
+    "- le prestataire de stockage des photos de vérification d'identité (stockage privé, jamais public) ;",
     '- les autorités, sur demande légale.',
     '',
     '## 5. Transferts hors de votre pays',
@@ -56,10 +60,13 @@ export const CONFIDENTIALITE: DocumentLegal = {
     "- Compte actif : pendant toute la durée de l'utilisation.",
     '- Après clôture : données des opérations conservées [10 ans / durée légale à vérifier] pour les obligations comptables et de lutte contre le blanchiment ; les autres données sont supprimées ou anonymisées sous [12 mois].',
     '- Journaux de sécurité : [12 mois].',
+    "- Dossier de vérification d'identité et photos : [durée légale à vérifier] après la clôture du compte.",
     '',
     '## 7. Sécurité',
     '',
     'Échanges chiffrés (HTTPS), mots de passe et codes chiffrés, accès administrateur limité et journalisé, grand livre des opérations non modifiable.',
+    '',
+    "Les photos de vérification d'identité sont gardées dans un stockage privé. Seul un administrateur habilité peut les consulter, et chaque consultation est enregistrée.",
     '',
     '## 8. Vos droits',
     '',

@@ -43,6 +43,9 @@ export const REGLES_PARAMETRES: Readonly<Record<string, RegleParametre>> = {
   score_seuil_correct: { nature: 'entier', min: 0, max: 100 },
   score_seuil_fiable: { nature: 'entier', min: 0, max: 100 },
   score_seuil_tres_fiable: { nature: 'entier', min: 0, max: 100 },
+  // KYC : retraits sans identité vérifiée (cumul sur la durée, devise du pays)
+  plafond_retrait_sans_kyc: { nature: 'entier', min: 0, max: 100_000_000 },
+  duree_plafond_retrait_sans_kyc_jours: { nature: 'entier', min: 1, max: 365 },
   // Prêts
   mois_regularite_pret: { nature: 'entier', min: 0, max: 120 },
   multiplicateur_pret: { nature: 'entier', min: 1, max: 100 },
