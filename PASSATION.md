@@ -61,6 +61,11 @@
   `DELAI_PROFIL_COMPLET_MS` (8 s) ; sinon membre incomplet comme avant, complété à la réponse.
   Même gain à la connexion (écran des conditions sans passer par l'accueil). Idée écartée pour
   l'instant : renvoyer le membre complet dès l'inscription / la connexion (serveur).
+- **Commit et push** à la demande de Pédro : `e1a4b5c` (code mobile) et `6219c90` (notes),
+  poussés sur `main`. Ensuite, nouvelle règle dans `CLAUDE.md` (section 1) : commit / push
+  seulement sur demande explicite, et **aucune mention de Claude** dans Git. Ces deux commits
+  (et d'anciens) portent encore une ligne `Co-Authored-By: Claude` : pas réécrits (il faudrait
+  réécrire l'historique de `main` et forcer le push).
 - Reste : test D (guide donné à Pédro dans la conversation : plafond baissé à 10000 pour voir l'encadré **puis remis à 100000**), puis commit par Pédro.
 
 ---

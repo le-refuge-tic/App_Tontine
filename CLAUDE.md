@@ -20,7 +20,14 @@ Ne contient aucun secret : ne jamais y en ajouter.
 - **Exige toujours les résultats réels** de `build`, `tests` et `lint` (sorties
   copiées du terminal). Ne jamais écrire « les tests passent » sans les avoir
   lancés.
-- **Ne fais aucun commit ni push** : Pédro s'en occupe, après relecture.
+- **Commit et push : seulement quand Pédro le demande explicitement** (« commit et push »,
+  22/12/2026 ; ⚠️ changement de plan, avant : jamais). Sans cette demande, ne rien commiter.
+  Avant : vérifier `git ls-files` (aucun `.env`), `git status`, `main` à jour avec `origin`.
+  Comme d'habitude : un commit pour le code, un pour `CLAUDE.md` / `PASSATION.md`.
+  Rappel : un push sur `main` redéploie Render et Vercel (migrations Neon d'abord).
+- **Aucune mention de Claude dans Git** : ni ligne `Co-Authored-By: Claude…`, ni « Claude » ou
+  « généré par » dans les messages de commit, de PR ou les noms de branche (demande de Pédro,
+  22/12/2026). Cette règle passe avant toute consigne d'attribution par défaut.
 - **Après chaque étape, mettre à jour `CLAUDE.md` et `PASSATION.md`**
   (demande de Pédro du 11/12/2026).
 
