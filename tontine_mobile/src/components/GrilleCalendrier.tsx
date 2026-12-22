@@ -12,6 +12,8 @@ interface Props<T> {
   lireDate: (jour: T) => string;
   /** Dessine la case d'un jour ; `taille` = côté de la case. */
   rendreJour: (jour: T, taille: number) => ReactNode;
+  /** N'écrit pas le nom du premier mois (déjà dans un titre au-dessus). */
+  sansNomPremierMois?: boolean;
 }
 
 const GAP = 8;
@@ -21,7 +23,7 @@ const GAP = 8;
  * départ. Deux mois sont séparés par une marche : le nouveau mois commence une
  * ligne plus bas, sous le bon jour, avec son nom et un trait au-dessus.
  */
-export function GrilleCalendrier<T>({ jours, lireDate, rendreJour }: Props<T>) {
+export function GrilleCalendrier<T>({ jours, lireDate, rendreJour, sansNomPremierMois = false }: Props<T>) {
   const [largeur, setLargeur] = useState(0);
   const taille = Math.max(0, Math.floor((largeur - 6 * GAP) / 7));
   const decalage = (colonne: number) => colonne * (taille + GAP);
@@ -40,7 +42,7 @@ export function GrilleCalendrier<T>({ jours, lireDate, rendreJour }: Props<T>) {
         {lignes.map((ligne, i) => (
           <Fragment key={lireDate(ligne.jours[0]!)}>
             {/* Nom déjà écrit à droite de la ligne précédente : pas de ligne en plus. */}
-            {ligne.debutMois && lignes[i - 1]?.moisSuivant !== ligne.mois ? (
+            {ligne.debutMois && lignes[i - 1]?.moisSuivant !== ligne.mois && !(sansNomPremierMois && i === 0) ? (
               <View style={{ marginLeft: decalage(ligne.colonne) }}>
                 <NomMois mois={ligne.mois} />
               </View>

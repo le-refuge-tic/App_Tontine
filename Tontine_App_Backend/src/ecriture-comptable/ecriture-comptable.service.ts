@@ -11,10 +11,15 @@ export class EcritureComptableService {
     private readonly repo: Repository<EcritureComptable>,
   ) {}
 
+  /**
+   * Écritures de la plus récente à la plus ancienne (l'accueil du mobile garde
+   * les premières). `id` départage deux écritures à la même date.
+   */
   findAll(membreId?: number): Promise<EcritureComptable[]> {
-    return membreId !== undefined
-      ? this.repo.find({ where: { membre: { id: membreId } } })
-      : this.repo.find();
+    return this.repo.find({
+      where: membreId !== undefined ? { membre: { id: membreId } } : {},
+      order: { date: 'DESC', id: 'DESC' },
+    });
   }
 
   async findOne(id: number, membreId?: number): Promise<EcritureComptable> {

@@ -1,10 +1,11 @@
 import { ErreurApi } from "@/api/client";
 import type { ErreurKycRequis, StatutKyc } from "@/api/types";
+import { MOIS_LONGS } from "./dates";
 
 /** Code d'erreur du serveur : retrait au-delà du plafond sans KYC vérifié. */
 export const CODE_KYC_REQUIS = "KYC_REQUIS";
 
-/** Date choisie en trois listes (mois de 1 à 12) ; null = pas encore choisi. */
+/** Date choisie sur le calendrier (mois de 1 à 12) ; null = pas encore choisi. */
 export interface DateEnParties {
   jour: number | null;
   mois: number | null;
@@ -30,6 +31,12 @@ export function datePartiesVersISO({ jour, mois, annee }: DateEnParties): string
   if (jour > joursDuMois) return null;
   const deux = (n: number) => String(n).padStart(2, "0");
   return `${String(annee).padStart(4, "0")}-${deux(mois)}-${deux(jour)}`;
+}
+
+/** Jour, mois, année → « 15 mars 1995 », ou null si la date est incomplète ou n'existe pas. */
+export function formaterDateEnParties(d: DateEnParties): string | null {
+  if (!datePartiesVersISO(d)) return null;
+  return `${d.jour} ${MOIS_LONGS[d.mois! - 1]!.toLowerCase()} ${d.annee}`;
 }
 
 /** « AAAA-MM-JJ » → « JJ/MM/AAAA » (récapitulatif). */

@@ -176,6 +176,8 @@ export const LIB_FILTRE_COTISATIONS = "Cotisations";
 export const LIB_FILTRE_RETRAITS = "Retraits";
 export const LIB_MOIS_PRECEDENT = "Mois précédent";
 export const LIB_MOIS_SUIVANT = "Mois suivant";
+export const LIB_ANNEE_PRECEDENTE = "Année précédente";
+export const LIB_ANNEE_SUIVANTE = "Année suivante";
 export const LIB_HIER = "Hier";
 export const LIB_TOTAL_COTISE = "Cotisé";
 export const LIB_TOTAL_RETIRE = "Retiré";
@@ -507,12 +509,10 @@ export const LIB_KYC_ETAPE_RECAP = "Vérifie avant d'envoyer";
 
 export const LIB_KYC_NOM_COMPLET = "Nom complet (comme sur la pièce)";
 export const LIB_KYC_DATE_NAISSANCE = "Date de naissance";
-export const LIB_KYC_JOUR = "Jour";
-export const LIB_KYC_MOIS = "Mois";
-export const LIB_KYC_ANNEE = "Année";
-export const LIB_KYC_CHOISIR_JOUR = "Jour de naissance";
-export const LIB_KYC_CHOISIR_MOIS = "Mois de naissance";
+export const LIB_KYC_CHOISIR_DATE = "Choisis ta date";
 export const LIB_KYC_CHOISIR_ANNEE = "Année de naissance";
+export const LIB_KYC_CHANGER_MOIS = "Changer de mois";
+export const LIB_KYC_CHANGER_ANNEE = "Changer d'année";
 export const LIB_KYC_ADRESSE = "Adresse (ville, quartier, rue)";
 export const LIB_KYC_TYPE_PIECE = "Type de pièce";
 export const LIB_KYC_NUMERO_PIECE = "Numéro de la pièce";
@@ -524,7 +524,7 @@ export const LIB_KYC_TYPES_PIECE = {
 } as const;
 
 export const LIB_KYC_ERREUR_NOM = "Écris ton nom complet (3 caractères au moins).";
-export const LIB_KYC_ERREUR_DATE_INCOMPLETE = "Choisis le jour, le mois et l'année.";
+export const LIB_KYC_ERREUR_DATE_INCOMPLETE = "Choisis ta date de naissance.";
 export const LIB_KYC_ERREUR_DATE = "Cette date n'existe pas.";
 export const LIB_KYC_ERREUR_AGE = (age: number) => `Il faut avoir au moins ${age} ans pour vérifier son identité.`;
 export const LIB_KYC_ERREUR_ADRESSE = "Écris ton adresse (5 caractères au moins).";
