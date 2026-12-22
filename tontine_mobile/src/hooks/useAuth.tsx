@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -11,7 +12,12 @@ import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { auth, getRefreshToken, effacerJetons, definirRappelSessionPerdue } from "@/api";
 import { EST_MODE_DEMO } from "@/constants/env";
-import { DELAI_RELANCE_MOI_INITIAL_MS, DELAI_RELANCE_MOI_MAX_MS } from "@/constants/app";
+import {
+  DELAI_MIN_RECHARGE_MEMBRE_MS,
+  DELAI_PROFIL_COMPLET_MS,
+  DELAI_RELANCE_MOI_INITIAL_MS,
+  DELAI_RELANCE_MOI_MAX_MS,
+} from "@/constants/app";
 import { membreDemo } from "@/api/fixtures";
 import type { Membre, Pays, VersionsAcceptees } from "@/api/types";
 import { definirPaysCourant, restaurerPaysCourant } from "@/utils/paysCourant";
@@ -168,22 +174,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [membreManquant, appliquerMembre]);
 
+  // Retour au premier plan avec un membre chargé : on le recharge (statut KYC,
+  // documents à accepter… ont pu changer pendant que l'app était cachée), au
+  // plus une fois par DELAI_MIN_RECHARGE_MEMBRE_MS. Échec ignoré.
+  const membreCharge = etatSession === "connecte" && membre !== null && !EST_MODE_DEMO;
+  const dernierRechargement = useRef(0);
+  useEffect(() => {
+    if (!membreCharge) return;
+    let actif = true;
+    dernierRechargement.current = Date.now();
+    const abonnement = AppState.addEventListener("change", (etat) => {
+      if (etat !== "active") return;
+      if (Date.now() - dernierRechargement.current < DELAI_MIN_RECHARGE_MEMBRE_MS) return;
+      dernierRechargement.current = Date.now();
+      auth
+        .obtenirMoi()
+        .then((m) => {
+          if (actif) appliquerMembre(m);
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      actif = false;
+      abonnement.remove();
+    };
+  }, [membreCharge, appliquerMembre]);
+
   /**
-   * Après connexion ou inscription : la réponse du serveur ne contient pas le
-   * pays, on y met celui choisi à l'écran, puis on recharge le membre complet
-   * (GET /auth/moi) en arrière-plan.
+   * Après connexion ou inscription. La réponse du serveur est incomplète (ni
+   * pays, ni statut KYC, ni textes à accepter, ni « code défini ») : on attend
+   * le membre complet (GET /auth/moi) **avant** d'ouvrir la session, pour que
+   * GateNavigation aille tout de suite au bon écran (sinon : choix de la mise
+   * affiché un instant avant la proposition KYC). Le bouton de l'écran tourne
+   * pendant ce temps. Échec ou plus de DELAI_PROFIL_COMPLET_MS : session ouverte
+   * avec le membre incomplet (+ pays choisi), complétée dès la réponse.
    */
   const ouvrirSession = useCallback(
-    (m: Membre, pays: Pays) => {
+    async (m: Membre, pays: Pays) => {
       enregistrerDernierPays(pays.code);
-      appliquerMembre({ ...m, codePays: m.codePays ?? pays.code, pays: m.pays ?? pays });
-      setEtatSession("connecte");
-      if (!EST_MODE_DEMO) {
-        auth
-          .obtenirMoi()
-          .then(appliquerMembre)
-          .catch(() => {});
+      const partiel: Membre = { ...m, codePays: m.codePays ?? pays.code, pays: m.pays ?? pays };
+      if (EST_MODE_DEMO) {
+        appliquerMembre(partiel);
+        setEtatSession("connecte");
+        return;
       }
+
+      const demande = auth.obtenirMoi();
+      let minuteur: ReturnType<typeof setTimeout> | undefined;
+      const delaiDepasse = new Promise<null>((resoudre) => {
+        minuteur = setTimeout(() => resoudre(null), DELAI_PROFIL_COMPLET_MS);
+      });
+      const complet = await Promise.race([demande, delaiDepasse]).catch(() => null);
+      clearTimeout(minuteur);
+
+      if (complet) {
+        appliquerMembre(complet);
+      } else {
+        appliquerMembre(partiel);
+        demande.then(appliquerMembre).catch(() => {});
+      }
+      setEtatSession("connecte");
     },
     [appliquerMembre],
   );
@@ -191,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const seConnecter = useCallback(
     async ({ phone, password, pays }: ParamsConnexion) => {
       const res = await auth.connecter({ phone, password, codePays: pays.code });
-      ouvrirSession(res.membre, pays);
+      await ouvrirSession(res.membre, pays);
     },
     [ouvrirSession],
   );
@@ -199,7 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sInscrire = useCallback(
     async ({ nom, phone, password, codeRetrait, pays, versions }: ParamsInscription) => {
       const res = await auth.inscrire({ nom, phone, password, codeRetrait, codePays: pays.code, ...versions });
-      ouvrirSession(res.membre, pays);
+      await ouvrirSession(res.membre, pays);
     },
     [ouvrirSession],
   );

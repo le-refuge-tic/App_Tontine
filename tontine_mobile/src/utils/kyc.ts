@@ -4,33 +4,32 @@ import type { ErreurKycRequis, StatutKyc } from "@/api/types";
 /** Code d'erreur du serveur : retrait au-delà du plafond sans KYC vérifié. */
 export const CODE_KYC_REQUIS = "KYC_REQUIS";
 
-/**
- * Met en forme la saisie d'une date de naissance au fil de la frappe :
- * « 14051990 » → « 14/05/1990 » (chiffres seulement, 8 au plus).
- */
-export function formaterSaisieDate(texte: string): string {
-  const chiffres = texte.replace(/\D/g, "").slice(0, 8);
-  if (chiffres.length <= 2) return chiffres;
-  if (chiffres.length <= 4) return `${chiffres.slice(0, 2)}/${chiffres.slice(2)}`;
-  return `${chiffres.slice(0, 2)}/${chiffres.slice(2, 4)}/${chiffres.slice(4)}`;
+/** Date choisie en trois listes (mois de 1 à 12) ; null = pas encore choisi. */
+export interface DateEnParties {
+  jour: number | null;
+  mois: number | null;
+  annee: number | null;
+}
+
+export const DATE_VIDE: DateEnParties = { jour: null, mois: null, annee: null };
+
+/** Vrai si le jour, le mois et l'année sont tous choisis. */
+export function dateComplete(d: DateEnParties): boolean {
+  return d.jour !== null && d.mois !== null && d.annee !== null;
 }
 
 /**
- * « JJ/MM/AAAA » → « AAAA-MM-JJ », ou null si la date n'existe pas
- * (ex. 31/02) ou est avant 1900.
+ * Jour, mois, année → « AAAA-MM-JJ », ou null si incomplète, si la date
+ * n'existe pas (ex. 31 février) ou si elle est avant 1900.
  */
-export function dateSaisieVersISO(saisie: string): string | null {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(saisie);
-  if (!m) return null;
-  const [, jj, mm, aaaa] = m;
-  const jour = Number(jj);
-  const mois = Number(mm);
-  const annee = Number(aaaa);
+export function datePartiesVersISO({ jour, mois, annee }: DateEnParties): string | null {
+  if (jour === null || mois === null || annee === null) return null;
   if (annee < 1900 || mois < 1 || mois > 12 || jour < 1) return null;
   // Jour 0 du mois suivant = dernier jour du mois (29 février compris).
   const joursDuMois = new Date(Date.UTC(annee, mois, 0)).getUTCDate();
   if (jour > joursDuMois) return null;
-  return `${aaaa}-${mm}-${jj}`;
+  const deux = (n: number) => String(n).padStart(2, "0");
+  return `${String(annee).padStart(4, "0")}-${deux(mois)}-${deux(jour)}`;
 }
 
 /** « AAAA-MM-JJ » → « JJ/MM/AAAA » (récapitulatif). */

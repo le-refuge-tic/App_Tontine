@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from "react-native";
 import { Stack, router, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
@@ -10,7 +10,7 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { theme } from "@/theme";
 import {
@@ -23,6 +23,7 @@ import { NOM_APP } from "@/constants/app";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ToastProvider } from "@/components/Toast";
 import { useChargementSouscription, useEtatSouscription } from "@/hooks/useRequetes";
+import { useSuiviNotifications } from "@/hooks/useSuiviNotifications";
 import { Bouton } from "@/components/Bouton";
 import { useEtatPresentation } from "@/utils/presentation";
 import { useEtatPropositionKyc } from "@/utils/propositionKyc";
@@ -30,6 +31,16 @@ import { restaurerPreferences } from "@/utils/preferencesAffichage";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 void restaurerPreferences();
+
+// Sur téléphone, React Query ne sait pas seul quand l'app revient au premier
+// plan : sans ce branchement, `refetchOnWindowFocus` ne fait rien, et la
+// vérification des notifications toutes les 30 s ne s'arrête pas en arrière-plan.
+if (Platform.OS !== "web") {
+  focusManager.setEventListener((auPremierPlan) => {
+    const abonnement = AppState.addEventListener("change", (etat) => auPremierPlan(etat === "active"));
+    return () => abonnement.remove();
+  });
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -73,6 +84,8 @@ export default function RootLayout() {
  */
 function RacineApp() {
   const { etatSession } = useAuth();
+  // Nouvelles notifications : message en haut de l'écran et données rechargées.
+  useSuiviNotifications();
   const etatSouscription = useEtatSouscription();
   const { jamaisRecue } = useChargementSouscription();
   const etatPresentation = useEtatPresentation();

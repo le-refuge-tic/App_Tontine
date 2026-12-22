@@ -10,6 +10,7 @@ import { Carte } from "@/components/Carte";
 import { CartePhotoKyc } from "@/components/CartePhotoKyc";
 import { Champ } from "@/components/Champ";
 import { ChoixDansListe } from "@/components/ChoixDansListe";
+import { ChoixDateNaissance } from "@/components/ChoixDateNaissance";
 import { Ecran } from "@/components/Ecran";
 import { EtatErreur } from "@/components/EtatErreur";
 import { Icone } from "@/components/Icone";
@@ -25,7 +26,6 @@ import {
   LIB_KYC_AIDE_SELFIE,
   LIB_KYC_CONFIDENTIALITE,
   LIB_KYC_DATE_NAISSANCE,
-  LIB_KYC_DATE_PLACEHOLDER,
   LIB_KYC_EN_ATTENTE_MSG,
   LIB_KYC_EN_ATTENTE_TITRE,
   LIB_KYC_ENVOYE,
@@ -34,6 +34,7 @@ import {
   LIB_KYC_ERREUR_AGE,
   LIB_KYC_ERREUR_CHARGEMENT,
   LIB_KYC_ERREUR_DATE,
+  LIB_KYC_ERREUR_DATE_INCOMPLETE,
   LIB_KYC_ERREUR_ENVOI,
   LIB_KYC_ERREUR_NOM,
   LIB_KYC_ERREUR_NUMERO,
@@ -68,7 +69,14 @@ import { theme } from "@/theme";
 import { dateJourLocalISO, formaterDateCourte } from "@/utils/dates";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { hapticErreur, hapticSucces } from "@/utils/haptics";
-import { aAgeMinimum, dateISOVersSaisie, dateSaisieVersISO, formaterSaisieDate } from "@/utils/kyc";
+import {
+  aAgeMinimum,
+  dateComplete,
+  dateISOVersSaisie,
+  DATE_VIDE,
+  datePartiesVersISO,
+  type DateEnParties,
+} from "@/utils/kyc";
 import { marquerPropositionKycVue } from "@/utils/propositionKyc";
 
 const NOMBRE_ETAPES = 3;
@@ -78,7 +86,7 @@ const TYPES_PIECE = Object.keys(LIB_KYC_TYPES_PIECE) as TypePieceIdentite[];
 
 interface Infos {
   nomComplet: string;
-  dateSaisie: string;
+  dateNaissance: DateEnParties;
   adresse: string;
   typePiece: TypePieceIdentite | null;
   numeroPiece: string;
@@ -235,7 +243,7 @@ function FormulaireKyc({
   const [etape, setEtape] = useState<Etape>(1);
   const [infos, setInfos] = useState<Infos>({
     nomComplet: membre?.nom ?? "",
-    dateSaisie: "",
+    dateNaissance: DATE_VIDE,
     adresse: "",
     typePiece: null,
     numeroPiece: "",
@@ -259,9 +267,10 @@ function FormulaireKyc({
   const validerInfos = (): boolean => {
     const e: ErreursInfos = {};
     if (infos.nomComplet.trim().length < 3) e.nomComplet = LIB_KYC_ERREUR_NOM;
-    const iso = dateSaisieVersISO(infos.dateSaisie);
-    if (!iso || iso >= dateJourLocalISO()) e.dateSaisie = LIB_KYC_ERREUR_DATE;
-    else if (!aAgeMinimum(iso, etat.ageMinimum, dateJourLocalISO())) e.dateSaisie = LIB_KYC_ERREUR_AGE(etat.ageMinimum);
+    const iso = datePartiesVersISO(infos.dateNaissance);
+    if (!dateComplete(infos.dateNaissance)) e.dateNaissance = LIB_KYC_ERREUR_DATE_INCOMPLETE;
+    else if (!iso || iso >= dateJourLocalISO()) e.dateNaissance = LIB_KYC_ERREUR_DATE;
+    else if (!aAgeMinimum(iso, etat.ageMinimum, dateJourLocalISO())) e.dateNaissance = LIB_KYC_ERREUR_AGE(etat.ageMinimum);
     if (infos.adresse.trim().length < 5) e.adresse = LIB_KYC_ERREUR_ADRESSE;
     if (!infos.typePiece) e.typePiece = LIB_KYC_ERREUR_TYPE_PIECE;
     if (infos.numeroPiece.trim().length < 3) e.numeroPiece = LIB_KYC_ERREUR_NUMERO;
@@ -291,7 +300,7 @@ function FormulaireKyc({
   };
 
   const confirmerEnvoi = async () => {
-    const dateNaissance = dateSaisieVersISO(infos.dateSaisie);
+    const dateNaissance = datePartiesVersISO(infos.dateNaissance);
     if (!dateNaissance || !infos.typePiece || !photos.recto || !photos.selfie) return;
     setErreurEnvoi(null);
     try {
@@ -349,15 +358,12 @@ function FormulaireKyc({
               maxLength={150}
               erreur={erreurs.nomComplet}
             />
-            <Champ
+            <ChoixDateNaissance
               label={LIB_KYC_DATE_NAISSANCE}
-              placeholder={LIB_KYC_DATE_PLACEHOLDER}
-              value={infos.dateSaisie}
-              onChangeText={(v) => changer("dateSaisie", formaterSaisieDate(v))}
-              iconeGauche="calendar-outline"
-              clavier="number-pad"
-              maxLength={10}
-              erreur={erreurs.dateSaisie}
+              valeur={infos.dateNaissance}
+              onChange={(v) => changer("dateNaissance", v)}
+              anneeMax={Number(dateJourLocalISO().slice(0, 4)) - etat.ageMinimum}
+              erreur={erreurs.dateNaissance}
             />
             <Champ
               label={LIB_KYC_ADRESSE}
@@ -441,7 +447,7 @@ function FormulaireKyc({
               <LigneApercu label={LIB_KYC_NOM_COMPLET} valeur={infos.nomComplet.trim()} />
               <LigneApercu
                 label={LIB_KYC_DATE_NAISSANCE}
-                valeur={dateISOVersSaisie(dateSaisieVersISO(infos.dateSaisie) ?? "")}
+                valeur={dateISOVersSaisie(datePartiesVersISO(infos.dateNaissance) ?? "")}
               />
               <LigneApercu label={LIB_KYC_ADRESSE} valeur={infos.adresse.trim()} />
               <LigneApercu

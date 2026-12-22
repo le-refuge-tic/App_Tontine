@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { EST_MODE_DEMO } from "@/constants/env";
 import { DELAI_ENVOI_KYC_MS } from "@/constants/app";
 import { delaiDemo, kycDemo, membreDemo } from "./fixtures";
@@ -39,7 +40,12 @@ export async function envoyerDossierKyc(dossier: DossierKyc): Promise<EtatKycCom
   return requete<EtatKycComplet>("/kyc", { method: "POST", body: formulaire, delaiMs: DELAI_ENVOI_KYC_MS });
 }
 
-/** React Native : un fichier se joint par { uri, name, type }. */
+/**
+ * Joint une photo par la classe `File` d'expo-file-system. Depuis le SDK 58,
+ * `fetch` est celui d'Expo (`expo/fetch`) : il refuse l'ancien format React
+ * Native `{ uri, name, type }` (« Unsupported FormDataPart implementation »).
+ * Le nom envoyé vient du fichier ; le serveur reconnaît le format au contenu.
+ */
 function ajouterPhoto(formulaire: FormData, champ: string, photo: PhotoKyc): void {
-  formulaire.append(champ, { uri: photo.uri, name: photo.nom, type: photo.type } as unknown as Blob);
+  formulaire.append(champ, new File(photo.uri));
 }

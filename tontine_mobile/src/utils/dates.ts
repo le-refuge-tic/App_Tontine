@@ -5,7 +5,8 @@ const MOIS_COURTS = [
   "janv", "févr", "mars", "avr", "mai", "juin",
   "juil", "août", "sept", "oct", "nov", "déc",
 ];
-const MOIS_LONGS = [
+/** Noms des mois (janvier = indice 0), aussi utilisés par le choix de la date de naissance. */
+export const MOIS_LONGS = [
   "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
   "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
 ];

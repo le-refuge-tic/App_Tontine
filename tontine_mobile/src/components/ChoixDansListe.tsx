@@ -17,12 +17,19 @@ interface Props<T extends string | number> {
   label: string;
   /** Titre de la feuille de choix. */
   titreFeuille: string;
-  icone: NomIcone;
+  /** Icône à gauche (facultative : à omettre dans un champ étroit). */
+  icone?: NomIcone;
   options: OptionChoix<T>[];
   valeur: T | null;
   onChange: (valeur: T) => void;
   /** Texte affiché quand rien n'est choisi. */
   placeholder?: string;
+  /** Marges réduites, pour plusieurs champs sur une ligne (ex. jour, mois, année). */
+  compact?: boolean;
+  /** Bordure d'erreur (le message est affiché par le parent). */
+  enErreur?: boolean;
+  /** Libellé non affiché (gardé pour le lecteur d'écran) : le parent en montre un commun. */
+  sansLabel?: boolean;
 }
 
 /**
@@ -37,6 +44,9 @@ export function ChoixDansListe<T extends string | number>({
   valeur,
   onChange,
   placeholder,
+  compact = false,
+  enErreur = false,
+  sansLabel = false,
 }: Props<T>) {
   const [ouvert, setOuvert] = useState(false);
   const c = theme.couleurs;
@@ -51,22 +61,39 @@ export function ChoixDansListe<T extends string | number>({
 
   return (
     <View>
-      <Text style={[theme.typographie.corps2Medium, styles.label, { color: c.texteSecondaire }]}>{label}</Text>
+      {sansLabel ? null : (
+        <Text style={[theme.typographie.corps2Medium, styles.label, { color: c.texteSecondaire }]}>{label}</Text>
+      )}
       <Pressable
         onPress={() => setOuvert(true)}
         disabled={!plusieurs}
         accessibilityRole="button"
         accessibilityLabel={`${label} : ${choisie?.libelle ?? placeholder ?? ""}`}
-        style={({ pressed }) => [styles.conteneur, { opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [
+          styles.conteneur,
+          compact && styles.conteneurCompact,
+          enErreur && { borderColor: c.danger },
+          { opacity: pressed ? 0.7 : 1 },
+        ]}
       >
-        <Icone nom={icone} taille={20} couleur={c.texteSecondaire} style={styles.icone} />
-        <Text style={[theme.typographie.corpsMedium, styles.texte]} numberOfLines={1}>
+        {icone ? <Icone nom={icone} taille={20} couleur={c.texteSecondaire} style={styles.icone} /> : null}
+        <Text
+          style={[theme.typographie.corpsMedium, styles.texte, !choisie && { color: c.texteSecondaire }]}
+          numberOfLines={1}
+        >
           {choisie?.libelle ?? placeholder ?? ""}
         </Text>
         {choisie?.detail ? (
           <Text style={[theme.typographie.corpsMedium, { color: c.texteSecondaire }]}>{choisie.detail}</Text>
         ) : null}
-        {plusieurs ? <Icone nom="chevron-down" taille={18} couleur={c.texteSecondaire} style={styles.chevron} /> : null}
+        {plusieurs ? (
+          <Icone
+            nom="chevron-down"
+            taille={18}
+            couleur={c.texteSecondaire}
+            style={compact ? styles.chevronCompact : styles.chevron}
+          />
+        ) : null}
       </Pressable>
 
       <FeuilleBasse visible={ouvert} onClose={() => setOuvert(false)}>
@@ -112,6 +139,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     minHeight: 56,
   },
+  conteneurCompact: {
+    paddingHorizontal: 10,
+  },
   icone: {
     marginRight: 10,
   },
@@ -121,6 +151,9 @@ const styles = StyleSheet.create({
   },
   chevron: {
     marginLeft: 8,
+  },
+  chevronCompact: {
+    marginLeft: 2,
   },
   titreFeuille: {
     color: theme.couleurs.textePrimaire,

@@ -23,6 +23,7 @@ import type {
   Regularite,
   VersionsAcceptees,
 } from "@/api/types";
+import { DELAI_SUIVI_NOTIFICATIONS_MS } from "@/constants/app";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
@@ -81,12 +82,31 @@ export function useMonScore(actif = true) {
   });
 }
 
-/** État de ma vérification d'identité et plafond des retraits sans KYC. */
+/**
+ * État de ma vérification d'identité et plafond des retraits sans KYC.
+ * Une seule vérité : à chaque réponse **reçue du serveur** (jamais depuis le
+ * cache, qui peut être plus ancien), si le statut diffère de celui gardé dans
+ * le membre (lu par le bandeau et les Paramètres), le membre est mis à jour.
+ */
 export function useMonKyc(actif = true) {
-  const { estAuthentifie } = useAuth();
+  const { estAuthentifie, membre, modifierMembreLocal } = useAuth();
+  const garde = membre?.kyc;
   return useQuery({
     queryKey: clesRequetes.monKyc,
-    queryFn: () => kyc.obtenirMonKyc(),
+    queryFn: async () => {
+      const recu = await kyc.obtenirMonKyc();
+      const different =
+        !garde ||
+        recu.statut !== garde.statut ||
+        recu.dossierId !== garde.dossierId ||
+        recu.motifRefus !== garde.motifRefus ||
+        recu.decideLe !== garde.decideLe;
+      if (different) {
+        const { statut, dossierId, motifRefus, soumisLe, decideLe } = recu;
+        modifierMembreLocal({ kyc: { statut, dossierId, motifRefus, soumisLe, decideLe } });
+      }
+      return recu;
+    },
     enabled: estAuthentifie && actif,
   });
 }
@@ -129,12 +149,19 @@ export function useTransaction(id: number | null) {
   });
 }
 
-export function useNotifications() {
+/**
+ * Notifications du membre, revérifiées toutes les DELAI_SUIVI_NOTIFICATIONS_MS
+ * tant que l'app est au premier plan (jamais en arrière-plan : voir le
+ * focusManager de `_layout.tsx`). Réactions aux nouvelles : useSuiviNotifications.
+ */
+export function useNotifications(actif = true) {
   const { estAuthentifie } = useAuth();
   return useQuery({
     queryKey: clesRequetes.notifications,
     queryFn: () => notifications.listerNotifications(),
-    enabled: estAuthentifie,
+    enabled: estAuthentifie && actif,
+    refetchInterval: DELAI_SUIVI_NOTIFICATIONS_MS,
+    refetchIntervalInBackground: false,
   });
 }
 

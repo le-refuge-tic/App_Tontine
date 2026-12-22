@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { router } from "expo-router";
 import { BackHandler, StyleSheet, Text, View } from "react-native";
 import { Ecran } from "@/components/Ecran";
 import { BandeauRetour } from "@/components/BandeauRetour";
@@ -110,7 +109,8 @@ export default function Inscription() {
     setEnvoi(true);
     try {
       await sInscrire({ nom: nom.trim(), phone: phoneNormalise, password, codeRetrait, pays, versions });
-      router.push("/choisir-mise");
+      // Pas de navigation ici : GateNavigation choisit l'écran suivant
+      // (proposition KYC, puis choix de la mise) avec le membre complet.
     } catch (e) {
       const msg = e instanceof ErreurApi ? e.message : LIB_ERREUR_INSCRIPTION;
       setEtape("formulaire");

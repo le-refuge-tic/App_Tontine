@@ -39,6 +39,19 @@ export const HEURE_RAPPEL_FIN_CYCLE = 9;
 export const DELAI_RELANCE_MOI_INITIAL_MS = 3000;
 export const DELAI_RELANCE_MOI_MAX_MS = 30000;
 
+/** Vérification des notifications, app au premier plan seulement (ms). */
+export const DELAI_SUIVI_NOTIFICATIONS_MS = 30000;
+
+/**
+ * Connexion / inscription : attente maximale du membre complet (GET /auth/moi)
+ * avant d'ouvrir la session (ms). Au-delà, la session s'ouvre avec le membre
+ * incomplet et se complète dès la réponse.
+ */
+export const DELAI_PROFIL_COMPLET_MS = 8000;
+
+/** Retour au premier plan : délai minimum entre deux rechargements du membre (ms). */
+export const DELAI_MIN_RECHARGE_MEMBRE_MS = 60000;
+
 /** Délai maximum d'une requête réseau (ms). */
 export const DELAI_TIMEOUT_REQUETE_MS = 20000;
 

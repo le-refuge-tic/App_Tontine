@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -16,8 +15,7 @@ import {
   LIB_ERREUR_NOTIFICATIONS,
   LIB_NOTIFICATIONS,
 } from "@/constants/libelles";
-import { clesRequetes, useNotifications, useMarquerLue } from "@/hooks/useRequetes";
-import { useAuth } from "@/hooks/useAuth";
+import { useNotifications, useMarquerLue } from "@/hooks/useRequetes";
 import { formaterRelatif } from "@/utils/dates";
 import type { Notification, TypeNotification } from "@/api/types";
 
@@ -38,17 +36,8 @@ export default function NotificationsEcran() {
   const { data, isPending, isError, refetch } = useNotifications();
   const marquerLue = useMarquerLue();
   const [rafraichit, setRafraichit] = useState(false);
-  const { rafraichirMembre } = useAuth();
-  const qc = useQueryClient();
-
-  // Une décision KYC reçue : l'état (bandeau, Paramètres, plafond) suit tout
-  // de suite, sans redémarrer l'app.
-  const derniereKyc = data?.find(estNotificationKyc)?.id;
-  useEffect(() => {
-    if (derniereKyc === undefined) return;
-    void rafraichirMembre().catch(() => undefined);
-    void qc.invalidateQueries({ queryKey: clesRequetes.monKyc });
-  }, [derniereKyc, rafraichirMembre, qc]);
+  // Les réactions aux nouvelles notifications (KYC, soldes) sont faites
+  // partout dans l'app par useSuiviNotifications.
 
   const ouvrir = (n: Notification) => {
     if (!n.lue) marquerLue.mutate(n.id);

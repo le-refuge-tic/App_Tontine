@@ -205,6 +205,9 @@ async function executer<T>(chemin: string, options: OptionsRequete, dejaRafraich
   } catch (e) {
     if (e instanceof ErreurApi) throw e;
     if (estAbort(e)) throw new ErreurApi("Le serveur met trop de temps à répondre.");
+    // En développement : la vraie cause dans le terminal d'Expo (le message
+    // ci-dessous couvre aussi des erreurs qui ne viennent pas du réseau).
+    if (__DEV__) console.warn(`[API] ${method} ${chemin} :`, e);
     throw new ErreurApi("Impossible de joindre le serveur. Vérifiez le Wi-Fi et l'adresse du serveur.");
   } finally {
     clearTimeout(t);

@@ -125,6 +125,8 @@ export const LIB_AUCUNE_OPERATION = "Aucune opération";
 export const LIB_AUCUNE_OPERATION_MSG = "Vos cotisations apparaîtront ici.";
 export const LIB_ERREUR_OPERATIONS = "Impossible de charger les opérations.";
 export const LIB_NOTIFICATIONS = "Notifications";
+/** Message en haut de l'écran quand plusieurs notifications arrivent d'un coup. */
+export const LIB_NOUVELLES_NOTIFICATIONS = (n: number) => `${n} nouvelles notifications. Touche la cloche pour les voir.`;
 export const LIB_NOTIFICATIONS_NON_LUES = (n: number) =>
   n > 0 ? `Notifications, ${n} non lue${n > 1 ? "s" : ""}` : "Notifications";
 export const LIB_PARAMETRES = "Paramètres";
@@ -505,7 +507,12 @@ export const LIB_KYC_ETAPE_RECAP = "Vérifie avant d'envoyer";
 
 export const LIB_KYC_NOM_COMPLET = "Nom complet (comme sur la pièce)";
 export const LIB_KYC_DATE_NAISSANCE = "Date de naissance";
-export const LIB_KYC_DATE_PLACEHOLDER = "JJ/MM/AAAA";
+export const LIB_KYC_JOUR = "Jour";
+export const LIB_KYC_MOIS = "Mois";
+export const LIB_KYC_ANNEE = "Année";
+export const LIB_KYC_CHOISIR_JOUR = "Jour de naissance";
+export const LIB_KYC_CHOISIR_MOIS = "Mois de naissance";
+export const LIB_KYC_CHOISIR_ANNEE = "Année de naissance";
 export const LIB_KYC_ADRESSE = "Adresse (ville, quartier, rue)";
 export const LIB_KYC_TYPE_PIECE = "Type de pièce";
 export const LIB_KYC_NUMERO_PIECE = "Numéro de la pièce";
@@ -517,7 +524,8 @@ export const LIB_KYC_TYPES_PIECE = {
 } as const;
 
 export const LIB_KYC_ERREUR_NOM = "Écris ton nom complet (3 caractères au moins).";
-export const LIB_KYC_ERREUR_DATE = "Date invalide. Exemple : 14/05/1990.";
+export const LIB_KYC_ERREUR_DATE_INCOMPLETE = "Choisis le jour, le mois et l'année.";
+export const LIB_KYC_ERREUR_DATE = "Cette date n'existe pas.";
 export const LIB_KYC_ERREUR_AGE = (age: number) => `Il faut avoir au moins ${age} ans pour vérifier son identité.`;
 export const LIB_KYC_ERREUR_ADRESSE = "Écris ton adresse (5 caractères au moins).";
 export const LIB_KYC_ERREUR_TYPE_PIECE = "Choisis le type de ta pièce.";
