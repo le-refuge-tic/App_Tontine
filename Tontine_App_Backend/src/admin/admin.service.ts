@@ -6,7 +6,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import {
+  EntityManager,
+  ObjectLiteral,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { randomInt } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { Membre } from '../membre/entities/membre.entity';
@@ -33,6 +38,25 @@ import {
   RechercheMembresDto,
   RechercheTransactionsDto,
 } from './dto/admin.dto';
+
+/**
+ * Ajoute à une requête de transactions (alias `tx`) le cycle d'un retrait de
+ * cotisation, sans le reste du cycle. Null pour les dépôts et les projets.
+ */
+export function joindreCycleRetrait<T extends ObjectLiteral>(
+  qb: SelectQueryBuilder<T>,
+): SelectQueryBuilder<T> {
+  return qb
+    .leftJoin('tx.cycle', 'cy')
+    .addSelect([
+      'cy.id',
+      'cy.numero',
+      'cy.dateDebut',
+      'cy.dateFin',
+      'cy.statut',
+      'cy.fermeLe',
+    ]);
+}
 
 /** Nombre de transactions récentes dans la fiche d'un membre. */
 const NB_TRANSACTIONS_FICHE = 20;
@@ -211,12 +235,14 @@ export class AdminService {
           .where('e.membre_id = :id', { id })
           .orderBy('e.id', 'DESC')
           .getMany(),
-        this.txRepo
-          .createQueryBuilder('tx')
-          .leftJoin('tx.epargne', 'e')
-          .addSelect(['e.id', 'e.nom'])
-          .leftJoin('tx.moyenPaiement', 'mp')
-          .addSelect(['mp.id', 'mp.libelle'])
+        joindreCycleRetrait(
+          this.txRepo
+            .createQueryBuilder('tx')
+            .leftJoin('tx.epargne', 'e')
+            .addSelect(['e.id', 'e.nom'])
+            .leftJoin('tx.moyenPaiement', 'mp')
+            .addSelect(['mp.id', 'mp.libelle']),
+        )
           .where('tx.membre_id = :id', { id })
           .orderBy('tx.dateOperation', 'DESC')
           .take(NB_TRANSACTIONS_FICHE)
@@ -247,14 +273,16 @@ export class AdminService {
   async listerTransactions(
     f: RechercheTransactionsDto,
   ): Promise<PageResultat<Transaction>> {
-    const qb = this.txRepo
-      .createQueryBuilder('tx')
-      .leftJoin('tx.membre', 'm')
-      .addSelect(['m.id', 'm.nom', 'm.phone', 'm.codePays'])
-      .leftJoin('tx.epargne', 'e')
-      .addSelect(['e.id', 'e.nom'])
-      .leftJoin('tx.moyenPaiement', 'mp')
-      .addSelect(['mp.id', 'mp.libelle'])
+    const qb = joindreCycleRetrait(
+      this.txRepo
+        .createQueryBuilder('tx')
+        .leftJoin('tx.membre', 'm')
+        .addSelect(['m.id', 'm.nom', 'm.phone', 'm.codePays'])
+        .leftJoin('tx.epargne', 'e')
+        .addSelect(['e.id', 'e.nom'])
+        .leftJoin('tx.moyenPaiement', 'mp')
+        .addSelect(['mp.id', 'mp.libelle']),
+    )
       .orderBy('tx.dateOperation', 'DESC')
       .addOrderBy('tx.id', 'DESC');
     if (f.membreId) {

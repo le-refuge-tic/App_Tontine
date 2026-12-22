@@ -2,6 +2,19 @@
 export type StatutMembre = "actif" | "suspendu" | "cloture";
 export type StatutTransaction = "en_attente" | "reussi" | "echoue" | "annule";
 export type TypeTransaction = "depot" | "retrait";
+export type StatutCycle = "a_venir" | "en_cours" | "termine";
+
+/** Cycle d'un retrait de cotisation (champs utiles seulement). */
+export interface CycleRetrait {
+  id: number;
+  numero: number;
+  /** Jour « AAAA-MM-JJ ». */
+  dateDebut: string;
+  dateFin: string;
+  statut: StatutCycle;
+  /** Jour où un retrait a fermé le cycle avant sa fin, sinon null. */
+  fermeLe: string | null;
+}
 export type NiveauScore =
   | "en_construction"
   | "indisponible"
@@ -116,6 +129,8 @@ export interface Transaction {
   membre?: Pick<Membre, "id" | "nom" | "phone" | "codePays">;
   epargne?: { id: number; nom: string } | null;
   moyenPaiement?: { id: number; libelle: string } | null;
+  /** Retrait de cotisation : cycle choisi. Null pour les dépôts et les projets. */
+  cycle?: CycleRetrait | null;
 }
 
 export interface TableauDeBord {

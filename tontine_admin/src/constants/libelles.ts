@@ -4,6 +4,7 @@ import type {
   TypePieceIdentite,
   CritereScore,
   NiveauScore,
+  StatutCycle,
   StatutMembre,
   StatutTransaction,
   TypeAction,
@@ -29,6 +30,12 @@ export const STATUTS_TRANSACTION: Record<StatutTransaction, string> = {
 export const TYPES_TRANSACTION: Record<TypeTransaction, string> = {
   depot: "Dépôt",
   retrait: "Retrait",
+};
+
+export const STATUTS_CYCLE: Record<StatutCycle, string> = {
+  a_venir: "à venir",
+  en_cours: "en cours",
+  termine: "terminé",
 };
 
 export const STATUTS_PROJET = { active: "En cours", retiree: "Retiré", cloturee: "Clôturé" } as const;

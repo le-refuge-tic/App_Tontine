@@ -12,10 +12,14 @@ import {
   formaterTelephone,
   trouverPays,
 } from "../utils/format";
+import { decrireCycle, nomCycle } from "../utils/cycles";
 import { Definitions, PastilleTransaction } from "./Elements";
 import { Fenetre } from "./Fenetre";
 
 const objet = (t: Transaction) => (t.epargne ? `Projet « ${t.epargne.nom} »` : "Cotisation");
+/** Tableau : « Cotisation · cycle n° 2 » pour un retrait de cotisation. */
+const objetCourt = (t: Transaction) => (t.cycle ? `${objet(t)} · ${nomCycle(t.cycle)}` : objet(t));
+const estRetraitCotisation = (t: Transaction) => t.type === "retrait" && !t.epargne;
 
 /** Tableau de transactions. `codePays` : fiche d'un membre (colonne « Membre » retirée). */
 export function ListeTransactions({
@@ -58,7 +62,7 @@ export function ListeTransactions({
                     </span>
                     <span>
                       <strong>{TYPES_TRANSACTION[t.type]}</strong>
-                      <small>{objet(t)}</small>
+                      <small>{objetCourt(t)}</small>
                     </span>
                   </span>
                 </td>
@@ -127,7 +131,8 @@ function DetailTransaction({
     ]);
   }
   if (t.moyenPaiement) lignes.push(["Moyen de paiement", t.moyenPaiement.libelle]);
-  if (t.type === "retrait" && !t.epargne) {
+  if (estRetraitCotisation(t)) {
+    lignes.push(["Cycle", t.cycle ? decrireCycle(t.cycle) : "–"]);
     lignes.push(["Type de retrait", t.estRetraitTotal ? "Total" : "Partiel"]);
     if (t.montantRetenu > 0) {
       const taux =

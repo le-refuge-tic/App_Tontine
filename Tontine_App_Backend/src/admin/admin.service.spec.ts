@@ -12,7 +12,12 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { AdminService, genererMotDePasseTemporaire } from './admin.service';
+import { Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  AdminService,
+  genererMotDePasseTemporaire,
+  joindreCycleRetrait,
+} from './admin.service';
 import { AdminController } from './admin.controller';
 import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
 import { Membre } from '../membre/entities/membre.entity';
@@ -234,6 +239,64 @@ describe('AdminService', () => {
     await expect(
       service.changerStatut(ADMIN_ID, 7, { statut: StatutMembre.ACTIF }),
     ).rejects.toThrow(UnprocessableEntityException);
+  });
+});
+
+describe('Cycle des retraits (site admin)', () => {
+  /** Requête simulée : garde les jointures et les champs demandés. */
+  function fausseRequete() {
+    const jointures: string[] = [];
+    const champs: string[] = [];
+    const qb: Record<string, jest.Mock> = {};
+    const chaine = () => qb;
+    for (const nom of [
+      'where',
+      'andWhere',
+      'orderBy',
+      'addOrderBy',
+      'skip',
+      'take',
+    ]) {
+      qb[nom] = jest.fn(chaine);
+    }
+    qb.leftJoin = jest.fn((relation: string) => {
+      jointures.push(relation);
+      return qb;
+    });
+    qb.addSelect = jest.fn((liste: string[]) => {
+      champs.push(...liste);
+      return qb;
+    });
+    qb.getManyAndCount = jest.fn(() => Promise.resolve([[], 0]));
+    return { qb, jointures, champs };
+  }
+
+  it('joindreCycleRetrait : seulement les champs utiles du cycle', () => {
+    const { qb, jointures, champs } = fausseRequete();
+    joindreCycleRetrait(qb as unknown as SelectQueryBuilder<Transaction>);
+    expect(jointures).toEqual(['tx.cycle']);
+    expect(champs).toEqual([
+      'cy.id',
+      'cy.numero',
+      'cy.dateDebut',
+      'cy.dateFin',
+      'cy.statut',
+      'cy.fermeLe',
+    ]);
+  });
+
+  it('listerTransactions : renvoie le cycle de chaque retrait', async () => {
+    const { qb, jointures, champs } = fausseRequete();
+    const txRepo = { createQueryBuilder: () => qb };
+    const service = new AdminService(
+      {} as Repository<Membre>,
+      txRepo as unknown as Repository<Transaction>,
+      {} as JetonRafraichissementService,
+      {} as ConfigService,
+    );
+    await service.listerTransactions({ page: 1, limite: 20 });
+    expect(jointures).toContain('tx.cycle');
+    expect(champs).toContain('cy.numero');
   });
 });
 
