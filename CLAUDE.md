@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 21/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 22/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -59,8 +59,10 @@ Ne contient aucun secret : ne jamais y en ajouter.
 
 ### Lancer en local
 - Backend : `cd Tontine_App_Backend && npm run start:dev` (port 3000).
-- Mobile : `cd tontine_mobile && npx expo start --tunnel` depuis le Codespace
-  (`--lan` ne marche pas : la tablette n'est pas sur le même réseau), puis Expo Go.
+- Mobile : **sur le PC Windows** (poste actuel, 22/12/2026) : `cd tontine_mobile ; npx expo start`
+  (sans `--tunnel` : téléphone et PC sur le même Wi-Fi), puis scanner le QR code avec Expo Go.
+  **Depuis le Codespace** seulement : `npx expo start --tunnel` (la tablette n'est pas sur le
+  même réseau, `--lan` ne marche pas).
 - ⚠️ **Ne jamais lancer `npm run build` pendant que `start:dev` tourne** : le build
   vide `dist/` et fait planter le serveur. Pour vérifier la compilation :
   `npx tsc -p tsconfig.build.json --noEmit`.
@@ -501,10 +503,13 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   `fetch` = `expo/fetch`, qui refuse `{ uri, name, type }` → joindre `new File(uri)`
   d'`expo-file-system` (corrigé le 22/12 ; avant, « Impossible de joindre le serveur »).
   `client.ts` affiche en développement la vraie erreur dans le terminal d'Expo.
-  **Date de naissance** (22/12, demande de Pédro ; avant : texte JJ/MM/AAAA) : trois listes
-  Jour / Mois / Année (`ChoixDateNaissance`, sur `ChoixDansListe` avec `compact`, `sansLabel`,
-  `enErreur`, icône facultative) ; années de (année en cours − `ageMinimum`) à 1900 ;
-  `datePartiesVersISO` (`utils/kyc.ts`) refuse une date impossible (31 février).
+  **Date de naissance** (22/12, demande de Pédro ; ⚠️ changement de plan : avant, texte
+  JJ/MM/AAAA, puis trois listes) : **un champ qui ouvre un calendrier fait maison**
+  (`ChoixDateNaissance` → `CalendrierDateNaissance` dans une `FeuilleBasse`) : années → mois →
+  jours (`GrilleCalendrier`, option `sansNomPremierMois`), le titre remonte d'un niveau, flèches
+  ‹ › ; seules des dates qui existent se choisissent ; années de (année en cours − `ageMinimum`)
+  à 1900. Valeur gardée : `DateEnParties` (`utils/kyc.ts`, `formaterDateEnParties`,
+  `datePartiesVersISO`) ; contrôles (complète, 18 ans) inchangés dans `verifier-identite.tsx`.
 - **Mise à jour automatique, app ouverte** (22/12, demande de Pédro) : `focusManager` de React
   Query relié à `AppState` (`_layout.tsx` ; sans lui `refetchOnWindowFocus` ne fait rien sur
   téléphone) ; `useNotifications` revérifie toutes les 30 s (`DELAI_SUIVI_NOTIFICATIONS_MS`),
@@ -554,7 +559,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **522 tests**, 32 suites (`npm test`, 21/12/2026, âge minimum KYC)
+- Dernier compte : **524 tests**, 33 suites (`npm test`, 22/12/2026, tri des écritures)
   + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, pas relancé : Docker absent).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;

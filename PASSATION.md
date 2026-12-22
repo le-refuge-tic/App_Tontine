@@ -4,6 +4,37 @@
 
 ---
 
+## Session du 22/12/2026 (suite) — tri des dernières opérations, calendrier de la date de naissance (CODÉ, commité et poussé)
+
+- Vérifications de départ : serveur `npm test` → 32 suites, **522 passés** ; `eslint` → exit 0 ;
+  `tsc -p tsconfig.build.json` → exit 0 ; mobile `tsc` et `lint` → exit 0. (Un `tsc` sur tout le
+  `tsconfig.json` du serveur montre 11 erreurs de types dans 4 `*.spec.ts`, hors build : non corrigées.)
+- Pédro ne veut **pas faire l'OTP maintenant** (il faudrait de vrais numéros). Test D remis à plus tard.
+- **Dernières opérations de l'accueil dans le désordre** (vu par Pédro) : `GET /ecritures-comptables`
+  ne triait pas (ordre de la base = plus anciennes d'abord), et l'accueil garde les 5 premières :
+  il montrait les **5 plus anciennes** opérations. Le Rapport (autre route, `ORDER BY date DESC`)
+  était juste. Corrigé côté serveur : `findAll` trie `date DESC, id DESC` ; nouveau
+  `ecriture-comptable.service.spec.ts` (2 tests). Mobile inchangé. **Visible seulement après push**
+  (Render), aucune migration.
+- **Date de naissance au calendrier** (Pédro : « une liste en bas, c'est pas bon pour choisir des
+  jours ») : option A acceptée (calendrier fait maison plutôt que le sélecteur natif). Voir
+  `CLAUDE.md`, section KYC. Nouveaux fichiers : `components/CalendrierDateNaissance.tsx` ;
+  `ChoixDateNaissance` réécrit ; `GrilleCalendrier` + `sansNomPremierMois` ; libellés
+  `LIB_KYC_CHOISIR_DATE`, `LIB_KYC_CHANGER_MOIS`, `LIB_KYC_CHANGER_ANNEE`, `LIB_ANNEE_PRECEDENTE`,
+  `LIB_ANNEE_SUIVANTE` (supprimés : `LIB_KYC_JOUR`, `_MOIS`, `_ANNEE`, `_CHOISIR_JOUR`, `_CHOISIR_MOIS`).
+  Les options `compact`, `sansLabel`, `enErreur` de `ChoixDansListe` ne servent plus (gardées).
+- Serveur : `npm test` → 33 suites, **524 passés** ; `eslint src test` → exit 0 ; `tsc -p tsconfig.build.json` → exit 0.
+- Mobile : `tsc` → exit 0 ; `lint` → exit 0. **Pas vu sur téléphone.**
+- Pédro travaille sur son **PC Windows**, pas sur le Codespace : Expo se lance par
+  `npx expo start`, **sans `--tunnel`** (`CLAUDE.md`, « Lancer en local », mis à jour).
+- **Commit et push** à la demande de Pédro (un commit pour le code, un pour les notes ; sans
+  mention de Claude). Render se redéploie seul (aucune migration).
+- À tester (Pédro) dans Expo Go : calendrier (années 2008 → 1900, année → mois → jour, réouverture
+  sur le bon mois, « Septembre » tient dans sa case) ; après le déploiement de Render, accueil et
+  Rapport montrent la même opération en premier.
+
+---
+
 ## Session du 22/12/2026 — tests du KYC dans Expo Go ; envoi des photos corrigé (non commité)
 
 - Vérifications de départ : serveur `npm test` → 32 suites, **522 passés** ; `eslint` → exit 0 ;
