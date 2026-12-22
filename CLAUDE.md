@@ -443,6 +443,11 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   reçoit un libellé dans `GROUPES_PARAMETRES` du site (sinon : groupe « Autres »).
   Tableau de bord : argent dû aux membres = cotisations **sans** les fonds verrouillés
   (`totalFondsCaisseVerrouilles`) + projets.
+- **Cycle de chaque retrait** (22/12/2026, accord de Pédro) : `GET /admin/transactions` et la fiche
+  membre renvoient `cycle` (id, numero, dateDebut, dateFin, statut, fermeLe ; null pour dépôts et
+  projets) via `joindreCycleRetrait` (`admin.service.ts`). Site : « Cotisation · cycle n° 2 » dans
+  le tableau, ligne « Cycle » dans le détail (`utils/cycles.ts`, `STATUTS_CYCLE`). Pas de filtre
+  par cycle (non demandé).
 - Manque encore : double authentification (à faire avec l'OTP).
 
 ### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), fusionné dans `main` et poussé ; **lot 2 (mobile) CODÉ le 21/12, non commité, pas testé sur téléphone**
@@ -559,7 +564,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **524 tests**, 33 suites (`npm test`, 22/12/2026, tri des écritures)
+- Dernier compte : **526 tests**, 33 suites (`npm test`, 22/12/2026, cycle des retraits côté admin)
   + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, pas relancé : Docker absent).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;

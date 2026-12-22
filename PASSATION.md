@@ -4,6 +4,23 @@
 
 ---
 
+## Session du 22/12/2026 (suite 3) — cycle de chaque retrait dans le site admin (CODÉ, commité et poussé)
+
+- Constat : `transactions.cycle_id` existait (18/12), mais `listerTransactions` et la fiche membre
+  ne le renvoyaient pas.
+- Plan accepté par Pédro, **sans filtre par cycle** : voir `CLAUDE.md`, « Site administrateur ».
+  Serveur : `joindreCycleRetrait` dans `admin.service.ts` (2 requêtes), 2 tests dans
+  `admin.service.spec.ts`. Site : `api/types.ts` (`CycleRetrait`, `StatutCycle`),
+  `ListeTransactions.tsx`, `constants/libelles.ts` (`STATUTS_CYCLE`), nouveaux `utils/cycles.ts` et
+  `utils/cycles.test.ts` (4 tests). Aucune migration.
+- Vérifications : site admin `npm run lint` → exit 0 ; `npm test` → 5 fichiers, **19 passés** ;
+  `npm run build` (tsc + vite) → exit 0. Serveur : `npm test` → 33 suites, **526 passés** ;
+  `eslint src test` → exit 0 ; `tsc -p tsconfig.build.json` → exit 0.
+- **Commit et push** à la demande de Pédro (code, puis notes ; sans mention de Claude).
+- Pas vu à l'écran. Visible en ligne après push (Render + Vercel).
+
+---
+
 ## Session du 22/12/2026 (suite 2) — message pendant le réveil de Render (CODÉ, commité et poussé)
 
 - Constat : délai de 20 s + 1 relance de React Query ≈ 40 s, **avant** la fin du réveil (~50 s) →
