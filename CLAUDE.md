@@ -605,6 +605,15 @@ Plus tard : épargne obligatoire (détails) et prêts.
   → `joursRappel`).
 - Session restaurée : `useAuth` redemande `GET /auth/moi` (délai croissant,
   retour au premier plan) tant que le membre n'est pas chargé (Render endormi).
+- **Réveil du serveur** (22/12/2026, accord de Pédro) : `api/etatServeur.ts` (« en réveil » oui /
+  non, lu par `useServeurEnReveil`). Dans `requete` (`client.ts`) : sans réponse après 5 s
+  (`DELAI_AVANT_REVEIL_MS`) → oui ; toute réponse du serveur → non. Une **lecture (GET)** sans
+  réponse (`ErreurSansReponse` : délai dépassé ou injoignable) est relancée toutes les 3 s pendant
+  **90 s** au plus (`DELAI_REVEIL_MAX_MS`) ; un **envoi** (POST/PATCH/DELETE) n'est **jamais
+  relancé tout seul** (message `LIB_ERREUR_SERVEUR_REVEIL`). `BandeauReveilServeur` en haut de
+  tous les écrans (bleu nuit, jamais orange, ne bloque pas les touchers) ; l'écran d'attente du
+  démarrage dit `LIB_SERVEUR_REVEIL`. React Query garde `retry: 1` (pire cas ≈ 3 min avant
+  l'erreur).
 
 ## 6. À FAIRE (dans cet ordre conseillé)
 
@@ -630,8 +639,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
 2. ~~Plan « fin de cycle »~~ : intégré à la refonte des cycles (section 4).
 3. Tests manuels : retraits de cotisation et de projet de bout en bout sur
    Render. (FedaPay 400 réglé, verrou du webhook corrigé dans `ec87a53`.)
-4. Possible : mieux gérer le réveil de Render côté mobile (délai 20 s,
-   `DELAI_TIMEOUT_REQUETE_MS`) — proposé, non décidé.
+4. ~~Mieux gérer le réveil de Render côté mobile~~ → **CODÉ le 22/12** (section 5, Mobile,
+   « Réveil du serveur ») ; pas vu sur téléphone. Possible en plus : UptimeRobot sur
+   `GET /api/v1/health` toutes les 10 min pour que Render ne s'endorme plus (non décidé).
 5. **Site administrateur** : lot 1 en ligne sur Vercel ; `CORS_ORIGIN` réglé (Pédro, 16/12) ;
    pages Revenus et Paramètres commitées. Lot 2 (alerte gros retraits) **remplacé par le
    KYC** (21/12) : page Vérifications codée, branche `kyc-lot1`.

@@ -4,6 +4,26 @@
 
 ---
 
+## Session du 22/12/2026 (suite 2) — message pendant le réveil de Render (CODÉ, commité et poussé)
+
+- Constat : délai de 20 s + 1 relance de React Query ≈ 40 s, **avant** la fin du réveil (~50 s) →
+  « Connexion impossible. Vérifiez votre réseau. » alors que le réseau marche.
+- Plan accepté par Pédro (React Query `retry: 1` laissé tel quel) : voir `CLAUDE.md`, section 5,
+  Mobile, « Réveil du serveur ». Nouveaux fichiers : `api/etatServeur.ts`,
+  `hooks/useServeurEnReveil.ts`, `components/BandeauReveilServeur.tsx` ; modifiés : `api/client.ts`
+  (`ErreurSansReponse`, relances des GET, messages dans `libelles.ts`), `app/_layout.tsx`,
+  `constants/app.ts`, `constants/libelles.ts`. Serveur inchangé.
+- Point incertain : Render garde-t-il la requête pendant le réveil ou la refuse-t-il ? Les
+  relances couvrent les deux cas.
+- Vérifications : mobile `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0. Pas de tests
+  automatiques dans le mobile. **Pas vu sur téléphone.**
+- À tester (Pédro) : laisser Render s'endormir (≈ 15 min sans requête : app fermée ; le site
+  admin ne l'interroge que s'il est ouvert et utilisé, il n'a aucune vérification automatique),
+  puis ouvrir l'app : bandeau / écran d'attente « Le serveur se réveille… », puis l'accueil sans erreur.
+- **Commit et push** à la demande de Pédro (code mobile, puis notes ; sans mention de Claude).
+
+---
+
 ## Session du 22/12/2026 (suite) — tri des dernières opérations, calendrier de la date de naissance (CODÉ, commité et poussé)
 
 - Vérifications de départ : serveur `npm test` → 32 suites, **522 passés** ; `eslint` → exit 0 ;
@@ -29,7 +49,9 @@
   `npx expo start`, **sans `--tunnel`** (`CLAUDE.md`, « Lancer en local », mis à jour).
 - **Commit et push** à la demande de Pédro (un commit pour le code, un pour les notes ; sans
   mention de Claude). Render se redéploie seul (aucune migration).
-- À tester (Pédro) dans Expo Go : calendrier (années 2008 → 1900, année → mois → jour, réouverture
+- **Tri de l'accueil vérifié sur téléphone par Pédro : OK** (opération la plus récente en haut).
+  Tests du KYC (calendrier, test D) **remis à plus tard** par Pédro (il faut un nouveau compte).
+- À tester plus tard (Pédro) dans Expo Go : calendrier (années 2008 → 1900, année → mois → jour, réouverture
   sur le bon mois, « Septembre » tient dans sa case) ; après le déploiement de Render, accueil et
   Rapport montrent la même opération en premier.
 
