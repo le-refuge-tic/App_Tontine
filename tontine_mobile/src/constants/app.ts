@@ -55,6 +55,13 @@ export const DELAI_MIN_RECHARGE_MEMBRE_MS = 60000;
 /** Délai maximum d'une requête réseau (ms). */
 export const DELAI_TIMEOUT_REQUETE_MS = 20000;
 
+/** Requête sans réponse depuis ce délai : bandeau « le serveur se réveille » (ms). */
+export const DELAI_AVANT_REVEIL_MS = 5000;
+/** Lecture (GET) sans réponse : relancée pendant ce temps au plus, le temps du réveil de Render (ms). */
+export const DELAI_REVEIL_MAX_MS = 90000;
+/** Attente entre deux essais d'une lecture pendant le réveil (ms). */
+export const DELAI_ENTRE_ESSAIS_REVEIL_MS = 3000;
+
 /** Délai maximum de l'envoi d'un dossier KYC (3 photos, serveur parfois endormi) (ms). */
 export const DELAI_ENVOI_KYC_MS = 60000;
 

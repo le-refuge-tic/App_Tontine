@@ -414,6 +414,12 @@ export const LIB_AUCUNE_NOTIFICATION = "Aucune notification";
 export const LIB_AUCUNE_NOTIFICATION_MSG = "Vos rappels et confirmations apparaîtront ici.";
 export const LIB_ERREUR_RESEAU = "Connexion impossible. Vérifiez votre réseau.";
 export const LIB_CHARGEMENT_LONG = "Le chargement prend plus de temps que prévu. Merci de patienter…";
+/** Bandeau et écran d'attente pendant le réveil du serveur (Render). */
+export const LIB_SERVEUR_REVEIL = "Le serveur se réveille… ça peut prendre jusqu'à une minute.";
+/** Envoi sans réponse (délai dépassé) : jamais relancé tout seul. */
+export const LIB_ERREUR_SERVEUR_REVEIL = "Le serveur se réveille. Réessaie dans quelques secondes.";
+export const LIB_ERREUR_SERVEUR_INJOIGNABLE =
+  "Impossible de joindre le serveur. Vérifie ta connexion internet, puis réessaie.";
 export const LIB_CRITERES_MDP = "8 caractères minimum, une lettre et un chiffre.";
 export const LIB_ERREUR_TITRE = "Une erreur est survenue";
 

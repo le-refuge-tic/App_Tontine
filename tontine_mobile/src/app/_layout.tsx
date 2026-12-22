@@ -18,7 +18,10 @@ import {
   LIB_ERREUR_RESEAU,
   LIB_REESSAYER,
   LIB_SE_DECONNECTER,
+  LIB_SERVEUR_REVEIL,
 } from "@/constants/libelles";
+import { BandeauReveilServeur } from "@/components/BandeauReveilServeur";
+import { useServeurEnReveil } from "@/hooks/useServeurEnReveil";
 import { NOM_APP } from "@/constants/app";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ToastProvider } from "@/components/Toast";
@@ -119,6 +122,8 @@ function RacineApp() {
     etatSouscription !== "inconnu" ||
     depasse;
   const pret = sessionConnue && presentationConnue && souscriptionConnue;
+  const attenteBloquante =
+    splashCaché && depasse && etatSession === "connecte" && etatPresentation !== "a_voir" && jamaisRecue;
 
   useEffect(() => {
     if (pret && !hideCalledRef.current) {
@@ -164,13 +169,10 @@ function RacineApp() {
        * arrière-plan ne l'affichent pas : les écrans gardent leurs données.
        * Positionné en absolu par-dessus le Stack — le Stack reste intact.
        */}
-      {splashCaché &&
-        depasse &&
-        etatSession === "connecte" &&
-        etatPresentation !== "a_voir" &&
-        jamaisRecue && (
-        <EcranChargementBloque />
-      )}
+      {attenteBloquante && <EcranChargementBloque />}
+
+      {/* Serveur qui se réveille : bandeau en haut (l'écran d'attente le dit déjà lui-même). */}
+      <BandeauReveilServeur masque={attenteBloquante} />
     </>
   );
 }
@@ -182,6 +184,7 @@ function RacineApp() {
 function EcranChargementBloque() {
   const { seDeconnecter } = useAuth();
   const { enErreur, relancer } = useChargementSouscription();
+  const enReveil = useServeurEnReveil();
 
   return (
     <View style={stylesAttente.fond}>
@@ -190,7 +193,7 @@ function EcranChargementBloque() {
         <ActivityIndicator color={theme.couleurs.primaire} style={stylesAttente.indicateur} />
       )}
       <Text style={[theme.typographie.corps2, stylesAttente.message]}>
-        {enErreur ? LIB_ERREUR_RESEAU : LIB_CHARGEMENT_LONG}
+        {enErreur ? LIB_ERREUR_RESEAU : enReveil ? LIB_SERVEUR_REVEIL : LIB_CHARGEMENT_LONG}
       </Text>
       {enErreur && (
         <>

@@ -1,5 +1,12 @@
 import { API_URL } from "@/constants/env";
-import { DELAI_TIMEOUT_REQUETE_MS } from "@/constants/app";
+import {
+  DELAI_AVANT_REVEIL_MS,
+  DELAI_ENTRE_ESSAIS_REVEIL_MS,
+  DELAI_REVEIL_MAX_MS,
+  DELAI_TIMEOUT_REQUETE_MS,
+} from "@/constants/app";
+import { LIB_ERREUR_SERVEUR_INJOIGNABLE, LIB_ERREUR_SERVEUR_REVEIL } from "@/constants/libelles";
+import { debutAttenteLongue, reponseRecue } from "./etatServeur";
 import { getAccessToken, getRefreshToken, setJetons, effacerJetons } from "./jetons";
 
 // Garde URL : lève une erreur claire si la variable n'est pas configurée.
@@ -31,6 +38,19 @@ export class ErreurApi extends Error {
     return typeof c === "string" ? c : undefined;
   }
 }
+
+/**
+ * Aucune réponse du serveur (délai dépassé ou serveur injoignable) : il dort
+ * peut-être. Seules ces erreurs relancent une lecture pendant le réveil.
+ */
+export class ErreurSansReponse extends ErreurApi {
+  constructor(message: string) {
+    super(message);
+    this.name = "ErreurSansReponse";
+  }
+}
+
+const attendre = (ms: number) => new Promise<void>((resoudre) => setTimeout(resoudre, ms));
 
 /** Rappel déclenché quand la session est perdue (rafraîchissement impossible). */
 let rappelSessionPerdue: (() => void) | null = null;
@@ -103,6 +123,7 @@ async function rafraichirJeton(): Promise<string> {
         body: JSON.stringify({ refreshToken }),
         signal: controleur.signal,
       });
+      reponseRecue();
       if (!res.ok) {
         const corps = await res.json().catch(() => null);
         throw new ErreurApi(messageDepuisCorps(corps, res.status), res.status);
@@ -112,8 +133,8 @@ async function rafraichirJeton(): Promise<string> {
       return data.accessToken;
     } catch (e) {
       if (e instanceof ErreurApi) throw e;
-      if (estAbort(e)) throw new ErreurApi("Le serveur met trop de temps à répondre.");
-      throw new ErreurApi("Impossible de joindre le serveur. Vérifiez le Wi-Fi et l'adresse du serveur.");
+      if (estAbort(e)) throw new ErreurSansReponse(LIB_ERREUR_SERVEUR_REVEIL);
+      throw new ErreurSansReponse(LIB_ERREUR_SERVEUR_INJOIGNABLE);
     } finally {
       clearTimeout(t);
       refreshEnCours = null;
@@ -163,6 +184,7 @@ async function executer<T>(chemin: string, options: OptionsRequete, dejaRafraich
       body: estFormulaire ? body : body !== undefined ? JSON.stringify(body) : undefined,
       signal: controleur.signal,
     });
+    reponseRecue();
 
     if (res.status === 401 && !sansAuth && !dejaRafraichi) {
       try {
@@ -204,17 +226,47 @@ async function executer<T>(chemin: string, options: OptionsRequete, dejaRafraich
     return JSON.parse(texteBrut) as T;
   } catch (e) {
     if (e instanceof ErreurApi) throw e;
-    if (estAbort(e)) throw new ErreurApi("Le serveur met trop de temps à répondre.");
+    if (estAbort(e)) throw new ErreurSansReponse(LIB_ERREUR_SERVEUR_REVEIL);
     // En développement : la vraie cause dans le terminal d'Expo (le message
     // ci-dessous couvre aussi des erreurs qui ne viennent pas du réseau).
     if (__DEV__) console.warn(`[API] ${method} ${chemin} :`, e);
-    throw new ErreurApi("Impossible de joindre le serveur. Vérifiez le Wi-Fi et l'adresse du serveur.");
+    throw new ErreurSansReponse(LIB_ERREUR_SERVEUR_INJOIGNABLE);
   } finally {
     clearTimeout(t);
   }
 }
 
-/** Effectue une requête typée vers l'API. Gère le rafraîchissement automatique du jeton. */
-export function requete<T>(chemin: string, options: OptionsRequete = {}): Promise<T> {
-  return executer<T>(chemin, options, false);
+/**
+ * Effectue une requête typée vers l'API. Gère le rafraîchissement automatique du jeton.
+ *
+ * Réveil du serveur : sans réponse après DELAI_AVANT_REVEIL_MS, le bandeau
+ * « le serveur se réveille » s'affiche. Une **lecture** (GET) sans réponse est
+ * relancée toutes les DELAI_ENTRE_ESSAIS_REVEIL_MS, pendant DELAI_REVEIL_MAX_MS
+ * au plus. Un **envoi** (POST, PATCH, DELETE) n'est jamais relancé : il aurait
+ * pu être reçu (dépôt, retrait…) ; le membre réessaie lui-même.
+ */
+export async function requete<T>(chemin: string, options: OptionsRequete = {}): Promise<T> {
+  const estLecture = (options.method ?? "GET") === "GET";
+  const debut = Date.now();
+  let finAttente: (() => void) | null = null;
+  const minuteur = setTimeout(() => {
+    finAttente = debutAttenteLongue();
+  }, DELAI_AVANT_REVEIL_MS);
+
+  try {
+    for (;;) {
+      try {
+        return await executer<T>(chemin, options, false);
+      } catch (e) {
+        const encoreLeTemps = Date.now() - debut + DELAI_ENTRE_ESSAIS_REVEIL_MS < DELAI_REVEIL_MAX_MS;
+        if (!estLecture || !(e instanceof ErreurSansReponse) || !encoreLeTemps) throw e;
+        // Refus immédiat (serveur qui redémarre) : le bandeau aussi.
+        finAttente ??= debutAttenteLongue();
+        await attendre(DELAI_ENTRE_ESSAIS_REVEIL_MS);
+      }
+    }
+  } finally {
+    clearTimeout(minuteur);
+    (finAttente as (() => void) | null)?.();
+  }
 }
