@@ -4,6 +4,67 @@
 
 ---
 
+## Session du 22/12/2026 — tests du KYC dans Expo Go ; envoi des photos corrigé (non commité)
+
+- Vérifications de départ : serveur `npm test` → 32 suites, **522 passés** ; `eslint` → exit 0 ;
+  mobile `tsc` et `lint` → exit 0.
+- **Test A** (proposition à l'inscription, « Plus tard », bandeau) : **OK** (Pédro).
+- **Test B** (envoi du dossier) : « Impossible de joindre le serveur » alors que Render répondait.
+  Cause trouvée dans le code d'Expo : depuis le SDK 58, `fetch` = `expo/fetch`
+  (`expo/src/winter/runtime.native.ts`), qui ne sait pas lire une photo jointe au format React
+  Native `{ uri, name, type }` (`convertFormData.ts` : « Unsupported FormDataPart
+  implementation ») ; `client.ts` changeait cette erreur en message réseau.
+- Correction (accord de Pédro) :
+  1. `api/kyc.ts` : `formulaire.append(champ, new File(photo.uri))` (`expo-file-system`).
+  2. `expo-file-system` ajouté par `npx expo install` (~58.0.18). npm (Windows) retirait encore
+     les champs `libc` du `package-lock.json` : reconstruit depuis Git + `expo-file-system` seul
+     (4 lignes ajoutées, 3 retirées).
+  3. `api/client.ts` : en `__DEV__`, `console.warn` de la vraie erreur avant le message générique.
+- Vérifications : mobile `npx tsc --noEmit` → exit 0 ; `npm run lint` → exit 0.
+  **Pas encore retesté sur téléphone.**
+- **Date de naissance en trois listes** (Pédro trouvait le champ texte « bizarre » ; option A
+  choisie, plutôt que le sélecteur natif `datetimepicker` : couleurs du système, calendrier
+  Android peu pratique pour une année de naissance, dépendance native) :
+  - nouveau `components/ChoixDateNaissance.tsx` (Jour, Mois en toutes lettres, Année ; largeurs
+    1 / 1,8 / 1,3) ; liste des années de (année en cours − 18) à 1900 ; une date impossible se
+    choisit mais est refusée à la validation (« Cette date n'existe pas. ») ; incomplète →
+    « Choisis le jour, le mois et l'année. » ; contrôle des 18 ans inchangé (app + serveur) ;
+  - `ChoixDansListe` : `icone` facultative, `compact`, `enErreur`, `sansLabel` ; le texte
+    d'attente est maintenant gris (aussi pour le choix du pays) ;
+  - `utils/kyc.ts` : `formaterSaisieDate` et `dateSaisieVersISO` remplacées par
+    `DateEnParties`, `dateComplete`, `datePartiesVersISO` ; `MOIS_LONGS` exporté de `utils/dates.ts`.
+  - Mobile `tsc` → exit 0 ; `lint` → exit 0. Pas vu sur téléphone (largeur sur petit écran à
+    vérifier : « Septembre » doit tenir).
+- **Test B : OK** (dossier envoyé vers R2). **Test C** : validation sur le site OK, mais l'app
+  ne suivait pas : bandeau resté « en cours », pas de point sur la cloche, notification visible
+  seulement en ouvrant l'écran Notifications. Causes : notifications chargées une fois ;
+  `refetchOnWindowFocus` sans effet sur téléphone (pas de `focusManager`) ; bandeau
+  (`membre.kyc`, `/auth/moi`) et écran (`/kyc/moi`) lisaient deux sources ; rechargement KYC
+  seulement dans l'écran Notifications.
+- **Mise à jour automatique** (plan accepté : 30 s, message pour toute nouvelle notification) :
+  `focusManager` + `AppState` (`_layout.tsx`) ; `useNotifications` toutes les 30 s au premier plan ;
+  nouveau `hooks/useSuiviNotifications.ts` (toast : vert dépôt / retrait / KYC vérifié, rouge KYC
+  refusé, bleu rappels ; plusieurs d'un coup → « N nouvelles notifications… » ; KYC → membre +
+  `/kyc/moi` ; dépôt / retrait → `useInvaliderDonnees`) ; effet KYC retiré de `notifications.tsx` ;
+  `useAuth` recharge le membre au retour au premier plan (≥ 60 s d'écart,
+  `DELAI_MIN_RECHARGE_MEMBRE_MS`) ; `useMonKyc` synchronise `membre.kyc` dans le `queryFn`
+  (réponse fraîche seulement : un cache ancien ne doit pas écraser un « vérifié » récent).
+  Effet de bord : Render et Neon restent éveillés tant qu'une app est ouverte.
+  Mobile `tsc` → exit 0 ; `lint` → exit 0. Pas vu sur téléphone.
+- **Test C refait : OK** (Pédro). Test D remis à plus tard.
+- **Flash du choix de la mise avant la proposition KYC** (vu par Pédro après l'inscription ; pas
+  lié à Expo Go). Deux causes : `inscription.tsx` faisait `router.push("/choisir-mise")` lui-même ;
+  et `ouvrirSession` ouvrait la session avec le membre **incomplet** de `POST /auth/inscription`
+  (sans `kyc`, `documentsAAccepter`, `codeRetraitDefini`), `/auth/moi` arrivant après.
+  Corrigé (mobile seulement) : navigation retirée de l'inscription (GateNavigation décide) ;
+  `ouvrirSession` attend `/auth/moi` avant d'ouvrir la session (bouton qui tourne), au plus
+  `DELAI_PROFIL_COMPLET_MS` (8 s) ; sinon membre incomplet comme avant, complété à la réponse.
+  Même gain à la connexion (écran des conditions sans passer par l'accueil). Idée écartée pour
+  l'instant : renvoyer le membre complet dès l'inscription / la connexion (serveur).
+- Reste : test D (guide donné à Pédro dans la conversation : plafond baissé à 10000 pour voir l'encadré **puis remis à 100000**), puis commit par Pédro.
+
+---
+
 ## Session du 21/12/2026 (soir) — KYC lot 2 (mobile) CODÉ, non commité ; âge minimum 18 ans
 
 ### Plan accepté par Pédro, avec ses réponses

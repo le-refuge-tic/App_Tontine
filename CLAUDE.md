@@ -490,7 +490,25 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   le corps (`code`), `lireErreurKycRequis` (`utils/kyc.ts`), `EncadreKycRequis` dans
   `CarteApercuRetrait` ; au retrait, échec avec le message du serveur. Ligne « Identité »
   dans les Paramètres ; notifications `kyc_verifie` / `kyc_refuse` rechargent l'état.
-  Envoi : `api/kyc.ts` (`FormData`, délai 60 s).
+  Envoi : `api/kyc.ts` (`FormData`, délai 60 s). ⚠️ **Fichiers à envoyer** : depuis le SDK 58,
+  `fetch` = `expo/fetch`, qui refuse `{ uri, name, type }` → joindre `new File(uri)`
+  d'`expo-file-system` (corrigé le 22/12 ; avant, « Impossible de joindre le serveur »).
+  `client.ts` affiche en développement la vraie erreur dans le terminal d'Expo.
+  **Date de naissance** (22/12, demande de Pédro ; avant : texte JJ/MM/AAAA) : trois listes
+  Jour / Mois / Année (`ChoixDateNaissance`, sur `ChoixDansListe` avec `compact`, `sansLabel`,
+  `enErreur`, icône facultative) ; années de (année en cours − `ageMinimum`) à 1900 ;
+  `datePartiesVersISO` (`utils/kyc.ts`) refuse une date impossible (31 février).
+- **Mise à jour automatique, app ouverte** (22/12, demande de Pédro) : `focusManager` de React
+  Query relié à `AppState` (`_layout.tsx` ; sans lui `refetchOnWindowFocus` ne fait rien sur
+  téléphone) ; `useNotifications` revérifie toutes les 30 s (`DELAI_SUIVI_NOTIFICATIONS_MS`),
+  premier plan seulement ; `useSuiviNotifications` (monté dans `RacineApp`, pas pour l'admin) :
+  pour chaque **nouvelle** notification, message en haut de l'écran (toast) + rechargements (KYC →
+  membre et `/kyc/moi` ; dépôt / retrait → `useInvaliderDonnees`) ; `useAuth` recharge le membre
+  au retour au premier plan (au plus 1 fois / min) ; `useMonKyc` met à jour `membre.kyc` à
+  chaque réponse **du serveur** (jamais depuis le cache). Pas de vrai push (app fermée) : lot à part.
+- **Connexion / inscription** (22/12) : `ouvrirSession` attend le membre complet (`/auth/moi`, 8 s
+  max, `DELAI_PROFIL_COMPLET_MS`) avant d'ouvrir la session ; aucun écran d'auth ne navigue
+  lui-même après coup : **seul `GateNavigation` choisit l'écran suivant**.
 - Détail et points ouverts : `PASSATION.md`, session du 21/12/2026.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
