@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { theme } from "@/theme";
+import { DUREE_CONSIGNE_CODE, PAUSE_CODE_COMPLET_MS, POINT_CODE } from "@/constants/animations";
 import { LIB_EFFACER_CHIFFRE } from "@/constants/libelles";
 import { hapticSelection } from "@/utils/haptics";
 import { Icone } from "./Icone";
@@ -8,6 +10,7 @@ import { Icone } from "./Icone";
 interface Props {
   /** Nombre de chiffres du code. */
   longueur: number;
+  /** Appelé après une courte pause, une fois le dernier point rempli. */
   onComplet: (code: string) => void;
   titre?: string;
   sousTitre?: string;
@@ -15,12 +18,40 @@ interface Props {
   erreur?: string | null;
   /** Changer cette valeur réinitialise la saisie (ex : un compteur). */
   cleReinit?: unknown;
+  /** Faux : feuille en train de se fermer, un code en attente n'est pas envoyé. */
+  actif?: boolean;
 }
 
 const TOUCHES: (string | null)[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", null, "0", "effacer"];
 
-export function ClavierCode({ longueur, onComplet, titre, sousTitre, erreur, cleReinit }: Props) {
+/** Point du code : se remplit en douceur, sans rebond. */
+function PointCode({ plein, enErreur }: { plein: boolean; enErreur: boolean }) {
+  const remplissage = useSharedValue(plein ? 1 : 0);
+  useEffect(() => {
+    remplissage.set(withTiming(plein ? 1 : 0, POINT_CODE));
+  }, [plein, remplissage]);
+  const style = useAnimatedStyle(() => ({
+    opacity: remplissage.get(),
+    transform: [{ scale: remplissage.get() }],
+  }));
+  return (
+    <View style={[styles.point, enErreur && styles.pointErreur]}>
+      <Animated.View style={[styles.pointPlein, style]} />
+    </View>
+  );
+}
+
+export function ClavierCode({ longueur, onComplet, titre, sousTitre, erreur, cleReinit, actif = true }: Props) {
   const [code, setCode] = useState("");
+  const pauseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Écran quitté ou feuille fermée pendant la pause : le code n'est pas envoyé.
+  useEffect(
+    () => () => {
+      if (pauseRef.current) clearTimeout(pauseRef.current);
+      pauseRef.current = null;
+    },
+    [actif],
+  );
   // Réinitialise la saisie quand `cleReinit` change (sans effet : ajustement au rendu).
   const [cleVue, setCleVue] = useState(cleReinit);
   if (cleVue !== cleReinit) {
@@ -32,15 +63,26 @@ export function ClavierCode({ longueur, onComplet, titre, sousTitre, erreur, cle
   // (useFluxRetrait, ChoixCodeRetrait). Sinon l'erreur vibrait deux fois.
 
   const taper = (t: string) => {
-    if (code.length >= longueur) return;
+    if (!actif || code.length >= longueur) return;
     hapticSelection();
     const suivant = code + t;
     setCode(suivant);
     // Envoi une seule fois, au dernier chiffre tapé.
-    if (suivant.length === longueur) onComplet(suivant);
+    if (suivant.length === longueur) {
+      pauseRef.current = setTimeout(() => {
+        pauseRef.current = null;
+        onComplet(suivant);
+      }, PAUSE_CODE_COMPLET_MS);
+    }
   };
 
   const effacer = () => {
+    // Code complet : effaçable pendant la pause seulement, ensuite il est envoyé.
+    if (code.length >= longueur) {
+      if (!pauseRef.current) return;
+      clearTimeout(pauseRef.current);
+      pauseRef.current = null;
+    }
     setCode((c) => c.slice(0, -1));
   };
 
@@ -50,12 +92,14 @@ export function ClavierCode({ longueur, onComplet, titre, sousTitre, erreur, cle
 
   return (
     <View style={styles.conteneur}>
-      {titre ? <Text style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire, textAlign: "center" }]}>{titre}</Text> : null}
-      {sousTitre ? <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>{sousTitre}</Text> : null}
+      <Animated.View key={titre} entering={FadeIn.duration(DUREE_CONSIGNE_CODE)} style={styles.consigne}>
+        {titre ? <Text style={[theme.typographie.titre3, { color: theme.couleurs.textePrimaire, textAlign: "center" }]}>{titre}</Text> : null}
+        {sousTitre ? <Text style={[theme.typographie.corps2, styles.sousTitre, { color: theme.couleurs.texteSecondaire }]}>{sousTitre}</Text> : null}
+      </Animated.View>
 
       <View style={styles.points}>
         {Array.from({ length: longueur }).map((_, i) => (
-          <View key={i} style={[styles.point, enErreur && styles.pointErreur, i < code.length && styles.pointPlein]} />
+          <PointCode key={i} plein={i < code.length} enErreur={enErreur} />
         ))}
       </View>
       {erreur ? <Text style={[theme.typographie.legende, { color: theme.couleurs.danger, textAlign: "center" }]}>{erreur}</Text> : null}
@@ -89,6 +133,9 @@ const styles = StyleSheet.create({
   conteneur: {
     gap: 8,
   },
+  consigne: {
+    gap: 8,
+  },
   sousTitre: {
     textAlign: "center",
     marginBottom: 8,
@@ -107,9 +154,15 @@ const styles = StyleSheet.create({
     borderColor: theme.couleurs.bordureForte,
     backgroundColor: "transparent",
   },
+  // Recouvre aussi la bordure du point vide.
   pointPlein: {
+    position: "absolute",
+    top: -1.5,
+    left: -1.5,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     backgroundColor: theme.couleurs.primaire,
-    borderColor: theme.couleurs.primaire,
   },
   pointErreur: {
     borderColor: theme.couleurs.danger,

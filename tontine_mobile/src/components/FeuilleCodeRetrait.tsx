@@ -31,6 +31,7 @@ export function FeuilleCodeRetrait({ visible, onFermer, erreur, cleReinit, onCom
         erreur={erreur}
         cleReinit={cleReinit}
         onComplet={onComplet}
+        actif={visible}
       />
     </FeuilleBasse>
   );

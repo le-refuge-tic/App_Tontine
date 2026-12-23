@@ -22,6 +22,13 @@ export const SORTIE_MESSAGE = new Keyframe({
 /** Les messages restants glissent à leur nouvelle place au lieu de sauter. */
 export const DEPLACEMENT_MESSAGE = LinearTransition.duration(220).easing(DOUCE);
 
+/** Point du code de retrait qui se remplit ou se vide (`withTiming`). */
+export const POINT_CODE = { duration: 140, easing: DOUCE };
+/** Changement de consigne au-dessus du code (choisir → confirmer) : fondu. */
+export const DUREE_CONSIGNE_CODE = 240;
+/** Pause après le dernier chiffre (ms) : laisse voir le dernier point se remplir. */
+export const PAUSE_CODE_COMPLET_MS = 350;
+
 /** Enfoncement d'un bouton ou d'une carte au toucher (`withTiming`). */
 export const PRESSION = { duration: 110, easing: DOUCE };
 /** Retour à la taille normale au relâcher. */
