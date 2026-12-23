@@ -570,7 +570,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **547 tests**, 33 suites (`npm test`, 23/12/2026, retraits FedaPay)
+- Dernier compte : **548 tests**, 33 suites (`npm test`, 23/12/2026, retraits FedaPay)
   + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, relancé le 23/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;

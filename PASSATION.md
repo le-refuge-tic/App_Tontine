@@ -20,6 +20,10 @@
 - Vérifications : `npm test` → 33 suites, **547 passés** ; `eslint src test` → exit 0 ;
   `tsc -p tsconfig.build.json` → exit 0 ; `test:integrite` → 3 suites, **34 passés**.
 - **Aucun appel réel à FedaPay** : `FEDAPAY_SECRET_KEY` est vide dans le `.env` du Codespace.
+- **Premier essai de Pédro (Expo Go)** : « Jeton de retrait invalide : identifiant manquant ».
+  `emettrJetonRetrait` (`auth.service.ts`) ne mettait pas de `jti`, exigé par les deux services de
+  retrait : aucun retrait ne pouvait passer. Corrigé (`jwtid: crypto.randomUUID()`) ; nouveau test sur
+  le vrai jeton (les anciens fabriquaient le leur). `npm test` → **548 passés**.
 - Pédro essaie directement dans Expo Go (pas de `essai:retrait` dans le Codespace), une fois Render redéployé.
 
 ---
