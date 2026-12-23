@@ -4,6 +4,19 @@
 
 ---
 
+## Session du 23/12/2026 (suite 6) — serveur plus rapide, étape 1 (CODÉ, commité et poussé)
+
+- Pédro trouve le serveur lent même réveillé. Mesures (avant) : `/health` ~0,17 s ; `/pays` (1 requête SQL)
+  ~0,33 s, et **~1,25 s après 15 s de pause** (connexion fermée au bout de 10 s, à rouvrir).
+- Fait : connexion gardée 4 min (`typeorm.config.ts`), paramètres en mémoire
+  (`parametre-systeme.service.ts`), lectures en parallèle dans `CycleService.enCours` / `prochain`,
+  `PortefeuilleService.trouverMoi`, `AuthService.profil`, `ScoreService.lireDonnees`. Aucune migration ;
+  dépôts et retraits : code inchangé, mais leurs taux viennent maintenant de la mémoire (60 s au plus).
+- Vérifications : `npm test` → 33 suites, 553 passés ; `test:integrite` → 34 passés ; `eslint`, `tsc` → exit 0.
+- Reste : remesurer après le déploiement ; étape 2 = Render à Francfort (`CLAUDE.md`, section 6).
+
+---
+
 ## Session du 23/12/2026 (suite 5) — mode démo supprimé du mobile (CODÉ, commité et poussé)
 
 - Demande de Pédro. Supprimés : `src/api/fixtures.ts`, `EST_MODE_DEMO` et tous ses blocs, la date figée,

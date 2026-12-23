@@ -573,7 +573,12 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **548 tests**, 33 suites (`npm test`, 23/12/2026, retraits FedaPay)
+- **Vitesse** (23/12/2026) : Render est en **Oregon**, Neon à **Francfort** → ~0,15 s par requête SQL.
+  Donc : lectures indépendantes en `Promise.all` (jamais les écritures), pas de requête dans une boucle.
+  Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
+  Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
+  (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
+- Dernier compte : **553 tests**, 33 suites (`npm test`, 23/12/2026, vitesse du serveur)
   + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, relancé le 23/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
@@ -663,6 +668,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
    `1797000000000-Kyc` **exécutée sur Neon** et branche **fusionnée dans `main`** (21/12) ;
    lot 2 mobile et contrôle des 18 ans **en ligne** ; variables `STOCKAGE_S3_*` sur Render :
    **fait**. Reste : test D, calendrier à voir sur téléphone, puis nouvelle APK.
+5 ter. **Vitesse, étape 2** (proposée, pas décidée) : nouveau service Render à **Francfort** (la région
+   ne se change pas) → nouvelle adresse à mettre dans `eas.json`, `vercel.json`, le webhook FedaPay, puis APK.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
