@@ -540,6 +540,8 @@ export class AuthService {
     return this.jwtService.sign(payload, {
       expiresIn: expires as never,
       audience: 'tontine-retrait',
+      // Identifiant unique, exigé et consommé par les retraits (usage unique).
+      jwtid: crypto.randomUUID(),
     });
   }
 

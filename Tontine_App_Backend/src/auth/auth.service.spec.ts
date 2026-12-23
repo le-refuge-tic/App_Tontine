@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
+import { RetraitService } from '../retrait/retrait.service';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
@@ -752,6 +753,26 @@ describe('AuthService', () => {
   // ─── verifierCodeRetrait ─────────────────────────────────────────────────
 
   describe('verifierCodeRetrait', () => {
+    it('jeton réel accepté par les retraits, avec un identifiant différent à chaque fois', () => {
+      const jwt = new JwtService({ secret: 'secret-de-test' });
+      jwtServiceMock.sign.mockImplementation(((
+        contenu: object,
+        options: object,
+      ) => jwt.sign(contenu, options)) as never);
+      const retraits = Object.create(
+        RetraitService.prototype,
+      ) as RetraitService;
+      Object.assign(retraits, { jwtService: jwt });
+      const emettre = () =>
+        (
+          service as unknown as { emettrJetonRetrait: (id: number) => string }
+        ).emettrJetonRetrait(1);
+      const premier = retraits.extraireEtVerifierJetonRetrait(emettre(), 1);
+      const second = retraits.extraireEtVerifierJetonRetrait(emettre(), 1);
+      expect(premier.jti).toBeTruthy();
+      expect(second.jti).not.toBe(premier.jti);
+    });
+
     it('renvoie un jeton de retrait si le code est correct', async () => {
       const membre = await fabriqueMembre({
         passwordBrut: 'Password1',
