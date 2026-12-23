@@ -83,8 +83,5 @@ export const POLLING_TRANSACTION_DUREE_MAX_MS = 120000;
  */
 export const DEVISE_PAR_DEFAUT = "FCFA";
 
-/** Délai simulé en mode démo pour laisser apparaître les squelettes (ms). */
-export const DELAI_DEMO_MS = 450;
-
 /** Attente après la dernière frappe avant de redemander l'aperçu de retrait (ms). */
 export const DELAI_APERCU_RETRAIT_MS = 400;

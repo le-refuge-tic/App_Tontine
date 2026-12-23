@@ -1,7 +1,4 @@
-import { EST_MODE_DEMO } from "@/constants/env";
-import { apercuRetraitCotisationDemo, cyclesRetirablesDemo, delaiDemo } from "./fixtures";
-import { requete, ErreurApi } from "./client";
-import { preparerTransactionDemo } from "./transactions";
+import { requete } from "./client";
 import type { ApercuRetraitCotisation, CycleRetirable, DemandeRetraitCotisation, Transaction } from "./types";
 
 export interface ResultatRetrait {
@@ -40,14 +37,6 @@ export interface ParamsRetrait {
  *   503 – service de paiement indisponible
  */
 export async function demanderRetrait(params: ParamsRetrait): Promise<ResultatRetrait> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const cycle = cyclesRetirablesDemo().find((c) => c.cycleId === params.cycleId);
-    const montant = params.total ? (cycle?.disponible ?? 0) : (params.montant ?? 0);
-    const transaction = preparerTransactionDemo(8001, montant, "retrait");
-    return { transaction: { ...transaction, statut: "reussi" } };
-  }
-
   const body: Record<string, unknown> = { cycleId: params.cycleId, jetonRetrait: params.jetonRetrait };
   if (params.total === true) {
     body.total = true;
@@ -66,10 +55,6 @@ export async function demanderRetrait(params: ParamsRetrait): Promise<ResultatRe
 
 /** GET /retraits/cycles — cycles où il reste de l'argent, le plus récent d'abord. */
 export async function cyclesRetirables(): Promise<CycleRetirable[]> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    return cyclesRetirablesDemo();
-  }
   return requete<CycleRetirable[]>("/retraits/cycles");
 }
 
@@ -79,16 +64,6 @@ export async function cyclesRetirables(): Promise<CycleRetirable[]> {
  * Erreurs : 400 partiel sur un cycle en cours non bouclé, 422 montant trop élevé.
  */
 export async function apercuRetrait(demande: DemandeRetraitCotisation): Promise<ApercuRetraitCotisation> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const cycle = cyclesRetirablesDemo().find((c) => c.cycleId === demande.cycleId);
-    if (!cycle) throw new ErreurApi("Cycle introuvable.", 404);
-    const montant = "total" in demande ? cycle.disponible : demande.montant;
-    if (montant <= 0 || montant > cycle.disponible) {
-      throw new ErreurApi("Montant supérieur à l'argent disponible de ce cycle.", 422);
-    }
-    return apercuRetraitCotisationDemo(cycle, montant);
-  }
   const params = "total" in demande ? "total=true" : `montant=${demande.montant}`;
   return requete<ApercuRetraitCotisation>(`/retraits/apercu?cycleId=${demande.cycleId}&${params}`);
 }

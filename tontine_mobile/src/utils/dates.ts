@@ -1,5 +1,4 @@
 import { fuseauCourant } from "./paysCourant";
-import { EST_MODE_DEMO, DEMO_MAINTENANT_ISO } from "@/constants/env";
 
 const MOIS_COURTS = [
   "janv", "févr", "mars", "avr", "mai", "juin",
@@ -92,9 +91,9 @@ function enHeureLocale(instant: Date): ComposantsDate {
   };
 }
 
-/** Instant « maintenant » (figé en mode démo). */
+/** Instant « maintenant ». */
 export function maintenant(): Date {
-  return EST_MODE_DEMO ? new Date(DEMO_MAINTENANT_ISO) : new Date();
+  return new Date();
 }
 
 /** Composants de « maintenant » à l'heure du pays du membre. */

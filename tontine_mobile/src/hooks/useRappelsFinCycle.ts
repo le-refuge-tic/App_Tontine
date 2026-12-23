@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
-import { EST_MODE_DEMO } from "@/constants/env";
 import { useCycleEnCours, useProchainCycle } from "./useRequetes";
 import { PREFIXE_RAPPEL_FIN_CYCLE, programmerRappelsFinCycle } from "@/utils/rappelsFinCycle";
 
@@ -20,8 +19,7 @@ export function useRappelsFinCycle(): void {
   const joursRappel = cycle.data?.joursRappel.join(",") ?? "";
 
   useEffect(() => {
-    // Mode démo : dates figées dans le passé, pas de vraies notifications.
-    if (EST_MODE_DEMO || !pret) return;
+    if (!pret) return;
     void programmerRappelsFinCycle(dateFin, joursRappel ? joursRappel.split(",").map(Number) : []);
   }, [pret, dateFin, joursRappel]);
 

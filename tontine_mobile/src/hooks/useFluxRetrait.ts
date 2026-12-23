@@ -95,12 +95,12 @@ export function useFluxRetrait(envoyer: EnvoyerRetrait) {
       const res = await envoyer(jeton);
       setTransaction(res.transaction);
 
-      // Démo : la transaction est directement réussie.
+      // Déjà confirmée par le serveur : rien à suivre.
       if (res.transaction.statut === "reussi") {
         terminerSucces();
         return;
       }
-      // Mode réel : on suit le statut jusqu'à confirmation.
+      // Sinon, on suit le statut jusqu'à confirmation.
       await suivreStatut(res.transaction.id);
     } catch (e) {
       const statut = e instanceof ErreurApi ? e.statut : undefined;

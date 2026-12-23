@@ -1,16 +1,10 @@
 import { File } from "expo-file-system";
-import { EST_MODE_DEMO } from "@/constants/env";
 import { DELAI_ENVOI_KYC_MS } from "@/constants/app";
-import { delaiDemo, kycDemo, membreDemo } from "./fixtures";
 import { requete } from "./client";
 import type { DossierKyc, EtatKycComplet, PhotoKyc } from "./types";
 
 /** GET /kyc/moi — état de ma vérification d'identité et plafond sans KYC. */
 export async function obtenirMonKyc(): Promise<EtatKycComplet> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    return kycDemo;
-  }
   return requete<EtatKycComplet>("/kyc/moi");
 }
 
@@ -19,14 +13,6 @@ export async function obtenirMonKyc(): Promise<EtatKycComplet> {
  * photos `recto`, `verso` sauf passeport, `selfie`).
  */
 export async function envoyerDossierKyc(dossier: DossierKyc): Promise<EtatKycComplet> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const soumisLe = new Date().toISOString();
-    Object.assign(kycDemo, { statut: "en_attente", dossierId: 1, motifRefus: null, soumisLe, decideLe: null });
-    membreDemo.kyc = { statut: "en_attente", dossierId: 1, motifRefus: null, soumisLe, decideLe: null };
-    return kycDemo;
-  }
-
   const formulaire = new FormData();
   formulaire.append("nomComplet", dossier.nomComplet);
   formulaire.append("dateNaissance", dossier.dateNaissance);

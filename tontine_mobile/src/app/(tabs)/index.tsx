@@ -22,7 +22,6 @@ import { SqueletteCarnet, SqueletteEcheance, SqueletteHero } from "@/components/
 import { theme } from "@/theme";
 import { TOTAL_JOURS_CYCLE } from "@/constants/app";
 import { REFLET_SOLDE } from "@/constants/animations";
-import { EST_MODE_DEMO } from "@/constants/env";
 import {
   LIB_AUCUNE_ECHEANCE,
   LIB_AUCUNE_OPERATION,
@@ -341,8 +340,8 @@ function initiales(nom: string): string {
  */
 function EnTete({ nom, salutation, nonLues }: { nom: string | null; salutation: string; nonLues: number }) {
   const ouvrirOutilsTest = () => {
-    // Outils de test : uniquement en mode dev + mode réel.
-    if (__DEV__ && !EST_MODE_DEMO) {
+    // Outils de test : uniquement en développement.
+    if (__DEV__) {
       hapticSelection();
       router.push("/outils-test" as never);
     }

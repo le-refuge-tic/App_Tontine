@@ -1,16 +1,5 @@
-import { EST_MODE_DEMO } from "@/constants/env";
-import {
-  delaiDemo,
-  epargnesDemoListe,
-  epargnesDemoMap,
-  prochainIdEpargneDemo,
-  tauxDemo,
-  apercuRetraitDemo,
-  appliquerRetraitDemo,
-} from "./fixtures";
-import { requete, ErreurApi } from "./client";
+import { requete } from "./client";
 import type { ResultatRetrait } from "./retraits";
-import { preparerTransactionDemo } from "./transactions";
 import type {
   ApercuRetraitEpargne,
   PaiementDemande,
@@ -25,21 +14,11 @@ import { urlRetourPaiement } from "@/utils/paiement";
 
 /** GET /epargnes — liste des projets du membre connecté. */
 export async function listerEpargnes(): Promise<EpargneVue[]> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    return [...epargnesDemoListe()];
-  }
   return requete<EpargneVue[]>("/epargnes");
 }
 
 /** GET /epargnes/:id — détail d'un projet. */
 export async function obtenirEpargne(id: number): Promise<EpargneVue> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const e = epargnesDemoMap().get(id);
-    if (!e) throw new Error("Projet introuvable.");
-    return e;
-  }
   return requete<EpargneVue>(`/epargnes/${id}`);
 }
 
@@ -54,34 +33,6 @@ export async function creerEpargne(
   },
   paiement?: PaiementDemande,
 ): Promise<ResultatCreationEpargne> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const id = prochainIdEpargneDemo();
-    const epargne: EpargneVue = {
-      id,
-      nom: params.nom,
-      montant: 0,
-      dateEcheance: null,
-      statut: "active",
-      objectifMontant: params.objectifMontant,
-      objectifAtteintLe: null,
-      progressionPourcent: 0,
-      apercu: {
-        penaliteSiRetraitMaintenant: 0,
-        tauxApplicable: tauxDemo.penaliteAnticipee,
-        netEstime: 0,
-        objectifAtteint: false,
-        resteAAtteindre: params.objectifMontant,
-      },
-    };
-    epargnesDemoMap().set(id, epargne);
-    const transaction = preparerTransactionDemo(
-      9100 + id,
-      params.montantInitial,
-      "depot",
-    );
-    return { epargne, transaction, urlPaiement: null };
-  }
   return requete<ResultatCreationEpargne>("/epargnes", {
     method: "POST",
     body: { ...params, urlRetour: urlRetourPaiement(), ...paiement },
@@ -96,11 +47,6 @@ export async function ajouterDepotEpargne(
   montant: number,
   paiement?: PaiementDemande,
 ): Promise<ResultatDepotEpargne> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const transaction = preparerTransactionDemo(9200 + id, montant, "depot");
-    return { transaction, urlPaiement: null };
-  }
   return requete<ResultatDepotEpargne>(`/epargnes/${id}/depots`, {
     method: "POST",
     body: { montant, urlRetour: urlRetourPaiement(), ...paiement },
@@ -114,35 +60,6 @@ export async function modifierEpargne(
   id: number,
   params: { nom?: string; objectifMontant?: number },
 ): Promise<EpargneVue> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const map = epargnesDemoMap();
-    const e = map.get(id);
-    if (!e) throw new Error("Projet introuvable.");
-    const nouvelObjectif =
-      params.objectifMontant !== undefined ? params.objectifMontant : e.objectifMontant;
-    const nouvelleProgression = Math.min(
-      100,
-      Math.floor((e.montant * 100) / nouvelObjectif),
-    );
-    const objectifAtteint = e.montant >= nouvelObjectif;
-    const updated: EpargneVue = {
-      ...e,
-      nom: params.nom ?? e.nom,
-      objectifMontant: nouvelObjectif,
-      progressionPourcent: nouvelleProgression,
-      apercu: {
-        ...e.apercu,
-        objectifAtteint,
-        resteAAtteindre: Math.max(0, nouvelObjectif - e.montant),
-        tauxApplicable: objectifAtteint
-          ? tauxDemo.retenueEcheance
-          : tauxDemo.penaliteAnticipee,
-      },
-    };
-    map.set(id, updated);
-    return updated;
-  }
   return requete<EpargneVue>(`/epargnes/${id}`, {
     method: "PATCH",
     body: params,
@@ -164,16 +81,6 @@ export async function apercuRetraitEpargne(
   id: number,
   demande: DemandeRetraitEpargne,
 ): Promise<ApercuRetraitEpargne> {
-  if (EST_MODE_DEMO) {
-    await delaiDemo();
-    const e = epargnesDemoMap().get(id);
-    if (!e) throw new ErreurApi("Projet introuvable.", 404);
-    const montant = "total" in demande ? e.montant : demande.montant;
-    if (montant <= 0 || montant > e.montant) {
-      throw new ErreurApi("Montant supérieur au solde du projet.", 422);
-    }
-    return apercuRetraitDemo(e, montant);
-  }
   return requete<ApercuRetraitEpargne>(
     `/epargnes/${id}/apercu-retrait?${versParamsRequete(demande)}`,
   );
@@ -191,12 +98,6 @@ export async function retirerEpargne(
   /** Moyen de paiement qui reçoit l'argent. Absent : FedaPay détecte l'opérateur. */
   moyenPaiementId?: number,
 ): Promise<ResultatRetrait> {
-  if (EST_MODE_DEMO) {
-    const apercu = await apercuRetraitEpargne(id, demande);
-    appliquerRetraitDemo(id, apercu.montant);
-    const transaction = preparerTransactionDemo(9500 + id, apercu.netEstime, "retrait");
-    return { transaction: { ...transaction, statut: "reussi" } };
-  }
   return requete<ResultatRetrait>(`/epargnes/${id}/retraits`, {
     method: "POST",
     body: moyenPaiementId === undefined ? { ...demande, jetonRetrait } : { ...demande, jetonRetrait, moyenPaiementId },

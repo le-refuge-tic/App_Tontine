@@ -46,17 +46,6 @@ Trouvez l'IP locale de votre PC :
 
 ---
 
-## Mode démo
-
-Sans backend, vous pouvez tester le design avec des données fictives (cas de Koffi : mise 500 F/jour,
-cycle de novembre, 2 jours payés, jours perdus, un jour ×2) :
-
-```bash
-EXPO_PUBLIC_MODE_DEMO=true npx expo start
-```
-
----
-
 ## Stack
 
 | Couche | Technologie |
@@ -72,7 +61,7 @@ EXPO_PUBLIC_MODE_DEMO=true npx expo start
 
 ---
 
-## Routes backend disponibles (testées en mode réel)
+## Routes backend disponibles
 
 | Méthode | Route | Écran |
 |---------|-------|-------|
@@ -93,20 +82,6 @@ EXPO_PUBLIC_MODE_DEMO=true npx expo start
 | GET | /notifications | Notifications |
 | PATCH | /notifications/:id/lue | Notifications |
 
-## Routes manquantes (marquées TODO(backend))
-
-Ces routes ne sont **pas encore implémentées** côté serveur. Jusqu'à leur ajout, l'app
-renvoie "Fonctionnalité pas encore disponible" en mode réel (et utilise les fixtures en mode démo).
-
-| Route attendue | Écran concerné | Comportement actuel |
-|----------------|---------------|---------------------|
-| POST `/depots` | Cotiser → paiement FedaPay | Toujours erreur en mode réel |
-| POST `/retraits` | Retirer → retrait Mobile Money | Toujours erreur en mode réel |
-| GET `/portefeuilles/moi` ou calcul `retirable` | Accueil, retirer | `retirable = null` (affiche `soldeCotisation` en fallback) |
-| GET `/cycles/:id/jours` ou enrichissement des cycles | Accueil, cotiser | Jours dissociés du cycle si > 1 souscription |
-
----
-
 ## Structure du projet
 
 ```
@@ -118,7 +93,7 @@ tontine_mobile/
 │   │   ├── (tabs)/     index (Accueil), cotiser, retirer, rapport
 │   │   ├── profil.tsx
 │   │   └── notifications.tsx
-│   ├── api/            Client HTTP + domaines + fixtures démo
+│   ├── api/            Client HTTP + domaines
 │   ├── components/     Composants réutilisables
 │   ├── constants/      NOM_APP, MISE_MINIMALE, env…
 │   ├── hooks/          useAuth, useRequetes

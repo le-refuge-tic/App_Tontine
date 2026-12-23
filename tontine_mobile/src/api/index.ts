@@ -1,5 +1,4 @@
-// Façade de la couche API. Toutes les fonctions basculent en mode démo
-// (données fictives) si EXPO_PUBLIC_MODE_DEMO=true.
+// Façade de la couche API : toutes les fonctions appellent le vrai serveur.
 
 export * from "./types";
 export { ErreurApi, definirRappelSessionPerdue, requete } from "./client";

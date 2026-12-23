@@ -1,11 +1,10 @@
 /**
  * Écran caché « Outils de test ».
  *
- * Visible UNIQUEMENT si __DEV__ === true ET mode réel (EXPO_PUBLIC_MODE_DEMO=false).
+ * Visible UNIQUEMENT si __DEV__ === true.
  * Accessible par un appui long sur le titre de l'accueil.
  *
  * Ne pas inclure dans les builds de production :
- * - En mode démo : un message dit que les outils sont inutiles en démo.
  * - En production : __DEV__ est false, l'accès est bloqué à l'écran.
  */
 import { useState } from "react";
@@ -16,14 +15,14 @@ import { Bouton } from "@/components/Bouton";
 import { Carte } from "@/components/Carte";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { theme } from "@/theme";
-import { API_URL, EST_MODE_DEMO } from "@/constants/env";
+import { API_URL } from "@/constants/env";
 import { dev, transactions, ErreurApi } from "@/api";
 import { useAuth } from "@/hooks/useAuth";
 import { reinitialiserPresentation } from "@/utils/presentation";
 import { LIB_OUTILS_PRESENTATION_TITRE, LIB_OUTILS_REVOIR_PRESENTATION } from "@/constants/libelles";
 
 export default function OutilsTest() {
-  // Bloque l'accès hors dev ou en mode démo.
+  // Bloque l'accès hors développement.
   if (!__DEV__) {
     return (
       <SafeAreaView style={styles.racine}>
@@ -77,14 +76,6 @@ function ContenuOutilsTest() {
     <SafeAreaView style={styles.racine} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.contenu}>
         <BandeauRetour titre="Outils de test" />
-
-        {EST_MODE_DEMO && (
-          <Carte style={styles.avertissement}>
-            <Text style={[theme.typographie.corps2, { color: theme.couleurs.avertissement }]}>
-              Mode démo actif — les outils de simulation ne font rien en démo.
-            </Text>
-          </Carte>
-        )}
 
         {/* URL & statut connexion */}
         <Carte>
@@ -226,9 +217,6 @@ const styles = StyleSheet.create({
     padding: theme.espacements.contenu,
     gap: theme.espacements.interBloc,
     paddingBottom: 48,
-  },
-  avertissement: {
-    backgroundColor: theme.couleurs.avertissementClair,
   },
   code: {
     fontFamily: "PlusJakartaSans_400Regular",
