@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
-import { ScrollView, StyleSheet, View, type RefreshControlProps, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type RefreshControlProps, type ViewStyle } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDefilementVersChamp } from "@/hooks/useDefilementVersChamp";
 import { theme } from "@/theme";
 
 interface Props {
@@ -18,17 +19,23 @@ interface Props {
   refreshControl?: ReactElement<RefreshControlProps>;
 }
 
-/** Conteneur d'écran : fond de l'app, safe area haut et bas, défilement optionnel. */
+/**
+ * Conteneur d'écran : fond de l'app, safe area haut et bas, défilement optionnel.
+ * Avec défilement, la page se réduit au-dessus du clavier et le champ choisi reste visible.
+ */
 export function Ecran({ children, entete, defilement = true, fondHaut, style, paddingBas = 0, refreshControl }: Props) {
   // Android : l'app passe sous la barre de navigation. Sans cette marge, le bas
   // de la page (souvent un bouton) est caché ou collé au bord.
   const { bottom } = useSafeAreaInsets();
+  const versChamp = useDefilementVersChamp();
   return (
     <SafeAreaView style={[styles.racine, fondHaut ? { backgroundColor: fondHaut } : null]} edges={["top"]}>
-      <View style={[styles.conteneur, style, !defilement && { paddingBottom: bottom }]}>
-        {entete ? <View style={styles.entete}>{entete}</View> : null}
-        {defilement ? (
+      {defilement ? (
+        // Android ne réduit plus la fenêtre à l'ouverture du clavier (bord à bord).
+        <KeyboardAvoidingView behavior="padding" style={[styles.conteneur, style]}>
+          {entete ? <View style={styles.entete}>{entete}</View> : null}
           <ScrollView
+            {...versChamp}
             contentContainerStyle={{ flexGrow: 1, paddingBottom: paddingBas + bottom }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -36,10 +43,13 @@ export function Ecran({ children, entete, defilement = true, fondHaut, style, pa
           >
             {children}
           </ScrollView>
-        ) : (
-          children
-        )}
-      </View>
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={[styles.conteneur, style, { paddingBottom: bottom }]}>
+          {entete ? <View style={styles.entete}>{entete}</View> : null}
+          {children}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
