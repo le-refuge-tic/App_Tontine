@@ -4,6 +4,35 @@
 
 ---
 
+## Session du 23/12/2026 (suite) — calendrier natif et erreur après « Plus tard » (CODÉ, commité et poussé)
+
+- **Calendrier de la date de naissance** : Pédro n'aime pas celui fait maison → calendrier natif
+  d'Android, à l'essai. Nouveaux fichiers `FenetreDateNaissance.android.tsx` (natif) et
+  `FenetreDateNaissance.tsx` (iPhone / web : ancien calendrier) ; `LIB_VALIDER` ajouté. Aucune
+  dépendance ajoutée. S'ouvre sur le 31/12 de (année en cours − 18) si rien n'est choisi. Pour
+  revenir en arrière : supprimer le fichier `.android.tsx`.
+- **Erreur dans le terminal après « Plus tard »** (KYC) : `verifier-identite.tsx` allait à l'accueil
+  pendant que `GateNavigation` allait au choix de la mise ; les onglets, ouverts puis remplacés
+  aussitôt, envoyaient `ROUTE_NAMES_CHANGED` dans le vide. Reproduit dans une mini-app web (mêmes
+  onglets, même message), disparu avec la correction. Message de développement seulement (absent de
+  l'APK). Corrigé : seul `GateNavigation` navigue (`_layout.tsx`, `propositionFinie`).
+- Mobile : `tsc` → exit 0 ; `lint` → exit 0 ; `expo export --platform android` → exit 0.
+- **Validé par Pédro** (« tout est bon »), puis commit et push à sa demande.
+
+---
+
+## Session du 23/12/2026 — Codespace remis à jour sur `main` (aucun code modifié)
+
+- `main` du Codespace avancé jusqu'à `abfdaf9` (21 commits du PC) ; `npm ci` backend et mobile.
+- Vérifications : serveur `npm test` → 33 suites, **526 passés** ; `eslint` et `tsc` → exit 0 ;
+  mobile `tsc` (après régénération de `.expo/types`) et `lint` → exit 0 ; site admin → **19 passés**,
+  `lint` et `tsc` → exit 0. `test:integrite` pas relancé.
+- Branches locales `kyc-lot1` et `feat/score-fiabilite` supprimées (déjà dans `main` et effacées de GitHub).
+- `CLAUDE.md` corrigé : KYC lot 2 en ligne, variables `STOCKAGE_S3_*` présentes sur Render.
+- `tontine_mobile/.env` du Codespace : déjà sur Render, mode démo désactivé.
+
+---
+
 ## Session du 22/12/2026 (suite 3) — cycle de chaque retrait dans le site admin (CODÉ, commité et poussé)
 
 - Constat : `transactions.cycle_id` existait (18/12), mais `listerTransactions` et la fiche membre

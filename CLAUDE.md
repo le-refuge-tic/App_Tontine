@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 22/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 23/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -450,7 +450,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   par cycle (non demandé).
 - Manque encore : double authentification (à faire avec l'OTP).
 
-### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), fusionné dans `main` et poussé ; **lot 2 (mobile) CODÉ le 21/12, non commité, pas testé sur téléphone**
+### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), et **lot 2 (mobile) CODÉ le 21/12** (`8c6812e`) : tout est dans `main` et en ligne ; tests A, B et C OK sur téléphone (22/12), restent le test D (plafond) et le calendrier de la date de naissance
 - M. Roland : un membre dont le KYC est fait peut faire de **gros retraits** sans blocage.
 - Réponses de Pédro (21/12) : dossier = pièce d'identité (recto/verso), selfie, nom
   complet, date de naissance, adresse ; **vérifié à la main par un admin** sur le site ;
@@ -481,8 +481,9 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   `StockageNonConfigure` (503). **Fournisseur choisi le 21/12 : Cloudflare R2** (compte de
   Refuge TIC, bucket **privé** `kyc`, région `auto`, jeton « Object Read & Write » limité au
   bucket `kyc` : il n'a **pas** accès à `refuge-sauvegardes`). Vérifié le 21/12 depuis le
-  `.env` du PC Windows : envoi, lecture, suppression OK ; autre bucket → 403. Pas encore
-  testé : un envoi de photo par `POST /kyc`. Variables à copier sur Render à la fusion.
+  `.env` du PC Windows : envoi, lecture, suppression OK ; autre bucket → 403. Envoi réel d'un dossier depuis
+  l'app : OK (22/12). Variables **présentes sur Render** (Pédro) ; absentes du `.env` du
+  Codespace (envoi de photos → 503 si le backend y est lancé en local).
 - **Site admin** : page « Vérifications » (`pages/Verifications.tsx`, onglet « KYC »),
   dossier (`pages/DossierKyc.tsx`, photos en `data:` : la CSP de Vercel n'accepte pas
   `blob:`), carte « Identité (KYC) » sur la fiche membre.
@@ -508,9 +509,11 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   `fetch` = `expo/fetch`, qui refuse `{ uri, name, type }` → joindre `new File(uri)`
   d'`expo-file-system` (corrigé le 22/12 ; avant, « Impossible de joindre le serveur »).
   `client.ts` affiche en développement la vraie erreur dans le terminal d'Expo.
-  **Date de naissance** (22/12, demande de Pédro ; ⚠️ changement de plan : avant, texte
-  JJ/MM/AAAA, puis trois listes) : **un champ qui ouvre un calendrier fait maison**
-  (`ChoixDateNaissance` → `CalendrierDateNaissance` dans une `FeuilleBasse`) : années → mois →
+  **Date de naissance** (⚠️ changement de plan le 23/12, demande de Pédro, validé par lui) : sur
+  Android, **calendrier natif** (`DatePickerDialog` de `@expo/ui/jetpack-compose`, déjà installé,
+  inclus dans Expo Go ; langue = celle du téléphone) : `ChoixDateNaissance` →
+  `FenetreDateNaissance.android.tsx`. Ailleurs (iPhone, web), `FenetreDateNaissance.tsx` garde le
+  calendrier fait maison du 22/12 (`CalendrierDateNaissance` dans une `FeuilleBasse`) : années → mois →
   jours (`GrilleCalendrier`, option `sansNomPremierMois`), le titre remonte d'un niveau, flèches
   ‹ › ; seules des dates qui existent se choisissent ; années de (année en cours − `ageMinimum`)
   à 1900. Valeur gardée : `DateEnParties` (`utils/kyc.ts`, `formaterDateEnParties`,
@@ -526,6 +529,9 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - **Connexion / inscription** (22/12) : `ouvrirSession` attend le membre complet (`/auth/moi`, 8 s
   max, `DELAI_PROFIL_COMPLET_MS`) avant d'ouvrir la session ; aucun écran d'auth ne navigue
   lui-même après coup : **seul `GateNavigation` choisit l'écran suivant**.
+  Pareil pour « Plus tard » / « Continuer » de la proposition KYC (23/12) : l'écran marque seulement
+  la proposition comme vue. Deux `router.replace` presque en même temps → erreur
+  « ROUTE_NAMES_CHANGED was not handled by any navigator » (développement seulement).
 - Détail et points ouverts : `PASSATION.md`, session du 21/12/2026.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
@@ -649,11 +655,11 @@ Plus tard : épargne obligatoire (détails) et prêts.
    `GET /api/v1/health` toutes les 10 min pour que Render ne s'endorme plus (non décidé).
 5. **Site administrateur** : lot 1 en ligne sur Vercel ; `CORS_ORIGIN` réglé (Pédro, 16/12) ;
    pages Revenus et Paramètres commitées. Lot 2 (alerte gros retraits) **remplacé par le
-   KYC** (21/12) : page Vérifications codée, branche `kyc-lot1`.
+   KYC** (21/12) : page Vérifications en ligne.
 5 bis. **KYC** : lot 1 (21/12) ; stockage **R2 choisi et vérifié** ; migration
    `1797000000000-Kyc` **exécutée sur Neon** et branche **fusionnée dans `main`** (21/12) ;
-   lot 2 mobile **codé le 21/12** (non commité) : tests dans Expo Go, relecture, commit par
-   Pédro ; push du contrôle des 18 ans (serveur) ; variables `STOCKAGE_S3_*` sur Render.
+   lot 2 mobile et contrôle des 18 ans **en ligne** ; variables `STOCKAGE_S3_*` sur Render :
+   **fait**. Reste : test D, calendrier à voir sur téléphone, puis nouvelle APK.
 6. Plus tard : notifications push, épargne
    obligatoire, prêts, `npx expo install --check` (quelques paquets Expo en retard).
 
