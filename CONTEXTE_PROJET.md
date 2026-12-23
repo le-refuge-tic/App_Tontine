@@ -5,7 +5,7 @@ A lire en premier par tout assistant de code (Cursor, Kiro...).
 ## Organisation
 Dossier racine LE_REFUGE_TIC :
 - Tontine_App_Backend : NestJS, TypeScript strict, TypeORM 0.3 + PostgreSQL, SnakeNamingStrategy, Joi, class-validator, Swagger /api/docs, prefixe /api/v1.
-- tontine_mobile : Expo Router, React Native, React Query. Mode demo (EXPO_PUBLIC_MODE_DEMO=true) ou reel (false). EXPO_PUBLIC_API_URL=http://IP_DU_PC:3000/api/v1. Apres un changement du .env : npx expo start -c.
+- tontine_mobile : Expo Router, React Native, React Query. EXPO_PUBLIC_API_URL=http://IP_DU_PC:3000/api/v1. Apres un changement du .env : npx expo start -c.
 - Windows, Git en HTTPS. Ne jamais commiter (l'utilisateur le fait lui-meme). Jamais de secret dans Git.
 
 ## Conventions backend

@@ -39,13 +39,13 @@ Ne contient aucun secret : ne jamais y en ajouter.
 | Mobile | `tontine_mobile` | Expo Router (SDK 58), React Native, React Query, Reanimated 4 |
 | Site admin | `tontine_admin` | React, Vite, TypeScript, React Query ; hébergement prévu : Vercel |
 
-- Mobile : mode démo avec `EXPO_PUBLIC_MODE_DEMO=true`, mode réel sinon.
+- Mobile : toujours le vrai serveur (mode démo et fausses données **supprimés le 23/12/2026**, demande de Pédro).
   `EXPO_PUBLIC_API_URL=http://<IP du PC>:3000/api/v1` (IP actuelle : `ipconfig`).
 - Paiements : **FedaPay, environnement sandbox uniquement**.
 - Dépôt GitHub : `le-refuge-tic/App_Tontine` (backend + mobile dans le même dépôt).
 - **Hébergement (depuis le 07/12/2026)** : base sur **Neon**, backend sur **Render**
   (`https://app-tontine-hrci.onrender.com/api/v1`, offre gratuite : s'endort après
-  ~15 min, réveil ~50 s). APK Android via EAS, profil `preview` (mode réel → Render).
+  ~15 min, réveil ~50 s). APK Android via EAS, profil `preview` (→ Render).
 - **Postes de travail** : **son PC Windows** (`E:\Projet\Projet\Le_refuge_tic`,
   PowerShell ; Docker absent → pas de `test:integrite` ici ; `.expo/types` à régénérer par
   `npx expo start` si `tsc` signale des routes inconnues) et **GitHub Codespaces depuis une

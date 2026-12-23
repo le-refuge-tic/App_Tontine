@@ -4,6 +4,23 @@
 
 ---
 
+## Session du 23/12/2026 (suite 5) — mode démo supprimé du mobile (CODÉ, commité et poussé)
+
+- Demande de Pédro. Supprimés : `src/api/fixtures.ts`, `EST_MODE_DEMO` et tous ses blocs, la date figée,
+  le profil EAS `demo`, la variable `EXPO_PUBLIC_MODE_DEMO` (`.env.example`, `eas.json`, types), et dans le
+  README le mode démo et les « routes manquantes » (périmées). L'écran `outils-test` est gardé (développement seulement).
+- La ligne `EXPO_PUBLIC_MODE_DEMO` d'un `.env` existant ne sert plus à rien : on peut l'effacer.
+- Mobile : `tsc`, `lint`, `expo export --platform android` → exit 0. **Pas vu sur téléphone.**
+- APK `preview` lancée par Pédro **avant** ce nettoyage (même comportement : le mode démo y est désactivé).
+- Retraits FedaPay : e-mail d'activation déjà envoyé par un collègue, pas de réponse positive.
+- Notifications push (pas codées), il faut : `google-services.json` (`com.pak05.tontine_mobile`), clé de
+  compte de service FCM V1 à déposer sur expo.dev, `EXPO_ACCESS_TOKEN` sur Render. Plan à présenter.
+- OTP : comparatif WhatsApp / SMS / Wirepick pour l'équipe :
+  https://claude.ai/artifact/BBs8xTRsTL9kJjrmD1opAN (Wirepick négociable selon Pédro ; devis à demander).
+- Présentation de WhatsApp pour l'OTP (prix par pays, mise en place) : https://claude.ai/artifact/UAs4aMGbodAD3zj2BvbkML
+
+---
+
 ## Session du 23/12/2026 (suite 4) — saisie du code plus fluide (CODÉ, commité et poussé)
 
 - Pédro : au dernier chiffre, l'écran changeait avant de voir le point se remplir. `ClavierCode`
