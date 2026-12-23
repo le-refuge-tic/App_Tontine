@@ -123,9 +123,9 @@ export default function VerifierIdentite() {
 
   const quitter = () => {
     if (estProposition && membreId !== undefined) {
+      // Pas de navigation ici : GateNavigation ouvre la suite (choix de la mise,
+      // ou accueil). Deux redirections à la fois provoquaient une erreur.
       void marquerPropositionKycVue(membreId);
-      // GateNavigation reprend la suite (choix de la mise, ou accueil).
-      router.replace("/");
     } else {
       router.back();
     }

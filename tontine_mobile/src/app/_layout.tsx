@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from "react-native";
-import { Stack, router, useSegments } from "expo-router";
+import { Stack, router, useGlobalSearchParams, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import {
@@ -263,6 +263,7 @@ function GateNavigation() {
   const etatSouscription = useEtatSouscription();
   const etatPresentation = useEtatPresentation();
   const segments = useSegments();
+  const { proposition } = useGlobalSearchParams<{ proposition?: string }>();
 
   const estAuthentifie = etatSession === "connecte";
   const estAdmin = membre?.role === "admin";
@@ -328,7 +329,12 @@ function GateNavigation() {
       const dansOnboarding = segment0 === "(onboarding)";
       if (!dansOnboarding) router.replace("/choisir-mise");
     } else {
-      if (dansAuth || dansPresentation || dansConditions || dansCode || segment0 === "(onboarding)") router.replace("/");
+      // « Plus tard » ou « Continuer » sur la proposition KYC : elle est terminée.
+      const propositionFinie =
+        segment0 === "verifier-identite" && proposition === "1" && etatPropositionKyc === "vue";
+      if (dansAuth || dansPresentation || dansConditions || dansCode || propositionFinie || segment0 === "(onboarding)") {
+        router.replace("/");
+      }
     }
   }, [
     estAuthentifie,
@@ -341,6 +347,7 @@ function GateNavigation() {
     etatSouscription,
     etatPresentation,
     segments,
+    proposition,
   ]);
 
   return null;

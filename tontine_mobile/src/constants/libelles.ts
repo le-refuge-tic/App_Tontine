@@ -361,6 +361,7 @@ export const LIB_ERREUR_OBJECTIF_ENTIER = "L'objectif doit être un entier ≥ 1
 // ── Modifier / paramètres / notifications / démarrage ───────────────────────
 export const LIB_ENREGISTRER = "Enregistrer";
 export const LIB_ANNULER = "Annuler";
+export const LIB_VALIDER = "Valider";
 export const LIB_DECONNEXION = "Déconnexion";
 export const LIB_CONFIRMER_DECONNEXION = "Voulez-vous vraiment vous déconnecter ?";
 export const LIB_SE_DECONNECTER = "Se déconnecter";
