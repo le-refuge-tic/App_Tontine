@@ -30,6 +30,7 @@ import { ConfigService } from '@nestjs/config';
 import { RetraitService } from './retrait.service';
 import { FedapayClientFaux } from '../fedapay/fedapay-client.faux';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
+import { RetraitRefuseError } from '../fedapay/paiement-direct';
 import { NotificationService } from '../notification/notification.service';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { Transaction } from '../transaction/entities/transaction.entity';
@@ -616,6 +617,20 @@ describe('RetraitService', () => {
     expect(sauvees.some((t) => t.statut === StatutTransaction.ECHOUE)).toBe(
       true,
     );
+  });
+
+  it('422 si FedaPay refuse le retrait', async () => {
+    jest
+      .spyOn(fedapayFaux, 'creerEtEnvoyerPayout')
+      .mockRejectedValue(new RetraitRefuseError());
+    jest.spyOn(service['logger'], 'error').mockImplementation();
+    await expect(
+      service.creer(1, {
+        cycleId: TERMINE,
+        montant: 500,
+        jetonRetrait: signerJeton(1),
+      }),
+    ).rejects.toThrow('Votre argent reste sur votre compte');
   });
 
   it('calcule les frais correctement', () => {

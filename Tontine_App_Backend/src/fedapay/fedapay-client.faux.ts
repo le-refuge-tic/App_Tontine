@@ -87,6 +87,7 @@ export class FedapayClientFaux implements IFedapayClient {
       idFedapayPayout: id,
       statut: this._statutPayout,
       fees: this._feesPayout,
+      erreur: null,
       amountTransferred: 0,
     };
   }

@@ -49,6 +49,8 @@ export interface PayoutFedapay {
   fees: number;
   /** Montant réellement transféré (devise du pays). */
   amountTransferred: number;
+  /** Raison donnée par FedaPay (code et message), null si aucune. */
+  erreur: string | null;
 }
 
 /**
@@ -120,6 +122,11 @@ export interface IFedapayClient {
   lireTransaction(idFedapay: string): Promise<TransactionFedapay>;
   /**
    * Crée un payout FedaPay et l'envoie immédiatement (`sendNow()`).
+   * Lève `RetraitRefuseError` si FedaPay le refuse, une autre erreur si rien
+   * n'est parti. Si on ne sait pas s'il est parti (délai dépassé, erreur 5xx,
+   * réponse illisible), ne lève rien : le retrait reste en attente et le statut
+   * relu chez FedaPay tranchera. Le déclarer échoué rendrait l'argent au membre
+   * alors qu'il l'a peut-être reçu.
    */
   creerEtEnvoyerPayout(params: CreerPayoutParams): Promise<ResultatCreerPayout>;
   /**

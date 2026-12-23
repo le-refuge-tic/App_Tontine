@@ -55,6 +55,12 @@ const STATUTS_FEDAPAY_REFUSES: readonly string[] = ['declined', 'canceled'];
 /** Paiement jamais fait dans les 24 h : ne peut plus être payé. */
 const STATUT_FEDAPAY_EXPIRE = 'expired';
 
+/** Statuts FedaPay d'un retrait (payout). */
+const STATUT_PAYOUT_ENVOYE = 'sent';
+const STATUT_PAYOUT_ECHOUE = 'failed';
+/** Retrait encore en attente après ce délai : signalé dans les logs. */
+const RETRAIT_LENT_MS = 60 * 60 * 1000;
+
 /** Dépôts non crédités : un paiement peut encore arriver dessus. */
 const STATUTS_DEPOT_FERMES = [
   StatutTransaction.ECHOUE,
@@ -135,9 +141,16 @@ export class TransactionService implements OnApplicationBootstrap {
    * refusée, serveur endormi) : sans lui, un dépôt payé resterait en attente.
    * Un refus n'est pas traité ici : FedaPay permet de retenter le paiement. Un
    * dépôt expiré, lui, passe à `echoue`.
+   *
+   * Même filet pour un retrait en attente (`synchroniserRetrait`).
    */
   async findOneAJour(id: number, membreId?: number): Promise<Transaction> {
     const t = await this.findOne(id, membreId);
+    if (t.type === TypeTransaction.RETRAIT) {
+      return (await this.synchroniserRetrait(t))
+        ? this.findOne(id, membreId)
+        : t;
+    }
     const etat = await this.synchroniserAvecFedapay(t);
     return etat === 'paye' || etat === 'expire'
       ? this.findOne(id, membreId)
@@ -188,6 +201,46 @@ export class TransactionService implements OnApplicationBootstrap {
   onApplicationBootstrap(): void {
     void this.verifierDepotsEnAttente();
     void this.verifierDepotsFermes();
+    void this.verifierRetraitsEnAttente();
+  }
+
+  /**
+   * Toutes les 5 minutes : relit chez FedaPay les retraits en attente. Les
+   * événements webhook des retraits ne sont pas documentés par FedaPay : sans
+   * cette tâche, un retrait versé pourrait rester « en attente » et bloquer les
+   * retraits suivants du membre.
+   */
+  @Cron('*/5 * * * *', {
+    name: 'verification-retraits-en-attente',
+    waitForCompletion: true,
+  })
+  async verifierRetraitsEnAttente(): Promise<void> {
+    try {
+      const retraits = await this.repo.find({
+        where: {
+          type: TypeTransaction.RETRAIT,
+          statut: StatutTransaction.EN_ATTENTE,
+        },
+        order: { dateOperation: 'DESC' },
+        take: VERIFICATION_MAX_DEPOTS,
+      });
+      for (const retrait of retraits) {
+        const ferme = await this.synchroniserRetrait(retrait);
+        if (
+          !ferme &&
+          Date.now() - retrait.dateOperation.getTime() > RETRAIT_LENT_MS
+        ) {
+          // Jamais fermé tout seul : l'argent est peut-être déjà parti.
+          this.logger.warn(
+            `Retrait ${retrait.id} en attente depuis plus d'une heure (payout ${retrait.idFedapay ?? 'inconnu'}) : à vérifier sur le tableau de bord FedaPay.`,
+          );
+        }
+      }
+    } catch (err: unknown) {
+      this.logger.error(
+        `Vérification des retraits en attente impossible : ${(err as Error).message}`,
+      );
+    }
   }
 
   /**
@@ -328,6 +381,39 @@ export class TransactionService implements OnApplicationBootstrap {
       return 'expire';
     }
     return STATUTS_FEDAPAY_REFUSES.includes(statut) ? 'refuse' : 'en_cours';
+  }
+
+  /**
+   * Relit un retrait en attente chez FedaPay : `sent` → confirmé, `failed` →
+   * `echoue` (l'argent reste au membre). Vrai si la base a changé. Ne lève
+   * jamais d'erreur ; en cas de doute, le retrait reste en attente.
+   */
+  private async synchroniserRetrait(t: Transaction): Promise<boolean> {
+    if (t.statut !== StatutTransaction.EN_ATTENTE || !t.idFedapay) return false;
+    try {
+      const { statut, erreur } = await this.fedapayClient.lirePayout(
+        t.idFedapay,
+      );
+      if (statut === STATUT_PAYOUT_ENVOYE) {
+        // Verrou et « encore en attente » vérifiés dans `confirmer`.
+        await this.repo.manager.transaction((manager) =>
+          this.confirmer(t.id, manager),
+        );
+        return true;
+      }
+      if (statut === STATUT_PAYOUT_ECHOUE) {
+        this.logger.warn(
+          `Retrait ${t.id} échoué chez FedaPay (payout ${t.idFedapay}) : ${erreur ?? 'aucune raison donnée'}.`,
+        );
+        await this.echouer(t.id, this.repo.manager);
+        return true;
+      }
+    } catch (err: unknown) {
+      this.logger.error(
+        `Vérification FedaPay impossible pour le retrait ${t.id} : ${(err as Error).message}`,
+      );
+    }
+    return false;
   }
 
   /**

@@ -17,6 +17,10 @@ export interface FedapayConfig {
   secretKey: string;
   webhookSecret: string;
   appPublicUrl: string;
+  /** Sandbox seulement : numéro local de test qui reçoit tous les retraits. */
+  sandboxNumeroRetrait: string;
+  /** Sandbox seulement : `mode` des retraits (« auto » = FedaPay détecte). */
+  sandboxModeRetrait: string;
 }
 
 /**
@@ -95,6 +99,10 @@ export default function configuration(): AppConfig {
       secretKey: process.env.FEDAPAY_SECRET_KEY ?? '',
       webhookSecret: process.env.FEDAPAY_WEBHOOK_SECRET ?? '',
       appPublicUrl: process.env.APP_PUBLIC_URL ?? '',
+      sandboxNumeroRetrait:
+        process.env.FEDAPAY_SANDBOX_NUMERO_RETRAIT || '64000001',
+      sandboxModeRetrait:
+        process.env.FEDAPAY_SANDBOX_MODE_RETRAIT || 'momo_test',
     },
     cors: {
       origin: process.env.CORS_ORIGIN ?? '*',

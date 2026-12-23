@@ -21,6 +21,11 @@ export const validationSchema = Joi.object({
   // ---- FedaPay ----
   FEDAPAY_ENV: Joi.string().valid('sandbox', 'live').default('sandbox'),
   FEDAPAY_SECRET_KEY: Joi.string().allow('').default(''),
+  FEDAPAY_SANDBOX_NUMERO_RETRAIT: Joi.string()
+    .pattern(/^\d{8,10}$/)
+    .allow('')
+    .default('64000001'),
+  FEDAPAY_SANDBOX_MODE_RETRAIT: Joi.string().allow('').default('momo_test'),
 
   // ---- CORS ----
   CORS_ORIGIN: Joi.string().default('*'),

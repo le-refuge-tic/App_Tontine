@@ -5,7 +5,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -20,6 +19,7 @@ import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-compt
 import { JetonRetraitConsomme } from '../jeton-retrait-consomme/entities/jeton-retrait-consomme.entity';
 import type { IFedapayClient } from '../fedapay/fedapay-client.interface';
 import { FEDAPAY_CLIENT } from '../fedapay/fedapay-client.interface';
+import { erreurLancementRetrait } from '../fedapay/paiement-direct';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { JwtRetraitPayload } from '../auth/interfaces/jwt-payload.interface';
 import {
@@ -477,6 +477,7 @@ export class RetraitService {
     }
     const montantVerse =
       etat.montantDemande - etat.fraisFedapay - etat.montantRetenu;
+    let idFedapay: string;
     try {
       const resultat = await this.fedapayClient.creerEtEnvoyerPayout({
         montant: montantVerse,
@@ -485,19 +486,18 @@ export class RetraitService {
         mode: moyen?.code,
         client: { nom: membre.nom, phone: membre.phone, pays },
       });
-      // ---- 5. Mettre à jour idFedapay ----
-      savedTx.idFedapay = resultat.idFedapayPayout;
-      const finalTx = await this.txRepo.save(savedTx);
-      return { transaction: finalTx };
+      idFedapay = resultat.idFedapayPayout;
     } catch (err: unknown) {
       this.logger.error(
         `Erreur FedaPay creerEtEnvoyerPayout pour tx ${savedTx.id} : ${(err as Error).message}`,
       );
       savedTx.statut = StatutTransaction.ECHOUE;
       await this.txRepo.save(savedTx);
-      throw new ServiceUnavailableException(
-        'Service de paiement indisponible.',
-      );
+      throw erreurLancementRetrait(err);
     }
+    // 5. Mettre à jour idFedapay. Hors du `try` : l'argent est parti, une
+    //    erreur ici ne doit jamais déclarer le retrait échoué.
+    savedTx.idFedapay = idFedapay;
+    return { transaction: await this.txRepo.save(savedTx) };
   }
 }

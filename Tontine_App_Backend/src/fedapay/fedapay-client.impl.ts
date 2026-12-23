@@ -33,7 +33,29 @@ interface PayoutInstance {
   status: string;
   fees?: number;
   amount_transferred?: number;
-  sendNow: (opts?: Record<string, unknown>) => Promise<void>;
+  last_error_code?: string | number | null;
+  last_error_message?: string | null;
+  sendNow: (params?: {
+    phone_number: { number: string; country: string };
+  }) => Promise<unknown>;
+}
+
+/** Valeur de `FEDAPAY_SANDBOX_MODE_RETRAIT` : aucun `mode` envoyé. */
+const MODE_AUTO = 'auto';
+
+/** Erreur FedaPay lisible dans les logs, sans numéro de téléphone. */
+function detailErreur(err: unknown): string {
+  const { httpStatus, errorMessage, errors } = (err ?? {}) as ErreurHttpFedapay;
+  const detail = (JSON.stringify({ errorMessage, errors }) ?? '')
+    .replace(/\d{8,}/g, '[numéro]')
+    .slice(0, 500);
+  return `HTTP ${httpStatus ?? 'aucun'} : ${(err as Error)?.message} ${detail}`;
+}
+
+/** Refus certain de FedaPay : la demande est mal formée ou interdite. */
+function estRefus(err: unknown): boolean {
+  const { httpStatus } = (err ?? {}) as ErreurHttpFedapay;
+  return httpStatus === 400 || httpStatus === 422;
 }
 
 /**
@@ -81,7 +103,7 @@ import type {
   TransactionFedapay,
 } from './fedapay-client.interface';
 import { FedapayConfig } from '../config/configuration';
-import { PaiementRefuseError } from './paiement-direct';
+import { PaiementRefuseError, RetraitRefuseError } from './paiement-direct';
 
 /** Timeout des appels HTTP vers FedaPay (ms). */
 const TIMEOUT_MS = 15_000;
@@ -95,11 +117,15 @@ export class FedapayClientImpl implements IFedapayClient {
   private readonly logger = new Logger(FedapayClientImpl.name);
   private readonly webhookSecret: string;
   private readonly estSandbox: boolean;
+  private readonly sandboxNumeroRetrait: string;
+  private readonly sandboxModeRetrait: string;
 
   constructor(config: ConfigService) {
     const fedapayConfig = config.get<FedapayConfig>('fedapay')!;
     this.webhookSecret = fedapayConfig.webhookSecret;
     this.estSandbox = fedapayConfig.env !== 'live';
+    this.sandboxNumeroRetrait = fedapayConfig.sandboxNumeroRetrait;
+    this.sandboxModeRetrait = fedapayConfig.sandboxModeRetrait;
 
     FedaPay.FedaPay.setApiKey(fedapayConfig.secretKey);
     FedaPay.FedaPay.setEnvironment(fedapayConfig.env);
@@ -217,17 +243,11 @@ export class FedapayClientImpl implements IFedapayClient {
         delaiDepasse,
       ]);
     } catch (err: unknown) {
-      const { httpStatus, errorMessage, errors } = err as ErreurHttpFedapay;
-      // Détail utile au diagnostic, sans numéro de téléphone.
-      const detail = JSON.stringify({ errorMessage, errors })
-        .replace(/\d{8,}/g, '[numéro]')
-        .slice(0, 500);
+      const { httpStatus } = err as ErreurHttpFedapay;
       this.logger.error(
-        `FedaPay sendNow échoué (id=${params.idFedapay}, mode=${mode}, HTTP ${httpStatus ?? 'aucun'}) : ${(err as Error).message} ${detail}`,
+        `FedaPay sendNow échoué (id=${params.idFedapay}, mode=${mode}) ${detailErreur(err)}`,
       );
-      if (httpStatus === 400 || httpStatus === 422) {
-        throw new PaiementRefuseError();
-      }
+      if (estRefus(err)) throw new PaiementRefuseError();
       if (httpStatus && httpStatus < 500) throw err;
       // Délai dépassé, réseau ou 5xx : la demande est peut-être partie. Le
       // dépôt reste en attente, le webhook ou la relecture du statut trancheront.
@@ -281,61 +301,95 @@ export class FedapayClientImpl implements IFedapayClient {
   async creerEtEnvoyerPayout(
     params: CreerPayoutParams,
   ): Promise<ResultatCreerPayout> {
-    const timeoutSignal = AbortSignal.timeout(TIMEOUT_MS);
-
     const { pays } = params.client;
-    const phoneRaw = numeroLocal(params.client.phone, pays.indicatif);
+    const numeroMembre = numeroLocal(params.client.phone, pays.indicatif);
+    // En sandbox, les vrais numéros échouent toujours : l'argent (fictif) part
+    // vers un numéro de test de FedaPay. En live, toujours vers le membre.
+    const numero = this.estSandbox ? this.sandboxNumeroRetrait : numeroMembre;
+    const mode = this.modeRetrait(params.mode);
 
     const mots = params.client.nom.trim().split(/\s+/);
     const firstname = mots[0] ?? params.client.nom;
     const lastname = mots.slice(1).join(' ') || firstname;
 
+    // 1. Création : rien ne part encore, toute erreur est un échec certain.
     let payout: PayoutInstance;
     try {
-      payout = await Promise.race([
+      payout = await this.avecDelai(
         FedaPay.Payout.create({
           amount: params.montant,
           currency: { iso: pays.codeDevise },
           description: params.description,
           merchant_reference: params.referenceUnique,
           // Moyen choisi par le membre ; sinon FedaPay détecte l'opérateur.
-          ...(params.mode ? { mode: params.mode } : {}),
+          ...(mode ? { mode } : {}),
           customer: {
             firstname,
             lastname,
-            phone_number: { number: phoneRaw, country: pays.code },
+            phone_number: { number: numeroMembre, country: pays.code },
           },
         }),
-        new Promise<never>((_, reject) =>
-          timeoutSignal.addEventListener('abort', () =>
-            reject(new Error('Timeout FedaPay Payout.create')),
-          ),
-        ),
-      ]);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.error(`FedaPay Payout.create échoué : ${msg}`);
-      throw err;
-    }
-
-    try {
-      await Promise.race([
-        payout.sendNow(),
-        new Promise<never>((_, reject) =>
-          timeoutSignal.addEventListener('abort', () =>
-            reject(new Error('Timeout FedaPay payout.sendNow')),
-          ),
-        ),
-      ]);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.error(
-        `FedaPay payout.sendNow échoué (id=${payout.id}) : ${msg}`,
+        'Payout.create',
       );
+    } catch (err: unknown) {
+      this.logger.error(
+        `FedaPay Payout.create échoué (mode=${mode ?? 'auto'}) ${detailErreur(err)}`,
+      );
+      if (estRefus(err)) throw new RetraitRefuseError();
       throw err;
     }
+    // Gardé à part : le SDK modifie l'objet avec la réponse de l'envoi.
+    const idFedapayPayout = String(payout.id);
 
-    return { idFedapayPayout: String(payout.id), statut: payout.status };
+    // 2. Envoi.
+    try {
+      await this.avecDelai(
+        payout.sendNow({
+          phone_number: { number: numero, country: pays.code },
+        }),
+        'payout.sendNow',
+      );
+    } catch (err: unknown) {
+      this.logger.error(
+        `FedaPay payout.sendNow échoué (id=${idFedapayPayout}, mode=${mode ?? 'auto'}) ${detailErreur(err)}`,
+      );
+      if (estRefus(err)) throw new RetraitRefuseError();
+      const { httpStatus } = (err ?? {}) as ErreurHttpFedapay;
+      if (httpStatus && httpStatus < 500) throw err;
+      // Peut-être parti : le retrait reste en attente.
+      return { idFedapayPayout, statut: 'pending' };
+    }
+
+    this.logger.log(
+      `Payout ${idFedapayPayout} envoyé (mode=${mode ?? 'auto'}, statut=${payout.status}).`,
+    );
+    return { idFedapayPayout, statut: payout.status };
+  }
+
+  /** `mode` d'un retrait : réglage de test en sandbox, choix du membre en live. */
+  private modeRetrait(modeMembre?: string): string | undefined {
+    if (!this.estSandbox) return modeMembre;
+    return this.sandboxModeRetrait === MODE_AUTO
+      ? undefined
+      : this.sandboxModeRetrait;
+  }
+
+  /** Limite la durée d'un appel FedaPay. */
+  private async avecDelai<T>(appel: Promise<T>, nom: string): Promise<T> {
+    let minuteur: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        appel,
+        new Promise<never>((_, reject) => {
+          minuteur = setTimeout(
+            () => reject(new Error(`Timeout FedaPay ${nom}`)),
+            TIMEOUT_MS,
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(minuteur);
+    }
   }
 
   async lirePayout(idFedapayPayout: string): Promise<PayoutFedapay> {
@@ -364,6 +418,10 @@ export class FedapayClientImpl implements IFedapayClient {
       statut: payout.status,
       fees: payout.fees ?? 0,
       amountTransferred: payout.amount_transferred ?? 0,
+      erreur:
+        [payout.last_error_code, payout.last_error_message]
+          .filter((v) => v != null && v !== '')
+          .join(' : ') || null,
     };
   }
 }

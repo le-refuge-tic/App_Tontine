@@ -15,6 +15,7 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
   const manager = {} as EntityManager;
   let tx: Transaction;
   let lireTransaction: jest.Mock;
+  let lirePayout: jest.Mock;
   let find: jest.Mock;
   let update: jest.Mock;
   let confirmer: jest.SpyInstance;
@@ -29,6 +30,7 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
       membre: { id: 1 },
     } as Transaction;
     lireTransaction = jest.fn();
+    lirePayout = jest.fn();
     find = jest.fn().mockResolvedValue([]);
     // Comme la base : ne change la ligne que si elle est encore en attente.
     update = jest.fn(
@@ -48,11 +50,12 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
       findOne: jest.fn(() => Promise.resolve({ ...tx })),
       manager: {
         transaction: (f: (m: EntityManager) => Promise<void>) => f(manager),
+        getRepository: () => ({ update }),
       },
     };
     service = new TransactionService(
       repo as unknown as Repository<Transaction>,
-      { lireTransaction } as unknown as IFedapayClient,
+      { lireTransaction, lirePayout } as unknown as IFedapayClient,
       {} as NotificationService,
       {} as PaysService,
     );
@@ -105,12 +108,66 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
 
   it.each([
     ['dépôt déjà réussi', { statut: StatutTransaction.REUSSI }],
-    ['retrait', { type: TypeTransaction.RETRAIT }],
     ['dépôt sans identifiant FedaPay', { idFedapay: null }],
   ])("n'appelle pas FedaPay : %s", async (_nom, champs) => {
     Object.assign(tx, champs);
     await service.findOneAJour(5, 1);
     expect(lireTransaction).not.toHaveBeenCalled();
+  });
+
+  describe('retraits', () => {
+    beforeEach(() => {
+      tx.type = TypeTransaction.RETRAIT;
+      tx.dateOperation = new Date();
+    });
+
+    it('« sent » chez FedaPay : confirmé sans webhook', async () => {
+      lirePayout.mockResolvedValue({ statut: 'sent', erreur: null });
+      const t = await service.findOneAJour(5, 1);
+      expect(confirmer).toHaveBeenCalledWith(5, manager);
+      expect(t.statut).toBe(StatutTransaction.REUSSI);
+    });
+
+    it('« failed » chez FedaPay : échoué, raison dans les logs', async () => {
+      const avertir = jest.spyOn(service['logger'], 'warn');
+      lirePayout.mockResolvedValue({ statut: 'failed', erreur: 'E42' });
+      const t = await service.findOneAJour(5, 1);
+      expect(confirmer).not.toHaveBeenCalled();
+      expect(t.statut).toBe(StatutTransaction.ECHOUE);
+      expect(avertir.mock.calls[0][0]).toContain('E42');
+    });
+
+    it.each(['pending', 'started', 'processing', 'scheduled'])(
+      '« %s » chez FedaPay : reste en attente',
+      async (statut) => {
+        lirePayout.mockResolvedValue({ statut, erreur: null });
+        const t = await service.findOneAJour(5, 1);
+        expect(t.statut).toBe(StatutTransaction.EN_ATTENTE);
+      },
+    );
+
+    it('FedaPay injoignable : reste en attente', async () => {
+      lirePayout.mockRejectedValue(new Error('Réseau KO'));
+      const t = await service.findOneAJour(5, 1);
+      expect(t.statut).toBe(StatutTransaction.EN_ATTENTE);
+    });
+
+    it.each([
+      ['déjà réussi', { statut: StatutTransaction.REUSSI }],
+      ['déjà échoué', { statut: StatutTransaction.ECHOUE }],
+      ['sans identifiant FedaPay', { idFedapay: null }],
+    ])("n'appelle pas FedaPay : %s", async (_nom, champs) => {
+      Object.assign(tx, champs);
+      await service.findOneAJour(5, 1);
+      expect(lirePayout).not.toHaveBeenCalled();
+    });
+
+    it('la tâche confirme les retraits versés', async () => {
+      find.mockResolvedValue([{ ...tx }]);
+      lirePayout.mockResolvedValue({ statut: 'sent', erreur: null });
+      await service.verifierRetraitsEnAttente();
+      expect(confirmer).toHaveBeenCalledWith(5, manager);
+    });
   });
 
   describe('tâche automatique', () => {
@@ -136,8 +193,8 @@ describe('TransactionService : dépôts vérifiés chez FedaPay', () => {
 
     it('se lance au démarrage du serveur', () => {
       service.onApplicationBootstrap();
-      // Dépôts en attente, puis dépôts refusés ou annulés.
-      expect(find).toHaveBeenCalledTimes(2);
+      // Dépôts en attente, dépôts refusés ou annulés, retraits en attente.
+      expect(find).toHaveBeenCalledTimes(3);
     });
 
     it.each([StatutTransaction.ECHOUE, StatutTransaction.ANNULE])(

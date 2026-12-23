@@ -31,6 +31,23 @@ export class PaiementRefuseError extends Error {
   }
 }
 
+/** FedaPay a refusé le retrait (numéro, montant, solde…) : rien n'est parti. */
+export class RetraitRefuseError extends Error {
+  constructor() {
+    super('Retrait refusé par FedaPay.');
+    this.name = 'RetraitRefuseError';
+  }
+}
+
+/** Erreur à renvoyer au mobile quand le retrait n'a pas pu être envoyé. */
+export function erreurLancementRetrait(err: unknown): HttpException {
+  return err instanceof RetraitRefuseError
+    ? new UnprocessableEntityException(
+        'Le retrait a été refusé par le service de paiement. Votre argent reste sur votre compte.',
+      )
+    : new ServiceUnavailableException('Service de paiement indisponible.');
+}
+
 /**
  * Vérifie le moyen et le numéro choisis pour un dépôt. À appeler avant toute
  * écriture en base. Renvoie null si le membre n'a pas choisi de moyen : le
