@@ -114,6 +114,9 @@ Ne contient aucun secret : ne jamais y en ajouter.
   zone du solde → Cotiser → Retirer → pause (1,5 s) ; toujours derrière le texte.
 - En-tête avec flèche : toujours **fixe**, par `<Ecran entete={<BandeauRetour … />}>`
   (jamais dans le contenu qui défile).
+- **Clavier** (23/12/2026) : géré par `Ecran` pour toutes les pages qui défilent
+  (`KeyboardAvoidingView` + `hooks/useDefilementVersChamp.ts`, qui amène le champ choisi au-dessus
+  du clavier). Ne rien ajouter dans les écrans. Pas fait dans `FeuilleBasse` (Paramètres).
 - Bas d'écran : `Ecran` ajoute toujours la barre de navigation du téléphone
   (`paddingBas` vient en plus). Page avec son propre `ScrollView` : ajouter
   `useSafeAreaInsets().bottom` à la marge basse.

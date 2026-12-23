@@ -4,6 +4,16 @@
 
 ---
 
+## Session du 23/12/2026 (suite 3) — clavier qui cachait le champ (CODÉ, commité et poussé)
+
+- Vu par Pédro sur Retirer : le clavier couvrait le montant. `Ecran` ne gérait pas le clavier, et
+  Android (bord à bord) ne réduit plus la fenêtre. Corrigé dans `Ecran` (règle : `CLAUDE.md`, section 3).
+- Mobile : `tsc` et `lint` → exit 0 ; `expo export --platform android` → exit 0. **Pas vu sur téléphone.**
+- À vérifier aussi : Paramètres (mot de passe, code de retrait), dont les champs sont dans une `FeuilleBasse`.
+- Mis de côté par Pédro : retraits FedaPay (403, activation à demander) et plan des notifications push.
+
+---
+
 ## Session du 23/12/2026 (suite 2) — retraits FedaPay (CODÉ, commité et poussé, à essayer)
 
 - Demande de Pédro : « code moi tout ça, je vais tester ». Règles à retenir : `CLAUDE.md`, section 7,
@@ -24,6 +34,11 @@
   `emettrJetonRetrait` (`auth.service.ts`) ne mettait pas de `jti`, exigé par les deux services de
   retrait : aucun retrait ne pouvait passer. Corrigé (`jwtid: crypto.randomUUID()`) ; nouveau test sur
   le vrai jeton (les anciens fabriquaient le leur). `npm test` → **548 passés**.
+- **2e essai (23/12, 13 h 01)** : `Payout.create` → **HTTP 403 « Opération non autorisée »**
+  (mode `momo_test`). Les dépôts marchent avec la même clé : cause la plus probable = payouts **pas
+  activés** sur le compte FedaPay (demande à support@fedapay.com, d'après leur doc). À confirmer par FedaPay.
+  Le jeton sans `jti` bloquait tout avant FedaPay : la cause « vrai numéro » supposée plus haut pour
+  les refus du 21/12 est donc douteuse.
 - Pédro essaie directement dans Expo Go (pas de `essai:retrait` dans le Codespace), une fois Render redéployé.
 
 ---
