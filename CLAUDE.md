@@ -570,8 +570,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
 - Mise ≥ 500 et textes légaux (voir section 4).
 - Paramètres système sécurisés (contrôle des valeurs + journal), 12/12/2026.
 - Score de fiabilité (voir section 4).
-- Dernier compte : **526 tests**, 33 suites (`npm test`, 22/12/2026, cycle des retraits côté admin)
-  + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, pas relancé : Docker absent).
+- Dernier compte : **547 tests**, 33 suites (`npm test`, 23/12/2026, retraits FedaPay)
+  + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, relancé le 23/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -690,6 +690,21 @@ Plus tard : épargne obligatoire (détails) et prêts.
   64000001 ou 66000001 = réussite. Code : `src/fedapay/paiement-direct.ts`.
   Mobile : `FormulairePaiement` + `usePaiementDepot` dans les 3 écrans de dépôt.
   Reste : nouvelle APK. Détail : `PASSATION.md`.
+- **Retraits (payouts) — CODÉ le 23/12/2026, pas encore essayé chez FedaPay (commité et poussé)** :
+  - En **sandbox**, chaque retrait part vers `FEDAPAY_SANDBOX_NUMERO_RETRAIT` (défaut 64000001)
+    avec le mode `FEDAPAY_SANDBOX_MODE_RETRAIT` (défaut `momo_test` ; `auto` = aucun mode).
+    Variables facultatives, ignorées en live : là, toujours le numéro du membre et le moyen choisi.
+    `momo_test` pour un retrait n'est **pas confirmé** par la doc.
+  - `synchroniserRetrait` relit un retrait en attente chez FedaPay (`sent` → confirmé, `failed` →
+    `echoue`, raison dans les logs) : à chaque `GET /transactions/:id` et par la tâche
+    `verifierRetraitsEnAttente` (5 min et au démarrage). Le webhook n'est plus indispensable
+    (événements des payouts non documentés).
+  - Envoi à l'issue inconnue (délai, 5xx, réponse illisible) → reste **en attente**, jamais `echoue`
+    (sinon argent versé et rendu au membre). Refus 400 / 422 → `RetraitRefuseError` → 422.
+  - Un retrait en attente depuis plus d'1 h n'est pas fermé tout seul : avertissement dans les logs.
+  - Essai sans l'app ni la base : `npm run essai:retrait` (options `-- --mode auto --numero 66000001`).
+  - Limites FedaPay : 3 retraits par numéro et par 24 h ; payouts à **activer** par
+    e-mail à support@fedapay.com (besoin en sandbox : non précisé par la doc).
 - Retour de paiement : route `paiement-retour` (commit `ec87a53`).
 - **Retour automatique dans l'app (12/12/2026, commité)** : le mobile
   envoie `urlRetour` (`Linking.createURL("paiement-retour")` : `tontinemobile://…`

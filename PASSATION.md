@@ -4,6 +4,26 @@
 
 ---
 
+## Session du 23/12/2026 (suite 2) — retraits FedaPay (CODÉ, commité et poussé, à essayer)
+
+- Demande de Pédro : « code moi tout ça, je vais tester ». Règles à retenir : `CLAUDE.md`, section 7,
+  « Retraits (payouts) ».
+- Défauts trouvés dans le code :
+  1. en sandbox, le retrait partait vers le **vrai numéro du membre** avec `mtn_open`, alors que seuls
+     64000001 et 66000001 réussissent (cause probable des refus du 21/12, **pas prouvée**) ;
+  2. le statut d'un retrait n'était **jamais relu** : sans webhook, il restait en attente ;
+  3. un délai dépassé à l'envoi mettait le retrait à `echoue`, alors que l'argent pouvait être parti ;
+  4. l'erreur de FedaPay n'était pas écrite dans les logs (seulement « Request error »).
+- Fichiers : `fedapay-client.impl.ts`, `paiement-direct.ts`, `transaction.service.ts`,
+  `retrait.service.ts`, `retrait-epargne.service.ts`, `configuration.ts`, `validation.schema.ts`,
+  `.env.example`, nouveau `scripts/essai-retrait-fedapay.mjs`. Aucune migration, mobile inchangé.
+- Vérifications : `npm test` → 33 suites, **547 passés** ; `eslint src test` → exit 0 ;
+  `tsc -p tsconfig.build.json` → exit 0 ; `test:integrite` → 3 suites, **34 passés**.
+- **Aucun appel réel à FedaPay** : `FEDAPAY_SECRET_KEY` est vide dans le `.env` du Codespace.
+- Pédro essaie directement dans Expo Go (pas de `essai:retrait` dans le Codespace), une fois Render redéployé.
+
+---
+
 ## Session du 23/12/2026 (suite) — calendrier natif et erreur après « Plus tard » (CODÉ, commité et poussé)
 
 - **Calendrier de la date de naissance** : Pédro n'aime pas celui fait maison → calendrier natif
