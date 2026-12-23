@@ -180,10 +180,17 @@ export class AuthService {
    * `@Exclude` restent masqués par le sérialiseur.
    */
   async profil(membreId: number): Promise<ProfilMembre> {
-    const membre = await this.membreRepo.findOne({
-      where: { id: membreId },
-      relations: { pays: { moyensPaiement: true } },
-    });
+    // Lectures indépendantes, lancées en même temps.
+    const [membre, documentsAAccepter, codeRetraitDefini, kyc] =
+      await Promise.all([
+        this.membreRepo.findOne({
+          where: { id: membreId },
+          relations: { pays: { moyensPaiement: true } },
+        }),
+        this.documentsLegaux.documentsAAccepter(membreId),
+        this.membreRepo.existsBy({ id: membreId, codeRetrait: Not(IsNull()) }),
+        lireEtatKyc(this.membreRepo.manager, membreId),
+      ]);
     if (!membre) {
       throw new NotFoundException('Membre introuvable.');
     }
@@ -192,11 +199,6 @@ export class AuthService {
         .filter((m) => m.actif)
         .sort((a, b) => a.ordre - b.ordre);
     }
-    const [documentsAAccepter, codeRetraitDefini, kyc] = await Promise.all([
-      this.documentsLegaux.documentsAAccepter(membreId),
-      this.membreRepo.existsBy({ id: membreId, codeRetrait: Not(IsNull()) }),
-      lireEtatKyc(this.membreRepo.manager, membreId),
-    ]);
     return Object.assign(membre, {
       documentsAAccepter,
       codeRetraitDefini,

@@ -28,12 +28,25 @@ export interface ParametreAvecRegle extends ParametreSysteme {
 }
 
 /**
+ * Durée de vie des valeurs gardées en mémoire. Un changement fait par
+ * l'administrateur s'applique tout de suite (`oublierValeurs`) ; ce délai sert
+ * aux changements faits hors de ce serveur (seed, migration, suppression).
+ */
+export const DUREE_MEMOIRE_PARAMETRES_MS = 60_000;
+
+/**
  * Service des paramètres système. Expose `getNumber` et `getString` utilisés
  * par les autres services pour récupérer la configuration métier (mise minimale,
  * pénalité, multiplicateur de prêt, etc.).
  */
 @Injectable()
 export class ParametreSystemeService {
+  /** Valeurs gardées en mémoire (null : à relire en base). */
+  private memoire: { valeurs: Map<string, string>; expireA: number } | null =
+    null;
+  /** Lecture en cours, partagée par les demandes simultanées. */
+  private lecture: Promise<Map<string, string>> | null = null;
+
   constructor(
     @InjectRepository(ParametreSysteme)
     private readonly repo: Repository<ParametreSysteme>,
@@ -75,7 +88,7 @@ export class ParametreSystemeService {
         `Le paramètre « ${cle} » existe déjà : modifiez-le avec PATCH /parametres-systeme/${cle}.`,
       );
     }
-    return this.repo.manager.transaction(async (manager) => {
+    const cree = await this.repo.manager.transaction(async (manager) => {
       const enregistre = await manager
         .getRepository(ParametreSysteme)
         .save({ cle, valeur, description: dto.description ?? null });
@@ -90,6 +103,8 @@ export class ParametreSystemeService {
       );
       return enregistre;
     });
+    this.oublierValeurs();
+    return cree;
   }
 
   /**
@@ -123,7 +138,7 @@ export class ParametreSystemeService {
     ) {
       return param; // Rien ne change : rien à enregistrer ni à journaliser.
     }
-    return this.repo.manager.transaction(async (manager) => {
+    const modifie = await this.repo.manager.transaction(async (manager) => {
       const enregistre = await manager
         .getRepository(ParametreSysteme)
         .save({ ...param, ...apres });
@@ -139,6 +154,8 @@ export class ParametreSystemeService {
       );
       return enregistre;
     });
+    this.oublierValeurs();
+    return modifie;
   }
 
   private async journaliser(
@@ -161,6 +178,40 @@ export class ParametreSystemeService {
     );
   }
 
+  /** À appeler après tout changement : la prochaine lecture se fait en base. */
+  private oublierValeurs(): void {
+    this.memoire = null;
+    this.lecture = null;
+  }
+
+  /** Toutes les valeurs, en mémoire ou relues en base en une seule requête. */
+  private lireValeurs(): Promise<Map<string, string>> {
+    if (this.memoire && Date.now() < this.memoire.expireA) {
+      return Promise.resolve(this.memoire.valeurs);
+    }
+    if (this.lecture) return this.lecture;
+
+    const lecture = this.repo
+      .find()
+      .then((parametres) => {
+        const valeurs = new Map(parametres.map((p) => [p.cle, p.valeur]));
+        // Valeurs oubliées pendant la lecture : elles sont peut-être déjà
+        // périmées, on ne les garde pas.
+        if (this.lecture === lecture) {
+          this.memoire = {
+            valeurs,
+            expireA: Date.now() + DUREE_MEMOIRE_PARAMETRES_MS,
+          };
+        }
+        return valeurs;
+      })
+      .finally(() => {
+        if (this.lecture === lecture) this.lecture = null;
+      });
+    this.lecture = lecture;
+    return lecture;
+  }
+
   /**
    * Renvoie la valeur d'un paramètre convertie en nombre. Lève une erreur
    * claire si la clé est absente ou si la valeur n'est pas numérique.
@@ -172,14 +223,11 @@ export class ParametreSystemeService {
    * chercher d'abord la valeur du pays, sinon la valeur générale.
    */
   async getNumber(cle: string, _codePays?: string): Promise<number> {
-    const param = await this.repo.findOneBy({ cle });
-    if (!param) {
-      throw new Error(`Paramètre système introuvable : « ${cle} ».`);
-    }
-    const valeur = Number(param.valeur);
+    const texte = await this.getString(cle, _codePays);
+    const valeur = Number(texte);
     if (Number.isNaN(valeur)) {
       throw new Error(
-        `Le paramètre système « ${cle} » n'est pas numérique (valeur : « ${param.valeur} »).`,
+        `Le paramètre système « ${cle} » n'est pas numérique (valeur : « ${texte} »).`,
       );
     }
     return valeur;
@@ -190,10 +238,10 @@ export class ParametreSystemeService {
    * clé est absente. `_codePays` : voir `getNumber`.
    */
   async getString(cle: string, _codePays?: string): Promise<string> {
-    const param = await this.repo.findOneBy({ cle });
-    if (!param) {
+    const valeur = (await this.lireValeurs()).get(cle);
+    if (valeur === undefined) {
       throw new Error(`Paramètre système introuvable : « ${cle} ».`);
     }
-    return param.valeur;
+    return valeur;
   }
 }

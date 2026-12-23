@@ -57,6 +57,13 @@ export const entities = [
 ];
 
 /**
+ * Une connexion inutilisée se ferme au bout de 4 minutes (10 s par défaut) :
+ * en rouvrir une vers Neon coûte environ 1 s. Rester **sous 5 minutes**, délai
+ * au bout duquel Neon met la base en veille (et coupe les connexions).
+ */
+export const DELAI_CONNEXION_INACTIVE_MS = 4 * 60 * 1000;
+
+/**
  * Construit les options du `DataSource` PostgreSQL partagées par l'application
  * (`TypeOrmModule.forRootAsync`) et par le `data-source.ts` du CLI TypeORM.
  * `synchronize` est TOUJOURS faux : les migrations sont obligatoires.
@@ -73,6 +80,10 @@ export function buildDataSourceOptions(db: DbConfig): DataSourceOptions {
     synchronize: false,
     namingStrategy: new SnakeNamingStrategy(),
     entities,
+    extra: {
+      idleTimeoutMillis: DELAI_CONNEXION_INACTIVE_MS,
+      keepAlive: true,
+    },
     logging:
       process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   };

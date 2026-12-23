@@ -765,8 +765,16 @@ describe('Intégrité des dépôts (PostgreSQL)', () => {
           getNumber: () => Promise.resolve(2),
         } as unknown as ParametreSystemeService,
       );
+      // Un autre membre, avec son propre cycle en cours : jamais mélangé.
+      const autre = await creerMembre();
+      const cycleAutre = await cycleDuJour(autre.jours[0]);
+      expect((await cycles.prochain(membreId))?.id).toBe(cycle2);
+      expect(await cycles.prochain(autre.membreId)).toBeNull();
+
       await cycles.cloturerEchus();
       expect((await cycles.enCours(membreId)).id).toBe(cycle2);
+      expect(await cycles.prochain(membreId)).toBeNull();
+      expect((await cycles.enCours(autre.membreId)).id).toBe(cycleAutre);
     });
 
     it('cycles l’un après l’autre : chaque fonds est pris une fois, jamais rendu ni « libéré »', async () => {

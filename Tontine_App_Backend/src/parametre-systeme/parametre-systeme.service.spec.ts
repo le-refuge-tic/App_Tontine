@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ParametreSystemeService } from './parametre-systeme.service';
+import {
+  DUREE_MEMOIRE_PARAMETRES_MS,
+  ParametreSystemeService,
+} from './parametre-systeme.service';
 import { ParametreSysteme } from './entities/parametre-systeme.entity';
 import {
   ActionAdmin,
@@ -169,6 +172,68 @@ describe('ParametreSystemeService (administration)', () => {
           valeur: '150',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('valeurs gardées en mémoire', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('une seule lecture en base pour plusieurs demandes, même simultanées', async () => {
+      repo.find.mockResolvedValue([
+        miseMinimale(),
+        { cle: 'texte', valeur: 'abc' },
+      ]);
+      const [mise, texte] = await Promise.all([
+        service.getNumber('mise_minimale'),
+        service.getString('texte'),
+      ]);
+      await service.getNumber('mise_minimale');
+      expect([mise, texte]).toEqual([500, 'abc']);
+      expect(repo.find).toHaveBeenCalledTimes(1);
+    });
+
+    it('un changement par l’administrateur s’applique tout de suite', async () => {
+      repo.find.mockResolvedValueOnce([miseMinimale()]);
+      expect(await service.getNumber('mise_minimale')).toBe(500);
+
+      repo.findOneBy.mockResolvedValue(miseMinimale());
+      await service.update(ADMIN_ID, 'mise_minimale', { valeur: '600' });
+      repo.find.mockResolvedValueOnce([{ ...miseMinimale(), valeur: '600' }]);
+      expect(await service.getNumber('mise_minimale')).toBe(600);
+    });
+
+    it('une lecture commencée avant le changement n’est pas gardée', async () => {
+      let repondre: (v: ParametreSysteme[]) => void = () => undefined;
+      repo.find.mockReturnValueOnce(
+        new Promise<ParametreSysteme[]>((resoudre) => (repondre = resoudre)),
+      );
+      const ancienne = service.getNumber('mise_minimale');
+      repo.findOneBy.mockResolvedValue(miseMinimale());
+      await service.update(ADMIN_ID, 'mise_minimale', { valeur: '600' });
+      repondre([miseMinimale()]);
+      await ancienne;
+
+      repo.find.mockResolvedValueOnce([{ ...miseMinimale(), valeur: '600' }]);
+      expect(await service.getNumber('mise_minimale')).toBe(600);
+    });
+
+    it('relit la base après le délai', async () => {
+      jest.useFakeTimers();
+      repo.find.mockResolvedValue([miseMinimale()]);
+      await service.getNumber('mise_minimale');
+      jest.advanceTimersByTime(DUREE_MEMOIRE_PARAMETRES_MS + 1);
+      await service.getNumber('mise_minimale');
+      expect(repo.find).toHaveBeenCalledTimes(2);
+    });
+
+    it('une panne de la base n’est pas gardée, une clé absente lève une erreur', async () => {
+      repo.find.mockRejectedValueOnce(new Error('base injoignable'));
+      await expect(service.getNumber('mise_minimale')).rejects.toThrow(
+        'base injoignable',
+      );
+      repo.find.mockResolvedValue([miseMinimale()]);
+      expect(await service.getNumber('mise_minimale')).toBe(500);
+      await expect(service.getNumber('absente')).rejects.toThrow('introuvable');
     });
   });
 });

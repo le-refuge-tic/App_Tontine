@@ -55,23 +55,12 @@ export class PortefeuilleService {
    * Sans aucune écriture, tout vaut 0 sans erreur.
    */
   async trouverMoi(membreId: number): Promise<PortefeuilleVue> {
-    const portefeuille = await this.repo.findOne({
-      where: { membre: { id: membreId } },
-    });
-    if (!portefeuille) {
-      throw new NotFoundException('Portefeuille introuvable.');
-    }
-
-    const fondsCaisseRetenu = fondsCaisseAffiche(
-      await etatsCyclesRetrait(this.repo.manager, membreId),
-    );
-
     // Retraits en attente : on les déduit du retirable pour que le membre ne
     // puisse pas initier deux retraits simultanés.
     // NB : `epargne_id IS NULL` isole les retraits de cotisation des retraits
     // d'épargne (type `retrait` partagé). Un retrait d'épargne en attente ne
     // doit pas réduire le retirable de cotisation.
-    const retraitReserveResult = await this.txRepo
+    const lireRetraitReserve = this.txRepo
       .createQueryBuilder('tx')
       .select('COALESCE(SUM(tx.montant), 0)', 'total')
       .where('tx.membre_id = :membreId', { membreId })
@@ -79,6 +68,19 @@ export class PortefeuilleService {
       .andWhere('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
       .andWhere('tx.epargne_id IS NULL')
       .getRawOne<{ total: string }>();
+
+    // Lectures indépendantes, lancées en même temps.
+    const [portefeuille, etatsCycles, retraitReserveResult] = await Promise.all(
+      [
+        this.repo.findOne({ where: { membre: { id: membreId } } }),
+        etatsCyclesRetrait(this.repo.manager, membreId),
+        lireRetraitReserve,
+      ],
+    );
+    if (!portefeuille) {
+      throw new NotFoundException('Portefeuille introuvable.');
+    }
+    const fondsCaisseRetenu = fondsCaisseAffiche(etatsCycles);
     const retraitReserve = Number(retraitReserveResult?.total ?? 0);
 
     const retirable = Math.max(

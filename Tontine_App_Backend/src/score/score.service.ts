@@ -127,15 +127,17 @@ export class ScoreService {
     membreId: number,
     periodeMois: number,
   ): Promise<{ donnees: DonneesScore; aujourdhui: string }> {
-    const membre = await this.membreRepo.findOne({ where: { id: membreId } });
+    const [membre, fuseau] = await Promise.all([
+      this.membreRepo.findOne({ where: { id: membreId } }),
+      this.paysService.fuseauDuMembre(membreId),
+    ]);
     if (!membre) {
       throw new NotFoundException(`Membre introuvable : ${membreId}.`);
     }
-    const fuseau = await this.paysService.fuseauDuMembre(membreId);
     const aujourdhui = dateLocaleISO(fuseau);
     const debut = retirerMois(aujourdhui, periodeMois);
 
-    const cycles = await this.membreRepo.query<
+    const lireCycles = this.membreRepo.query<
       { dus: string; payes: string; boucle: boolean }[]
     >(
       `SELECT SUM(j.coefficient) AS dus,
@@ -159,7 +161,7 @@ export class ScoreService {
     // Retraits anticipés réussis (malus, même si la pénalité vaut 0) :
     // cotisation (cycle en cours vidé avant d'être bouclé) ou projet
     // (objectif non atteint).
-    const [retraits] = await this.membreRepo.query<{ total: string }[]>(
+    const lireRetraits = this.membreRepo.query<{ total: string }[]>(
       `SELECT COUNT(*) AS total
          FROM transactions t
          LEFT JOIN retraits_epargne r ON r.transaction_id = t.id
@@ -169,12 +171,19 @@ export class ScoreService {
       [membreId, debut, fuseau],
     );
 
-    const [projets] = await this.membreRepo.query<{ atteint: boolean }[]>(
+    const lireProjets = this.membreRepo.query<{ atteint: boolean }[]>(
       `SELECT EXISTS (
          SELECT 1 FROM epargnes WHERE membre_id = $1 AND objectif_atteint_le IS NOT NULL
        ) AS atteint`,
       [membreId],
     );
+
+    // Les trois lectures partent en même temps.
+    const [cycles, [retraits], [projets]] = await Promise.all([
+      lireCycles,
+      lireRetraits,
+      lireProjets,
+    ]);
 
     const cyclesTermines: CycleTermineScore[] = cycles.map((c) => ({
       joursDus: Number(c.dus),

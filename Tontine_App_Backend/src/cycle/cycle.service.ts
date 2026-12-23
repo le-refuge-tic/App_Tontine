@@ -101,15 +101,24 @@ export class CycleService {
    * 404 propre s'il n'y a pas de souscription active ou aucun cycle en cours.
    */
   async enCours(membreId: number) {
-    const souscription = await this.souscriptions.trouverActive(membreId);
-    const cycle = await this.cycleRepo.findOne({
-      where: {
-        souscription: { id: souscription.id },
-        statut: StatutCycle.EN_COURS,
-      },
-      relations: { jourCotisations: true },
-      order: { numero: 'DESC' },
-    });
+    // Lectures indépendantes, lancées en même temps : chaque aller-retour vers
+    // la base compte. `trouverActive` lève le 404 sans souscription active.
+    const [, cycle, fuseau, joursRappel] = await Promise.all([
+      this.souscriptions.trouverActive(membreId),
+      this.cycleRepo.findOne({
+        where: {
+          souscription: {
+            membre: { id: membreId },
+            statut: StatutSouscription.ACTIVE,
+          },
+          statut: StatutCycle.EN_COURS,
+        },
+        relations: { jourCotisations: true },
+        order: { numero: 'DESC' },
+      }),
+      this.paysService.fuseauDuMembre(membreId),
+      this.lireDelaisRappel(),
+    ]);
     if (!cycle) {
       throw new NotFoundException("Aucun cycle en cours pour l'instant.");
     }
@@ -130,7 +139,7 @@ export class CycleService {
     const prochaineEcheance = calculerProchaineEcheance(
       cycle.jourCotisations ?? [],
       cycle.regularite,
-      dateLocaleISO(await this.paysService.fuseauDuMembre(membreId)),
+      dateLocaleISO(fuseau),
     );
 
     return {
@@ -148,7 +157,7 @@ export class CycleService {
        * Délais des rappels « nouveau cycle ? » (jours avant la fin), lus dans
        * les paramètres : le mobile programme ses notifications avec.
        */
-      joursRappel: await this.lireDelaisRappel(),
+      joursRappel,
       jours,
       prochaineEcheance,
     };
@@ -159,13 +168,18 @@ export class CycleService {
    * Sert au mobile à savoir s'il faut proposer un nouveau cycle.
    */
   async prochain(membreId: number) {
-    const souscription = await this.souscriptions.trouverActive(membreId);
-    const cycle = await this.cycleRepo.findOne({
-      where: {
-        souscription: { id: souscription.id },
-        statut: StatutCycle.A_VENIR,
-      },
-    });
+    const [, cycle] = await Promise.all([
+      this.souscriptions.trouverActive(membreId),
+      this.cycleRepo.findOne({
+        where: {
+          souscription: {
+            membre: { id: membreId },
+            statut: StatutSouscription.ACTIVE,
+          },
+          statut: StatutCycle.A_VENIR,
+        },
+      }),
+    ]);
     if (!cycle) return null;
     return {
       id: cycle.id,
