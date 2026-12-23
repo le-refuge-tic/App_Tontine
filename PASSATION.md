@@ -4,6 +4,16 @@
 
 ---
 
+## Session du 23/12/2026 (suite 4) — saisie du code plus fluide (CODÉ, commité et poussé)
+
+- Pédro : au dernier chiffre, l'écran changeait avant de voir le point se remplir. `ClavierCode`
+  (définir, confirmer, retirer) : point rempli en fondu, pause `PAUSE_CODE_COMPLET_MS` (350 ms) avant
+  l'envoi, « effacer » possible pendant la pause, consigne « Choisissez » → « Confirmez » en fondu.
+  Réglages dans `constants/animations.ts`. Mobile : `tsc` et `lint` → exit 0. **Pas vu sur téléphone.**
+- Correction du clavier (suite 3) poussée : `git log`, « le champ choisi reste visible ».
+
+---
+
 ## Session du 23/12/2026 (suite 3) — clavier qui cachait le champ (CODÉ, commité et poussé)
 
 - Vu par Pédro sur Retirer : le clavier couvrait le montant. `Ecran` ne gérait pas le clavier, et
