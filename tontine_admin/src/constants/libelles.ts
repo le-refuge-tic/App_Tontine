@@ -57,7 +57,7 @@ export const TYPES_REVENU: Record<TypeRevenu, string> = {
   interet: "Intérêts",
 };
 
-type Unite = "montant" | "%" | "jours" | "mois" | "minutes" | "points" | "essais" | "fois";
+type Unite = "montant" | "%" | "jours" | "mains" | "mois" | "minutes" | "points" | "essais" | "fois";
 interface LibelleParametre {
   cle: string;
   titre: string;
@@ -97,6 +97,15 @@ export const GROUPES_PARAMETRES: { titre: string; parametres: LibelleParametre[]
     parametres: [
       { cle: "plafond_retrait_sans_kyc", titre: "Plafond sans vérification", aide: "Total des retraits (cotisation et projets) permis sur la durée ci-dessous à un membre dont l'identité n'est pas vérifiée.", unite: "montant" },
       { cle: "duree_plafond_retrait_sans_kyc_jours", titre: "Durée du plafond", aide: "Les retraits plus anciens ne comptent plus.", unite: "jours" },
+    ],
+  },
+  {
+    titre: "Tontine de groupe",
+    parametres: [
+      { cle: "groupe_tailles", titre: "Tailles permises", aide: "Nombre de mains d'un groupe. Les groupes existants ne changent pas.", unite: "mains" },
+      { cle: "groupe_cotisation_minimale", titre: "Cotisation minimale", aide: "Par main et par tour.", unite: "montant" },
+      { cle: "groupe_cagnotte_maximale", titre: "Cagnotte maximale", aide: "Somme versée à un tour. FedaPay limite un versement à 1 000 000.", unite: "montant" },
+      { cle: "groupe_part_mains_par_personne", titre: "Part maximale par personne", aide: "Part des mains d'un groupe qu'une même personne peut prendre.", unite: "%" },
     ],
   },
   {

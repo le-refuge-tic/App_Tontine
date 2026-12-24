@@ -26,8 +26,13 @@ import { AcceptationDocument } from '../documents-legaux/entities/acceptation-do
 import { ScoreFiabilite } from '../score/entities/score-fiabilite.entity';
 import { DossierKyc } from '../kyc/entities/dossier-kyc.entity';
 import { PieceKyc } from '../kyc/entities/piece-kyc.entity';
+import { Groupe } from '../groupe/entities/groupe.entity';
+import { AdhesionGroupe } from '../groupe/entities/adhesion-groupe.entity';
+import { MainGroupe } from '../groupe/entities/main-groupe.entity';
+import { TourGroupe } from '../groupe/entities/tour-groupe.entity';
+import { EcheanceGroupe } from '../groupe/entities/echeance-groupe.entity';
 
-/** Liste centralisée des 25 entités du projet (22 métier + 3 techniques). */
+/** Liste centralisée des 30 entités du projet (27 métier + 3 techniques). */
 export const entities = [
   Membre,
   Souscription,
@@ -54,6 +59,11 @@ export const entities = [
   ScoreFiabilite,
   DossierKyc,
   PieceKyc,
+  Groupe,
+  AdhesionGroupe,
+  MainGroupe,
+  TourGroupe,
+  EcheanceGroupe,
 ];
 
 /**

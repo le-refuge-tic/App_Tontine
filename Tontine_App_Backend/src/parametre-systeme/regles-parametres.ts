@@ -5,10 +5,14 @@ import { BadRequestException } from '@nestjs/common';
  * paramètre accepte tout texte non vide.
  *   - `entier`     : nombre entier entre `min` et `max` (ex. mise minimale) ;
  *   - `pourcentage`: nombre de 0 à 100, deux décimales au plus, point comme
- *                    séparateur (ex. « 2.75 » pour 2,75 %).
+ *                    séparateur (ex. « 2.75 » pour 2,75 %) ;
+ *   - `liste_entiers` : nombres entiers entre `min` et `max`, séparés par des
+ *                    virgules, triés et sans doublon (ex. « 2,5,10 »).
  */
 export type RegleParametre =
-  { nature: 'entier'; min: number; max: number } | { nature: 'pourcentage' };
+  | { nature: 'entier'; min: number; max: number }
+  | { nature: 'liste_entiers'; min: number; max: number }
+  | { nature: 'pourcentage' };
 
 const POURCENTAGE: RegleParametre = { nature: 'pourcentage' };
 
@@ -46,6 +50,11 @@ export const REGLES_PARAMETRES: Readonly<Record<string, RegleParametre>> = {
   // KYC : retraits sans identité vérifiée (cumul sur la durée, devise du pays)
   plafond_retrait_sans_kyc: { nature: 'entier', min: 0, max: 100_000_000 },
   duree_plafond_retrait_sans_kyc_jours: { nature: 'entier', min: 1, max: 365 },
+  // Tontine de groupe (lus à la création : un groupe existant garde ses règles)
+  groupe_tailles: { nature: 'liste_entiers', min: 2, max: 50 },
+  groupe_cotisation_minimale: { nature: 'entier', min: 1, max: 10_000_000 },
+  groupe_cagnotte_maximale: { nature: 'entier', min: 1, max: 100_000_000 },
+  groupe_part_mains_par_personne: POURCENTAGE,
   // Prêts
   mois_regularite_pret: { nature: 'entier', min: 0, max: 120 },
   multiplicateur_pret: { nature: 'entier', min: 1, max: 100 },
@@ -95,6 +104,18 @@ export function normaliserValeurParametre(cle: string, valeur: string): string {
       );
     }
     return String(n);
+  }
+
+  if (regle.nature === 'liste_entiers') {
+    const nombres = texte
+      .split(',')
+      .map((n) => (/^\s*\d+\s*$/.test(n) ? Number(n) : NaN));
+    if (nombres.some((n) => !(n >= regle.min && n <= regle.max))) {
+      throw new BadRequestException(
+        `« ${cle} » doit être une liste de nombres entiers entre ${regle.min} et ${regle.max}, séparés par des virgules (reçu : « ${valeur} »).`,
+      );
+    }
+    return [...new Set(nombres)].sort((a, b) => a - b).join(',');
   }
 
   if (texte.includes(',')) {

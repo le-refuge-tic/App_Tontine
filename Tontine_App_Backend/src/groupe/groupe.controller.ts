@@ -1,0 +1,157 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
+import { Membre } from '../membre/entities/membre.entity';
+import {
+  CodeInvitationDto,
+  CreerGroupeDto,
+  LancerGroupeDto,
+  OrdreGroupeDto,
+  RejoindreGroupeDto,
+} from './dto/groupe.dto';
+import { GroupeService } from './groupe.service';
+
+@ApiTags('groupes')
+@ApiBearerAuth()
+@Controller('groupes')
+export class GroupeController {
+  constructor(private readonly groupeService: GroupeService) {}
+
+  @ApiOperation({
+    summary: 'Tailles, limites et règles à accepter pour un groupe.',
+  })
+  @Get('regles')
+  regles() {
+    return this.groupeService.regles();
+  }
+
+  @ApiOperation({ summary: 'Mes groupes, du plus récent au plus ancien.' })
+  @Get()
+  lister(@UtilisateurCourant() courant: Membre) {
+    return this.groupeService.lister(courant.id);
+  }
+
+  @ApiOperation({ summary: 'Créer un groupe et y prendre une ou des mains.' })
+  @Post()
+  creer(@Body() dto: CreerGroupeDto, @UtilisateurCourant() courant: Membre) {
+    return this.groupeService.creer(courant.id, dto);
+  }
+
+  @ApiOperation({
+    summary: "Voir un groupe avec son code d'invitation, avant d'entrer.",
+  })
+  @Post('invitation')
+  @HttpCode(HttpStatus.OK)
+  invitation(
+    @Body() dto: CodeInvitationDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.invitation(courant.id, dto.code);
+  }
+
+  @ApiOperation({
+    summary: "Entrer dans un groupe avec son code d'invitation.",
+  })
+  @Post('rejoindre')
+  @HttpCode(HttpStatus.OK)
+  rejoindre(
+    @Body() dto: RejoindreGroupeDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.rejoindre(courant.id, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Détail de mon groupe. 404 si je n’en fais pas partie.',
+  })
+  @Get(':id')
+  detail(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.detail(id, courant.id);
+  }
+
+  @ApiOperation({ summary: 'Sortir d’un groupe pas encore lancé.' })
+  @Post(':id/quitter')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  quitter(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ): Promise<void> {
+    return this.groupeService.quitter(id, courant.id);
+  }
+
+  @ApiOperation({
+    summary: 'Retirer un membre d’un groupe pas encore lancé (créateur).',
+  })
+  @Delete(':id/membres/:membreId')
+  @HttpCode(HttpStatus.OK)
+  retirerMembre(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('membreId', ParseIntPipe) membreId: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.retirerMembre(id, courant.id, membreId);
+  }
+
+  @ApiOperation({
+    summary: 'Proposer l’ordre des tours (créateur, groupe complet).',
+  })
+  @Patch(':id/ordre')
+  proposerOrdre(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: OrdreGroupeDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.proposerOrdre(id, courant.id, dto.ordre);
+  }
+
+  @ApiOperation({
+    summary:
+      'Accepter l’ordre proposé. Envoyer l’ordre vu à l’écran : 409 s’il a changé.',
+  })
+  @Post(':id/accepter-ordre')
+  @HttpCode(HttpStatus.OK)
+  accepterOrdre(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: OrdreGroupeDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.accepterOrdre(id, courant.id, dto.ordre);
+  }
+
+  @ApiOperation({
+    summary: 'Lancer le groupe : ordre et calendrier figés (créateur).',
+  })
+  @Post(':id/lancer')
+  @HttpCode(HttpStatus.OK)
+  lancer(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: LancerGroupeDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.lancer(id, courant.id, dto.dateDepart);
+  }
+
+  @ApiOperation({ summary: 'Annuler un groupe pas encore lancé (créateur).' })
+  @Post(':id/annuler')
+  @HttpCode(HttpStatus.OK)
+  annuler(
+    @Param('id', ParseIntPipe) id: number,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.groupeService.annuler(id, courant.id);
+  }
+}

@@ -57,6 +57,23 @@ describe('normaliserValeurParametre', () => {
     });
   });
 
+  describe('liste_entiers (groupe_tailles)', () => {
+    it('trie, enlève les espaces et les doublons', () => {
+      expect(normaliserValeurParametre('groupe_tailles', '10, 2,5,2')).toBe(
+        '2,5,10',
+      );
+    });
+
+    it.each(['', '1,5', '5,', '5;10', '51', '2.5'])(
+      'refuse « %s »',
+      (valeur) => {
+        expect(() =>
+          normaliserValeurParametre('groupe_tailles', valeur),
+        ).toThrow(BadRequestException);
+      },
+    );
+  });
+
   it('paramètre sans règle : texte non vide', () => {
     expect(normaliserValeurParametre('nouveau_texte', ' bonjour ')).toBe(
       'bonjour',

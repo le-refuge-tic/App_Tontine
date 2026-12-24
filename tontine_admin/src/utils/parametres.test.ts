@@ -26,6 +26,12 @@ describe("paramètres", () => {
     expect(lireSaisie("1 000", regle)).toBe("1000");
     for (const faux of ["", "0", "10001", "5,5"]) expect(lireSaisie(faux, regle)).toBeNull();
   });
+  it("saisie d'une liste : triée et sans doublon, nombre hors limites refusé", () => {
+    const regle = { nature: "liste_entiers", min: 2, max: 50 } as const;
+    expect(lireSaisie("10, 2,5,2", regle)).toBe("2,5,10");
+    expect(formaterValeur("2,5,10", "mains", "FCFA").replace(/\s/g, " ")).toBe("2, 5, 10 mains");
+    for (const faux of ["", "1,5", "5,", "5;10"]) expect(lireSaisie(faux, regle)).toBeNull();
+  });
   it("valeur avec son unité", () => {
     expect(formaterValeur("2.75", "%", "FCFA").replace(/\s/g, " ")).toBe("2,75 %");
     expect(formaterValeur("1000", "montant", "FCFA").replace(/\s/g, " ")).toBe("1 000 FCFA");

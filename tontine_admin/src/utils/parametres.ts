@@ -41,13 +41,16 @@ export function grouperParametres(
 /** « 2.75 » et « % » → « 2,75 % ». */
 export function formaterValeur(valeur: string, unite: string, symbole: string): string {
   if (unite === "montant") return formaterMontant(Number(valeur), symbole);
-  const texte = unite === "%" ? valeur.replace(".", ",") : valeur;
+  const texte = unite === "%" ? valeur.replace(".", ",") : valeur.replaceAll(",", ", ");
   const singulier = valeur === "1" && !["mois", "fois"].includes(unite);
   return `${texte}\u00a0${singulier ? unite.replace(/s$/, "") : unite}`.trim();
 }
 
 export function aideSaisie(regle: RegleParametre | null): string {
   if (!regle) return "Texte de 255 caractères au plus.";
+  if (regle.nature === "liste_entiers") {
+    return `Nombres entiers entre ${regle.min} et ${regle.max}, séparés par des virgules.`;
+  }
   return regle.nature === "pourcentage"
     ? "Entre 0 et 100, avec deux décimales au plus."
     : `Nombre entier entre ${formaterNombre(regle.min)} et ${formaterNombre(regle.max)}.`;
@@ -63,6 +66,12 @@ export function lireSaisie(saisie: string, regle: RegleParametre | null): string
   if (regle.nature === "pourcentage") {
     const nombre = texte.replace(",", ".");
     return /^\d+(\.\d{1,2})?$/.test(nombre) && Number(nombre) <= 100 ? String(Number(nombre)) : null;
+  }
+  if (regle.nature === "liste_entiers") {
+    const nombres = texte.split(",").map((n) => (/^\s*\d+\s*$/.test(n) ? Number(n) : NaN));
+    return nombres.every((n) => n >= regle.min && n <= regle.max)
+      ? [...new Set(nombres)].sort((a, b) => a - b).join(",")
+      : null;
   }
   const entier = texte.replace(/\s/g, "");
   return /^\d+$/.test(entier) && Number(entier) >= regle.min && Number(entier) <= regle.max

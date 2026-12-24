@@ -163,7 +163,10 @@ export interface LigneRevenu {
   membre: Pick<Membre, "id" | "nom" | "codePays">;
 }
 
-export type RegleParametre = { nature: "entier"; min: number; max: number } | { nature: "pourcentage" };
+export type RegleParametre =
+  | { nature: "entier"; min: number; max: number }
+  | { nature: "liste_entiers"; min: number; max: number }
+  | { nature: "pourcentage" };
 
 export interface Parametre {
   cle: string;

@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   EntityManager,
+  IsNull,
   ObjectLiteral,
   Repository,
   SelectQueryBuilder,
@@ -31,6 +32,8 @@ import {
 } from '../common/enums';
 import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
 import { EtatKyc, lireEtatKyc } from '../kyc/etat-kyc.util';
+import { AdhesionGroupe } from '../groupe/entities/adhesion-groupe.entity';
+import { StatutGroupe } from '../groupe/entities/groupe.entity';
 import {
   ChangerStatutMembreDto,
   PageResultat,
@@ -438,6 +441,11 @@ export class AdminService {
       await manager
         .getRepository(Membre)
         .update(membreId, { statut: dto.statut });
+      // Après la mise à jour, qui verrouille le membre : un groupe lancé au
+      // même moment est alors forcément visible.
+      if (dto.statut === StatutMembre.CLOTURE) {
+        await this.refuserSiGroupeLance(manager, membreId);
+      }
       await this.journaliser(
         manager,
         adminId,
@@ -528,6 +536,23 @@ export class AdminService {
     if (enAttente > 0) {
       throw new UnprocessableEntityException(
         'Clôture impossible : une transaction est encore en attente.',
+      );
+    }
+  }
+
+  /** Un groupe lancé compte sur ses membres jusqu'au dernier tour. */
+  private async refuserSiGroupeLance(
+    manager: EntityManager,
+    membreId: number,
+  ): Promise<void> {
+    const engage = await manager.getRepository(AdhesionGroupe).existsBy({
+      membre: { id: membreId },
+      quitteLe: IsNull(),
+      groupe: { statut: StatutGroupe.LANCE },
+    });
+    if (engage) {
+      throw new UnprocessableEntityException(
+        'Clôture impossible : le membre fait partie d’une tontine de groupe lancée.',
       );
     }
   }

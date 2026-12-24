@@ -49,6 +49,7 @@ describe('AdminService', () => {
   let cible: Membre | null;
   let portefeuille: Partial<Portefeuille> | null;
   let transactionsEnAttente: number;
+  let dansGroupeLance: boolean;
   let membreUpdate: jest.Mock;
   let journal: ActionAdmin[];
   let revoquerTous: jest.Mock;
@@ -57,6 +58,7 @@ describe('AdminService', () => {
     cible = fabriqueMembre();
     portefeuille = { soldeCotisation: 0, soldeEpargne: 0, soldeBloque: 0 };
     transactionsEnAttente = 0;
+    dansGroupeLance = false;
     membreUpdate = jest.fn().mockResolvedValue(undefined);
     journal = [];
     revoquerTous = jest.fn().mockResolvedValue(undefined);
@@ -92,6 +94,8 @@ describe('AdminService', () => {
                 getCount: () => Promise.resolve(transactionsEnAttente),
               }),
             };
+          case 'AdhesionGroupe':
+            return { existsBy: () => Promise.resolve(dansGroupeLance) };
           default:
             return {};
         }
@@ -232,6 +236,15 @@ describe('AdminService', () => {
     await expect(
       service.changerStatut(ADMIN_ID, 7, { statut: StatutMembre.CLOTURE }),
     ).rejects.toThrow(UnprocessableEntityException);
+  });
+
+  it('clôture : refusée si le membre est dans un groupe lancé', async () => {
+    dansGroupeLance = true;
+    await expect(
+      service.changerStatut(ADMIN_ID, 7, { statut: StatutMembre.CLOTURE }),
+    ).rejects.toThrow(/tontine de groupe/);
+    expect(journal).toHaveLength(0);
+    expect(revoquerTous).not.toHaveBeenCalled();
   });
 
   it('un compte clôturé ne change plus de statut', async () => {

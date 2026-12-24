@@ -105,7 +105,7 @@ function Modifier({
           id="valeur"
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
-          inputMode={p.regle ? (pourcentage ? "decimal" : "numeric") : undefined}
+          inputMode={p.regle?.nature === "entier" ? "numeric" : pourcentage ? "decimal" : undefined}
           autoComplete="off"
           autoFocus
           aria-describedby="aide-valeur"
