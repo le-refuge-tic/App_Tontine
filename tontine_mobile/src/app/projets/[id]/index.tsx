@@ -106,7 +106,7 @@ export default function DetailProjet() {
           <View style={styles.rangeeStatut}>
             <Pastille libelle={libelleStatutProjet(e.statut)} couleur={couleurStatutProjet(e.statut)} />
             {objectifAtteint ? (
-              <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.succes} fond={theme.couleurs.succesClair} />
+              <Pastille icone="trophy" libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.succes} fond={theme.couleurs.succesClair} />
             ) : null}
           </View>
 

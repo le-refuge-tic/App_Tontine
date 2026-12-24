@@ -38,7 +38,7 @@ export const LIB_PROGRESSION = "Progression";
 export const LIB_OBJECTIF_COURT = "Objectif";
 export const LIB_MONTANT_EPARGNE = "Montant épargné";
 export const LIB_RESTE_A_ATTEINDRE = "Reste à atteindre";
-export const LIB_OBJECTIF_ATTEINT_BADGE = "Objectif atteint ✓";
+export const LIB_OBJECTIF_ATTEINT_BADGE = "Objectif atteint";
 
 export const LIB_APERCU_TITRE = "Aperçu du retrait";
 export const LIB_APERCU_MENTION = "Estimation, peut évoluer.";

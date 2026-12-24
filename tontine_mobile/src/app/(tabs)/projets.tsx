@@ -126,7 +126,7 @@ function CarteProjet({ epargne }: { epargne: EpargneVue }) {
       <View style={styles.pastilles}>
         <Pastille libelle={libelleStatutProjet(epargne.statut)} couleur={couleurStatutProjet(epargne.statut)} />
         {objectifAtteint ? (
-          <Pastille libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.succes} fond={theme.couleurs.succesClair} />
+          <Pastille icone="trophy" libelle={LIB_OBJECTIF_ATTEINT_BADGE} couleur={theme.couleurs.succes} fond={theme.couleurs.succesClair} />
         ) : null}
       </View>
 
