@@ -15,6 +15,7 @@
 - Vérifications : `npm test` → 34 suites, **570 passés** ; `test:integrite` → **38 passés** ; `eslint`, `tsc`
   → exit 0 ; mobile `tsc` et `lint` → exit 0. Rendu vu dans un aperçu web temporaire (données d'exemple),
   **pas sur téléphone**.
+- Ensuite (commité et poussé) : « Objectif atteint ✓ » des projets → icône trophée (`Pastille`, liste et détail).
 - ⚠️ Le serveur doit être déployé **avant** : avec l'ancien serveur, la carte de l'accueil ne s'affiche pas et
   « Mon score » montre une erreur. Les anciennes APK continuent de marcher avec le nouveau serveur.
 
