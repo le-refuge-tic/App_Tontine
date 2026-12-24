@@ -4,6 +4,32 @@
 
 ---
 
+## Session du 24/12/2026 (suite 2) — tontine de groupe, lot 1 (CODÉ, commité, poussé, migré sur Neon)
+
+- Plan et 4 points acceptés par Pédro. Règles et code : `CLAUDE.md`, « Tontine de groupe ».
+- Ajouté au plan : cagnotte maximale en paramètre ; règles des groupes acceptées avec leur version ;
+  nouvelle date au lancement seulement si la date prévue est passée ; départ à 60 jours au plus.
+- Site admin : groupe de paramètres « Tontine de groupe », saisie d'une liste de nombres.
+- Vérifications : `npm test` → 35 suites, **590 passés** ; `test:integrite` → 5 suites, **50 passés** ;
+  `eslint`, `tsc` → exit 0 ; site admin `npm test` → **20 passés**, `lint`, `tsc` → exit 0. Migration
+  lancée, annulée, relancée sur une base jetable ; routes HTTP essayées sur un serveur temporaire.
+- Migration lancée sur Neon, puis commit et push à la demande de Pédro.
+- Réponses de Pédro pour le lot 2 (commission 2,75 %, dettes déduites, versement à la date prévue) : `CLAUDE.md`.
+- À faire : plan du lot 2 (argent) à présenter.
+
+---
+
+## Session du 24/12/2026 (suite) — tontine de groupe : étude (commitée avec le lot 1)
+
+- Pédro a fait ses tests : « c'est bon pour le moment » (sans détail par test).
+- Priorité choisie par Pédro : tontine de groupe. Étude, règles proposées, tables, lots et questions pour
+  M. Roland : `ETUDE_TONTINE_GROUPE.md`. Point décisif : qui paie quand un membre reçoit puis ne paie plus.
+- Règles données ensuite par Pédro : section 0 de l'étude. Plan du lot 1 (serveur, sans argent) présenté, accord attendu.
+- Pas vérifié : texte de la BCEAO (inaccessible), conditions de Money Fellows (résumé de recherche seulement).
+- Départ : `npm test` → 34 suites, 570 passés ; `eslint`, `tsc` et mobile `tsc`, `lint` → exit 0.
+
+---
+
 ## Session du 24/12/2026 — « Mon score », refonte ludique (CODÉ, commité et poussé)
 
 - Demande de Pédro, d'après les captures d'une application concurrente : score plus ludique et plus visible,

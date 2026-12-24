@@ -294,8 +294,8 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
    → **CODÉ**, cycle en cours seulement.
 8. **Score de fiabilité** des membres (règles à définir). → **CODÉ**, affichage
    seulement.
-9. **Tontine de groupe** (5, 10 ou 15 « mains » par groupe, une personne peut
-   avoir plusieurs mains). → **PAS CODÉ**, règles de M. Roland attendues.
+9. **Tontine de groupe** (« mains », une personne peut en avoir plusieurs). → **Lot 1 CODÉ**
+   le 24/12 (serveur, sans argent) : section « Tontine de groupe ». Lots 2 à 4 **PAS CODÉS**.
 10. **Épargne obligatoire** (détails à venir de M. Roland). → **PAS CODÉ**.
 11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
    comptes et fiche détaillée (score, transactions, groupes), historique complet des
@@ -546,6 +546,28 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   « ROUTE_NAMES_CHANGED was not handled by any navigator » (développement seulement).
 - Détail et points ouverts : `PASSATION.md`, session du 21/12/2026.
 
+### Tontine de groupe — LOT 1 CODÉ le 24/12/2026 (serveur, sans argent), commité, poussé et migré sur Neon
+- Étude et découpage : `ETUDE_TONTINE_GROUPE.md` (la section 0 = décisions de Pédro).
+- **Règles (Pédro, 24/12)** : taille = nombre de **mains** (pas de personnes), dans une liste du
+  système ; entrée par **code d'invitation** seulement ; au plus la moitié des mains par personne ;
+  KYC **pas exigé** pour entrer (le plafond de retrait s'appliquera à la cagnotte) ; **impayé =
+  affaire du groupe** : ni caution, ni réserve, ni avance de l'app, cagnotte = argent réellement reçu.
+- Ordre : `tirage` (serveur, au lancement) ou `choisi` (rangé par le créateur, **accepté par chaque
+  membre**). Toute entrée, sortie ou nouvel ordre efface les accords.
+- Avant le lancement : sortir, retirer un membre, annuler. Après : tout est figé, et un membre du
+  groupe ne peut plus être clôturé (`refuserSiGroupeLance`, **après** l'UPDATE du statut : ne pas inverser).
+- Code : `src/groupe/` (`calcul-groupe.ts` pur, `regles-groupe.ts` = règles acceptées, brouillon :
+  changer le texte = augmenter `version`). Toute modification passe par `verrouillerEnFormation`
+  (verrou de la ligne `groupes`). Sortie = `quitte_le`, jamais de suppression. Un groupe = un pays.
+- Paramètres (copiés dans le groupe à la création) : `groupe_tailles` (2,5,10,15 ; nouvelle règle
+  `liste_entiers`), `groupe_cotisation_minimale` (500), `groupe_cagnotte_maximale` (1000000, limite
+  d'un payout FedaPay), `groupe_part_mains_par_personne` (50). Départ dans 60 jours au plus.
+- Migration `1797200000000-TontineGroupe` : **exécutée sur Neon le 24/12**.
+- **Lot 2 (argent), décidé par Pédro (24/12)** : commission **2,75 %** de la cagnotte (à mettre en paramètre) ;
+  un membre en retard quand son tour arrive : ce qu'il doit est **déduit de sa cagnotte** et donné aux membres
+  qu'il n'a pas payés. Cagnotte versée **à la date prévue** avec l'argent reçu ;
+  un versement en retard va au même bénéficiaire. **À décider** : membre suspendu après le lancement. Notifications de groupe : pas codées.
+
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
   rappels d'un cycle attendent le premier passage (hh:05) serveur réveillé.
@@ -587,8 +609,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **570 tests**, 34 suites (`npm test`, 24/12/2026, « Mon score »)
-  + **38 tests d'intégrité**, 4 suites (`npm run test:integrite`, 24/12 dans le Codespace).
+- Dernier compte : **590 tests**, 35 suites (`npm test`, 24/12/2026, tontine de groupe)
+  + **50 tests d'intégrité**, 5 suites (`npm run test:integrite`, 24/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -605,6 +627,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   **pour la commande seulement** (`.env` inchangé). 23 migrations, admin et membre test recréés ;
   `penalite_retrait_cotisation` revenue à **5** → remise à 0 par Pédro (22/12).
   Puis `1797100000000-PenaliteRetraitCotisationZero` **exécutée sur Neon le 22/12**.
+  Puis `1797200000000-TontineGroupe` **exécutée sur Neon le 24/12**.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
