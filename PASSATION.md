@@ -15,7 +15,25 @@
   lancée, annulée, relancée sur une base jetable ; routes HTTP essayées sur un serveur temporaire.
 - Migration lancée sur Neon, puis commit et push à la demande de Pédro.
 - Réponses de Pédro pour le lot 2 (commission 2,75 %, dettes déduites, versement à la date prévue) : `CLAUDE.md`.
-- À faire : plan du lot 2 (argent) à présenter.
+- Render déployé et vérifié (`/groupes` → 401) ; Vercel pas vérifié.
+- **Reprise : le lot 2 n'est pas commencé.** Pédro a mis en pause après la présentation du plan (24/12). Il faut
+  d'abord son accord sur le plan et sur 3 points (propositions de l'architecte) :
+  1. payer des tours en avance : autorisé, argent gardé jusqu'à la date du tour ;
+  2. argent reçu en retard par un membre qui a des dettes : il paie d'abord ses dettes ;
+  3. frais FedaPay (versements et retraits) : à la charge du membre, comme ailleurs.
+- Routes prévues : `POST /groupes/:id/versements`, `GET /groupes/:id/apercu-retrait`, `POST /groupes/:id/retraits`.
+  Aussi : solde de groupe et commission côté admin, notifications (rappel 2 jours avant, retard, cagnotte reçue).
+  Retrait testable avec le faux FedaPay seulement, tant que l'erreur 403 des payouts n'est pas réglée.
+- **Plan du lot 2** (cagnotte − 2,75 % − dettes = solde de groupe du bénéficiaire). Choix techniques :
+  - colonnes : `echeances_groupe.montant_paye` (dette déduite en partie possible), `tours_groupe` (statut, clôture),
+    `groupes.taux_commission` (copié à la création), `transactions` et `ecritures_comptables`.`groupe_id`,
+    `portefeuilles.solde_groupe` ; statut de groupe `termine` ; règles des groupes en version 2 ;
+  - tour clôturé le jour prévu dès que tout est payé, sinon à la fin de ce jour ; par la tâche horaire, un paiement
+    confirmé ou l'ouverture du groupe (Render endormi) ; une seule fois, sous le verrou du groupe ;
+  - toute somme de cagnotte qui arrive à un membre en retard paie d'abord ses dettes, la plus ancienne en premier ;
+  - paiement arrivé pour une échéance déjà réglée (dette déduite entre-temps) : rendu dans le solde du payeur, sans commission ;
+  - retrait par groupe, code de retrait et plafond KYC comme ailleurs. `epargne_id IS NULL` ne suffit plus pour
+    reconnaître une cotisation : ajouter `groupe_id IS NULL` (`portefeuille.service.ts`, `retrait.service.ts`, `score.service.ts`).
 
 ---
 

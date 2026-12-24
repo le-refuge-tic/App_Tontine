@@ -88,7 +88,8 @@ touche pas un groupe en cours.
   de groupe. Ne pas réutiliser `COTISATION` ni `RETRAIT` : ils comptent dans `soldeCotisation` ;
 - nouveau `soldeGroupe` : la cagnotte y arrive, puis le membre la retire avec son code et son moyen de paiement. Un
   payout refusé ne bloque donc pas le tour ;
-- verrous toujours dans l'ordre transaction → portefeuille → groupe ; une cagnotte ne s'attribue qu'une fois ;
+- verrous dans l'ordre transaction → **groupe → portefeuilles** (par identifiant croissant ; corrigé le 24/12 :
+  une cagnotte touche plusieurs membres, l'ordre inverse pourrait bloquer) ; une cagnotte ne s'attribue qu'une fois ;
 - un dépôt payé en retard reste crédité une seule fois, comme aujourd'hui ;
 - plafond KYC, tableau de bord et revenus de l'admin à compléter avec ces nouveaux montants.
 

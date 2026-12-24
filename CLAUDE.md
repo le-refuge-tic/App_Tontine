@@ -566,7 +566,9 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - **Lot 2 (argent), décidé par Pédro (24/12)** : commission **2,75 %** de la cagnotte (à mettre en paramètre) ;
   un membre en retard quand son tour arrive : ce qu'il doit est **déduit de sa cagnotte** et donné aux membres
   qu'il n'a pas payés. Cagnotte versée **à la date prévue** avec l'argent reçu ;
-  un versement en retard va au même bénéficiaire. **À décider** : membre suspendu après le lancement. Notifications de groupe : pas codées.
+  un versement en retard va au même bénéficiaire. Membre **suspendu** après le lancement :
+  le groupe continue, ses dettes s'accumulent, sa cagnotte reste bloquée. Plan présenté, **pas commencé** : accord
+  de Pédro attendu sur le plan et 3 points (`PASSATION.md`, session du 24/12, suite 2). Notifications de groupe : pas codées.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
