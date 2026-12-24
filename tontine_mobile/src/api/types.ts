@@ -452,5 +452,16 @@ export interface ScoreFiabilite {
   /** 0 à 100, null si en construction ou indisponible. */
   score: number | null;
   niveau: NiveauScore;
-  criteres: { cle: CleCritereScore; points: number; maximum: number }[];
+  /** `aGagner` : points encore à gagner, ramenés sur 100. */
+  criteres: { cle: CleCritereScore; points: number; maximum: number; aGagner: number }[];
+  /** Score à partir duquel chaque niveau est atteint. */
+  seuils: { correct: number; fiable: number; tresFiable: number };
+  /** Null au niveau le plus haut, ou sans score. */
+  prochainNiveau: { niveau: NiveauScore; pointsManquants: number } | null;
+  /** Jours payés d'affilée jusqu'à aujourd'hui. */
+  serieJours: number;
+  /** Score si le cycle (en cours ou prochain) est entièrement payé. */
+  scorePossible: number | null;
+  /** Cycle du membre : décide de l'action proposée. */
+  etatCycle: "aucun" | "a_venir" | "a_payer" | "boucle";
 }

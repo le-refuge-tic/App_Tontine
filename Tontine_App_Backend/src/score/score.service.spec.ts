@@ -94,6 +94,58 @@ describe('ScoreService', () => {
     await expect(service.scoreActuel(7)).rejects.toThrow('introuvable');
   });
 
+  describe('score du membre avec progression', () => {
+    /** Réponse selon la requête : les lectures partent en parallèle. */
+    function brancherProgression(
+      cycles: { statut: string; boucle: boolean }[],
+    ) {
+      membreRepo.query.mockImplementation((sql: string) => {
+        if (sql.includes('bool_or')) {
+          return Promise.resolve([{ date: '2000-01-01', paye: true }]);
+        }
+        if (sql.includes("'a_venir'")) return Promise.resolve(cycles);
+        if (sql.includes('AS dus')) {
+          return Promise.resolve([{ dus: '31', payes: '31', boucle: true }]);
+        }
+        if (sql.includes('AS total')) return Promise.resolve([{ total: '0' }]);
+        return Promise.resolve([{ atteint: true }]);
+      });
+    }
+
+    afterEach(() => membreRepo.query.mockReset());
+
+    it.each([
+      [[], 'aucun'],
+      [[{ statut: 'en_cours', boucle: false }], 'a_payer'],
+      [[{ statut: 'en_cours', boucle: true }], 'boucle'],
+      [[{ statut: 'a_venir', boucle: false }], 'a_venir'],
+      [
+        [
+          { statut: 'a_venir', boucle: false },
+          { statut: 'en_cours', boucle: false },
+        ],
+        'a_payer',
+      ],
+      [
+        [
+          { statut: 'en_cours', boucle: true },
+          { statut: 'a_venir', boucle: false },
+        ],
+        'a_venir',
+      ],
+    ])('cycles %j : état « %s »', async (cycles, attendu) => {
+      brancherProgression(cycles);
+      const r = await service.scoreMembre(7);
+      expect(r).toMatchObject({
+        score: 100,
+        niveau: 'tres_fiable',
+        serieJours: 0,
+        scorePossible: 100,
+        etatCycle: attendu,
+      });
+    });
+  });
+
   it('vue admin : score actuel + historique du plus ancien au plus récent', async () => {
     brancherDonnees([{ dus: '31', payes: '31', boucle: true }], 0, true);
     scoreRepo.find.mockResolvedValueOnce([

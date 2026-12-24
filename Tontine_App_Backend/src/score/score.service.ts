@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import { Membre } from '../membre/entities/membre.entity';
 import { ParametreSystemeService } from '../parametre-systeme/parametre-systeme.service';
 import { PaysService } from '../pays/pays.service';
-import { Role, StatutMembre } from '../common/enums';
+import { Role, StatutCycle, StatutMembre } from '../common/enums';
 import {
   dateLocaleISO,
   moisEntiersEntre,
@@ -18,10 +18,20 @@ import {
   type ParametresScore,
   type ResultatScore,
 } from './calcul-score';
+import {
+  calculerProgression,
+  calculerSerie,
+  type EtatCycleScore,
+  type JourSerie,
+  type ScoreMembre,
+} from './progression-score';
 import { ScoreFiabilite } from './entities/score-fiabilite.entity';
 
 /** Nombre maximum de jours d'historique renvoyés à l'admin. */
 const JOURS_HISTORIQUE_MAX = 180;
+
+/** Nombre maximum de dates lues pour la série de jours payés d'affilée. */
+const JOURS_SERIE_MAX = 400;
 
 /** Score actuel et historique d'un membre (vue admin). */
 export interface ScoreAdmin {
@@ -67,6 +77,23 @@ export class ScoreService {
     const periodeMois = await this.parametres.getNumber('score_periode_mois');
     const { donnees } = await this.lireDonnees(membreId, periodeMois);
     return calculerScore(donnees, parametres);
+  }
+
+  /** Score du membre connecté, avec sa progression (prochain niveau, série…). */
+  async scoreMembre(membreId: number): Promise<ScoreMembre> {
+    const parametres = await this.lireParametres();
+    const periodeMois = await this.parametres.getNumber('score_periode_mois');
+    const [{ donnees, aujourdhui }, jours, etatCycle] = await Promise.all([
+      this.lireDonnees(membreId, periodeMois),
+      this.lireJoursSerie(membreId),
+      this.lireEtatCycle(membreId),
+    ]);
+    return calculerProgression(
+      donnees,
+      parametres,
+      calculerSerie(jours, aujourdhui),
+      etatCycle,
+    );
   }
 
   /** Vue admin : score actuel et historique quotidien (le plus ancien d'abord). */
@@ -120,6 +147,49 @@ export class ScoreService {
       );
     }
     return membres.length;
+  }
+
+  /** Dernières dates de cotisation, tous cycles confondus, payées ou non. */
+  private lireJoursSerie(membreId: number): Promise<JourSerie[]> {
+    // Deux cycles peuvent avoir la même date (cycle fermé par un retrait, puis
+    // nouveau cycle le même jour) : la date est payée si l'un des deux l'est.
+    // Demain est inclus (fuseaux en avance sur le serveur) ; la date locale du
+    // membre est appliquée ensuite par `calculerSerie`.
+    return this.membreRepo.query<JourSerie[]>(
+      `SELECT to_char(j.date_prevue, 'YYYY-MM-DD') AS date,
+              bool_or(j.statut IN ('paye', 'rattrape')) AS paye
+         FROM jours_cotisation j
+         JOIN cycles c ON c.id = j.cycle_id
+         JOIN souscriptions s ON s.id = c.souscription_id
+        WHERE s.membre_id = $1 AND j.date_prevue <= CURRENT_DATE + 1
+        GROUP BY j.date_prevue
+        ORDER BY j.date_prevue DESC
+        LIMIT $2`,
+      [membreId, JOURS_SERIE_MAX],
+    );
+  }
+
+  /** Cycle en cours (à payer ou bouclé), sinon cycle à venir, sinon aucun. */
+  private async lireEtatCycle(membreId: number): Promise<EtatCycleScore> {
+    const cycles = await this.membreRepo.query<
+      { statut: string; boucle: boolean }[]
+    >(
+      `SELECT c.statut,
+              NOT EXISTS (
+                SELECT 1 FROM jours_cotisation j
+                 WHERE j.cycle_id = c.id AND j.statut NOT IN ('paye', 'rattrape')
+              ) AS boucle
+         FROM cycles c
+         JOIN souscriptions s ON s.id = c.souscription_id
+        WHERE s.membre_id = $1 AND c.statut IN ('en_cours', 'a_venir')`,
+      [membreId],
+    );
+    const enCours = cycles.find(
+      (c) => (c.statut as StatutCycle) === StatutCycle.EN_COURS,
+    );
+    if (enCours && !enCours.boucle) return 'a_payer';
+    if (cycles.length > (enCours ? 1 : 0)) return 'a_venir';
+    return enCours ? 'boucle' : 'aucun';
   }
 
   /** Lit en base les données du score d'un membre, sur la période donnée. */

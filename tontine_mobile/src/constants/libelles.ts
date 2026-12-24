@@ -469,36 +469,49 @@ export const LIB_RAPPEL_FIN_CYCLE_TITRE = "Ton cycle se termine bientôt";
 export const LIB_RAPPEL_FIN_CYCLE_TEXTE = (fin: string) =>
   `Ton cycle se termine le ${fin}. Veux-tu commencer un nouveau cycle ?`;
 
-// ── Score de fiabilité (profil) ──────────────────────────────────────────
-export const LIB_SCORE_TITRE = "Mon score de fiabilité";
+// ── Score de fiabilité (« Mon score ») ───────────────────────────────────
+const pluriel = (n: number, mot: string) => `${String(n).replace(".", ",")} ${mot}${n >= 2 ? "s" : ""}`;
+export const LIB_SCORE_TITRE = "Mon score";
 export const LIB_SCORE_SUR_100 = "/ 100";
 export const LIB_SCORE_ERREUR = "Impossible de charger ton score.";
-export const LIB_SCORE_EN_CONSTRUCTION_MSG =
-  "Ton score apparaîtra à la fin de ton premier cycle. Paie tes jours pour bien démarrer.";
 export const LIB_SCORE_INDISPONIBLE_MSG = "Le score n'est pas disponible pour ce compte.";
+/** Noms vus par le membre (le site admin garde les siens). */
 export const LIB_NIVEAUX_SCORE = {
-  en_construction: "Score en construction",
+  en_construction: "C'est parti",
   indisponible: "Indisponible",
-  a_construire: "À construire",
-  correct: "Correct",
+  a_construire: "En route",
+  correct: "Régulier",
   fiable: "Fiable",
-  tres_fiable: "Très fiable",
+  tres_fiable: "Champion",
 } as const;
-export const LIB_CRITERES_SCORE = {
-  regularite: "Régularité des paiements",
-  cycles_boucles: "Cycles bouclés",
-  retraits: "Retraits sans pénalité",
-  anciennete: "Ancienneté",
-  projets: "Projets réussis",
+export const LIB_SCORE_PROCHAIN_NIVEAU = (points: number, niveau: string) =>
+  `Plus que ${pluriel(points, "point")} pour «\u00A0${niveau}\u00A0»`;
+export const LIB_SCORE_NIVEAU_MAX = "Tu es au plus haut niveau. Bravo !";
+export const LIB_SCORE_VISE = (score: number) => `Boucle ton premier cycle et vise\u00A0${score}`;
+export const LIB_SCORE_NOUVEAU_NIVEAU = "Nouveau niveau !";
+export const LIB_SCORE_FELICITATIONS = (niveau: string) => `Bravo, tu passes «\u00A0${niveau}\u00A0»\u00A0!`;
+export const LIB_SCORE_SERIE = (jours: number) => (jours >= 2 ? "jours payés d'affilée" : "jour payé d'affilée");
+export const LIB_SCORE_SERIE_VIDE = "Paie aujourd'hui pour lancer ta série";
+export const LIB_SCORE_OBJECTIF = "points possibles si tu paies tout ce cycle";
+export const LIB_SCORE_OBJECTIF_PROCHAIN = "points possibles avec un nouveau cycle tout payé";
+export const LIB_SCORE_GAGNER = "Pour gagner des points";
+export const LIB_SCORE_ACQUIS = "Acquis";
+export const LIB_SCORE_JUSQU_A = (points: number) => `jusqu'à +${String(points).replace(".", ",")}`;
+export const LIB_SCORE_ACTIONS = {
+  regularite: { titre: "Paie tous tes jours", detail: "Chaque jour payé compte." },
+  cycles_boucles: { titre: "Boucle tes cycles", detail: "Un cycle bouclé, c'est 31 jours payés." },
+  retraits: { titre: "Garde ton argent jusqu'au bout", detail: "Un retrait avant la fin fait perdre des points pendant un temps." },
+  anciennete: { titre: "Reste avec nous", detail: "Tu gagnes un peu chaque mois." },
+  projets: { titre: "Réussis un projet", detail: "Atteins l'objectif d'un de tes projets." },
 } as const;
-export const LIB_CONSEILS_SCORE = {
-  regularite: "Paie chaque jour de ton cycle.",
-  cycles_boucles: "Paie tes 31 jours pour boucler ton cycle.",
-  retraits: "Évite de retirer avant d'avoir bouclé ton cycle.",
-  anciennete: "Ce point grandit chaque mois.",
-  projets: "Atteins l'objectif d'un projet.",
-} as const;
-export const LIB_POINTS_SUR = (points: string, maximum: number) => `${points} / ${maximum}`;
+export const LIB_SCORE_COMMENT = "Comment ça marche ?";
+export const LIB_SCORE_EXPLICATIONS = [
+  "Ton score va de 0 à 100. Il montre que l'on peut compter sur toi.",
+  "Il regarde tes derniers mois : un mauvais passage finit par s'effacer.",
+  "Tes paiements comptent dans le score quand le cycle se termine. Un jour en retard reste payable jusqu'à la fin du cycle.",
+] as const;
+export const LIB_SCORE_DES = (seuil: number) => (seuil > 0 ? `dès ${pluriel(seuil, "point")}` : "pour commencer");
+export const LIB_SCORE_JAUGE = (score: number) => `${score} sur 100`;
 
 // ── Vérification d'identité (KYC) ──────────────────────────────────────────
 export const LIB_KYC_TITRE = "Vérifier mon identité";

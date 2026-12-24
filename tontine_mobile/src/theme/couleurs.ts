@@ -58,6 +58,16 @@ export const couleurs = {
   /** Texte posé sur le gris d'un jour manqué. */
   texteManque: "#44526A",
 
+  /**
+   * Niveaux du score (écran « Mon score » et sa carte d'accueil seulement) :
+   * fonds des badges, toujours avec une icône `primaire`. Aucun orange.
+   */
+  niveauDepart: "#C9D6EA",
+  niveauEnRoute: "#8FE3B5",
+  niveauRegulier: "#FF9FB4",
+  niveauFiable: "#8CC8FF",
+  niveauChampion: "#FFD564",
+
   /** Blanc pur (texte et icônes sur fonds colorés). */
   blanc: "#FFFFFF",
   /** Texte secondaire posé sur un fond foncé. */

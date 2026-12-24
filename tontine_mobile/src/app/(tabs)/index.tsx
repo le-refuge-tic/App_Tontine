@@ -8,6 +8,7 @@ import { SoldeAccueil } from "@/components/SoldeAccueil";
 import { BandeauKyc } from "@/components/BandeauKyc";
 import { BarreEtatClaire } from "@/components/BarreEtatClaire";
 import { FondFonce } from "@/components/FondFonce";
+import { CarteScoreAccueil } from "@/components/CarteScoreAccueil";
 import { BarreRepartition } from "@/components/BarreRepartition";
 import { CarnetDuMois } from "@/components/CarnetDuMois";
 import { LigneOperation } from "@/components/LigneOperation";
@@ -55,6 +56,7 @@ import {
   useTableauDeBord,
   useCycleEnCours,
   useEcritures,
+  useMonScore,
   useNotifications,
   useProchainCycle,
 } from "@/hooks/useRequetes";
@@ -82,6 +84,8 @@ export default function Accueil() {
   const cycle = useCycleEnCours();
   const prochainCycle = useProchainCycle();
   const ecritures = useEcritures();
+  const estMembre = membre !== null && membre.role !== "admin";
+  const score = useMonScore(estMembre);
   useRappelsFinCycle();
   const horlogeReflet = useHorlogeReflet();
   const notifs = useNotifications();
@@ -109,6 +113,7 @@ export default function Accueil() {
       prochainCycle.refetch(),
       ecritures.refetch(),
       notifs.refetch(),
+      ...(estMembre ? [score.refetch()] : []),
     ]);
     setRafraichit(false);
   };
@@ -163,6 +168,8 @@ export default function Accueil() {
             />
           </Carte>
         ) : null}
+
+        {estMembre && score.data ? <CarteScoreAccueil score={score.data} /> : null}
 
         {cycle.isSuccess && prochainCycle.isSuccess ? (
           <CarteCycleSuivant cycle={cycle.data} prochain={prochainCycle.data} aujourdhui={aujourdhui} />

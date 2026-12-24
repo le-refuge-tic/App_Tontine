@@ -29,6 +29,14 @@ export const DUREE_CONSIGNE_CODE = 240;
 /** Pause après le dernier chiffre (ms) : laisse voir le dernier point se remplir. */
 export const PAUSE_CODE_COMPLET_MS = 350;
 
+/** « Mon score » : la barre avance jusqu'au score du membre. */
+export const AVANCEE_SCORE = { duration: 900, easing: DOUCE };
+/** Nouveau niveau : le badge apparaît en grandissant, sans dépasser sa taille. */
+export const ENTREE_BADGE_NIVEAU = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.4 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: DOUCE },
+}).duration(600);
+
 /** Enfoncement d'un bouton ou d'une carte au toucher (`withTiming`). */
 export const PRESSION = { duration: 110, easing: DOUCE };
 /** Retour à la taille normale au relâcher. */

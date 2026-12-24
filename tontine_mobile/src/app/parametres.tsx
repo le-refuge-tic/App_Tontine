@@ -7,7 +7,6 @@ import { ouvrirDocumentLegal } from "@/components/AcceptationConditions";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { Bouton } from "@/components/Bouton";
 import { Carte } from "@/components/Carte";
-import { CarteScoreFiabilite } from "@/components/CarteScoreFiabilite";
 import { Champ } from "@/components/Champ";
 import { ChoixDansListe } from "@/components/ChoixDansListe";
 import { DefinirCodeRetrait } from "@/components/DefinirCodeRetrait";
@@ -51,6 +50,7 @@ import {
   LIB_MOYENS_PREFERES_NOTE,
   LIB_MOYEN_PREFERE_DEPOT,
   LIB_MOYEN_PREFERE_RETRAIT,
+  LIB_NIVEAUX_SCORE,
   LIB_NOM_COMPLET,
   LIB_NOM_MODIFIE,
   LIB_NOUVEAU_MDP,
@@ -58,6 +58,7 @@ import {
   LIB_OUTILS_REVOIR_PRESENTATION,
   LIB_PARAMETRES,
   LIB_PAYS,
+  LIB_SCORE_TITRE,
   LIB_SECTION_AIDE,
   LIB_SECTION_COMPTE,
   LIB_SECTION_PREFERENCES,
@@ -69,7 +70,7 @@ import {
 } from "@/constants/libelles";
 import { useAuth } from "@/hooks/useAuth";
 import { useMoyenDepot, useMoyenRetrait } from "@/hooks/useMoyensPaiement";
-import { useChangerPassword, useDeconnecterAutresAppareils, useModifierNom } from "@/hooks/useRequetes";
+import { useChangerPassword, useDeconnecterAutresAppareils, useModifierNom, useMonScore } from "@/hooks/useRequetes";
 import { theme } from "@/theme";
 import { formaterMoisAnnee } from "@/utils/dates";
 import { hapticErreur, hapticSucces } from "@/utils/haptics";
@@ -83,6 +84,7 @@ export default function Parametres() {
   const { bottom } = useSafeAreaInsets();
   const { membre, seDeconnecter } = useAuth();
   const { afficher } = useToast();
+  const score = useMonScore(membre !== null && membre.role !== "admin");
   const autresAppareils = useDeconnecterAutresAppareils();
   const masquerSoldes = usePreference("masquerSoldes");
   const vibrations = usePreference("vibrations");
@@ -149,11 +151,16 @@ export default function Parametres() {
             )}
           </Carte>
 
-          {/* Score de fiabilité (membres seulement : l'admin le voit dans Swagger) */}
-          {membre && membre.role !== "admin" ? <CarteScoreFiabilite /> : null}
-
           {membre ? (
             <GroupeReglages titre={LIB_SECTION_COMPTE}>
+              {membre.role !== "admin" ? (
+                <LigneReglage
+                  icone="trophy-outline"
+                  libelle={LIB_SCORE_TITRE}
+                  valeur={score.data ? LIB_NIVEAUX_SCORE[score.data.niveau] : undefined}
+                  onPress={() => router.push("/mon-score")}
+                />
+              ) : null}
               <LigneReglage icone="person-outline" libelle={LIB_MODIFIER_MON_NOM} onPress={() => ouvrir("nom")} />
               <LigneReglage
                 icone="call-outline"

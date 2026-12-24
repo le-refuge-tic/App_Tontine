@@ -15,10 +15,10 @@ export class ScoreController {
   @Get('membres/moi/score')
   @ApiOperation({
     summary:
-      'Score de fiabilité actuel du membre connecté : score, niveau et détail par critère.',
+      'Score de fiabilité actuel du membre connecté : score, niveau, détail par critère et progression (prochain niveau, série de jours, score possible).',
   })
   monScore(@UtilisateurCourant() courant: Membre) {
-    return this.service.scoreActuel(courant.id);
+    return this.service.scoreMembre(courant.id);
   }
 
   @Get('admin/membres/:id/score')
