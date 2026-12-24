@@ -4,6 +4,22 @@
 
 ---
 
+## Session du 24/12/2026 — « Mon score », refonte ludique (CODÉ, commité et poussé)
+
+- Demande de Pédro, d'après les captures d'une application concurrente : score plus ludique et plus visible,
+  **sans changer notre calcul** (`calcul-score.ts` intact). Règles : `CLAUDE.md`, « Score de fiabilité ».
+- Serveur : `progression-score.ts` (+ tests), `ScoreService.scoreMembre`, nouveau
+  `test/score.integrite-spec.ts`. Aucune migration. Route admin inchangée.
+- Mobile : `app/mon-score.tsx`, `CarteScoreAccueil`, `BadgeNiveau`, `ParcoursNiveaux`,
+  `hooks/useNouveauNiveau.ts`, `utils/niveauxScore.ts` ; `CarteScoreFiabilite` supprimé.
+- Vérifications : `npm test` → 34 suites, **570 passés** ; `test:integrite` → **38 passés** ; `eslint`, `tsc`
+  → exit 0 ; mobile `tsc` et `lint` → exit 0. Rendu vu dans un aperçu web temporaire (données d'exemple),
+  **pas sur téléphone**.
+- ⚠️ Le serveur doit être déployé **avant** : avec l'ancien serveur, la carte de l'accueil ne s'affiche pas et
+  « Mon score » montre une erreur. Les anciennes APK continuent de marcher avec le nouveau serveur.
+
+---
+
 ## Session du 23/12/2026 (suite 6) — serveur plus rapide, étape 1 (CODÉ, commité et poussé)
 
 - Pédro trouve le serveur lent même réveillé. Mesures (avant) : `/health` ~0,17 s ; `/pays` (1 requête SQL)
@@ -13,7 +29,9 @@
   `PortefeuilleService.trouverMoi`, `AuthService.profil`, `ScoreService.lireDonnees`. Aucune migration ;
   dépôts et retraits : code inchangé, mais leurs taux viennent maintenant de la mémoire (60 s au plus).
 - Vérifications : `npm test` → 33 suites, 553 passés ; `test:integrite` → 34 passés ; `eslint`, `tsc` → exit 0.
-- Reste : remesurer après le déploiement ; étape 2 = Render à Francfort (`CLAUDE.md`, section 6).
+- **Remesuré le 24/12** (déployé) : `/pays` après 20 s de pause = **~0,36 s** (avant : ~1,25 s) ; `/health` ~0,2 s ;
+  réveil de Render : 34 s. Reste ~0,15 s par requête SQL (distance Oregon - Francfort).
+- Reste : étape 2 = Render à Francfort (`CLAUDE.md`, section 6).
 
 ---
 

@@ -368,8 +368,16 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 - Code : `src/score/` (`calcul-score.ts` pur, `ScoreService`,
   `GET /membres/moi/score`, `GET /admin/membres/:id/score` avec historique,
   tâche de nuit `30 1 * * *` → table `scores_fiabilite`, une ligne par membre
-  et par jour). Mobile : `CarteScoreFiabilite` dans les Paramètres (pas
-  pour l'admin), `useMonScore`, `api/score.ts`.
+  et par jour).
+- **« Mon score », refonte ludique (24/12/2026, accord de Pédro ; calcul INCHANGÉ)** :
+  `GET /membres/moi/score` (`scoreMembre`) ajoute la progression (`progression-score.ts`) : `seuils`,
+  `prochainNiveau`, `serieJours` (jours payés d'affilée ; aujourd'hui non payé ne la casse pas),
+  `scorePossible` (même calcul avec un cycle tout payé en plus), `etatCycle`, `aGagner` par critère.
+  Le mobile ne calcule rien. Écran `app/mon-score.tsx`, `CarteScoreAccueil` (sous la répartition),
+  ligne dans les Paramètres ; jamais pour l'admin. Noms vus par le membre : En route, Régulier, Fiable,
+  Champion (« C'est parti » sans score) ; site admin : anciens noms. Couleurs `niveau*` du thème :
+  réservées aux badges de niveau. Nouveau niveau fêté une fois (`useNouveauNiveau`, plus haut niveau vu
+  gardé sur le téléphone). Ne pas afficher « +1 par paiement » : le score ne bouge qu'en fin de cycle.
 
 ### Intégrité des dépôts et annulation — CODÉ (14/12/2026, commité `5741020`, migré sur Neon, déployé)
 Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
@@ -578,8 +586,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **553 tests**, 33 suites (`npm test`, 23/12/2026, vitesse du serveur)
-  + **34 tests d'intégrité**, 3 suites (`npm run test:integrite`, relancé le 23/12 dans le Codespace).
+- Dernier compte : **570 tests**, 34 suites (`npm test`, 24/12/2026, « Mon score »)
+  + **38 tests d'intégrité**, 4 suites (`npm run test:integrite`, 24/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
