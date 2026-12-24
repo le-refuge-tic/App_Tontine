@@ -112,6 +112,7 @@ Ne contient aucun secret : ne jamais y en ajouter.
   (pas de `withSpring` / `springify`).
   **Reflet de verre** (accueil seulement, 16/12/2026) : `RefletVerre` + `useHorlogeReflet`,
   zone du solde → Cotiser → Retirer → pause (1,5 s) ; toujours derrière le texte.
+  **Étoiles filantes** (24/12/2026) : `CielEtoile`, carte du score de l'accueil seulement, même horloge arrêtée hors écran.
 - En-tête avec flèche : toujours **fixe**, par `<Ecran entete={<BandeauRetour … />}>`
   (jamais dans le contenu qui défile).
 - **Clavier** (23/12/2026) : géré par `Ecran` pour toutes les pages qui défilent

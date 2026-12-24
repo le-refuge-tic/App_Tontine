@@ -16,6 +16,8 @@
   → exit 0 ; mobile `tsc` et `lint` → exit 0. Rendu vu dans un aperçu web temporaire (données d'exemple),
   **pas sur téléphone**.
 - Ensuite (commité et poussé) : « Objectif atteint ✓ » des projets → icône trophée (`Pastille`, liste et détail).
+- Carte du score de l'accueil (demandes de Pédro, commité et poussé) : moins haute (badge 36, phrase sur une ligne), fond
+  bleu nuit et étoiles filantes derrière le texte (`CielEtoile`, réglages dans `constants/animations.ts`). `tsc`, `lint` → exit 0.
 - ⚠️ Le serveur doit être déployé **avant** : avec l'ancien serveur, la carte de l'accueil ne s'affiche pas et
   « Mon score » montre une erreur. Les anciennes APK continuent de marcher avec le nouveau serveur.
 
