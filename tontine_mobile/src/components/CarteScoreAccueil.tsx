@@ -12,9 +12,12 @@ import {
 } from "@/constants/libelles";
 import { useNouveauNiveau } from "@/hooks/useNouveauNiveau";
 import { theme } from "@/theme";
+import { NIVEAUX_SCORE } from "@/utils/niveauxScore";
 import { BadgeNiveau } from "./BadgeNiveau";
 import { BarreProgression } from "./BarreProgression";
 import { Carte } from "./Carte";
+import { CielEtoile } from "./CielEtoile";
+import { FondFonce } from "./FondFonce";
 import { Icone } from "./Icone";
 
 /** Phrase d'encouragement : ce qu'il manque pour le niveau suivant. */
@@ -36,42 +39,66 @@ export function CarteScoreAccueil({ score }: { score: ScoreFiabilite }) {
 
   return (
     <Carte
+      sansPadding
       onPress={() => router.push("/mon-score")}
       accessibilityLabel={`${LIB_SCORE_TITRE} : ${niveau}. ${points}${phrase}`}
       style={styles.carte}
     >
-      <BadgeNiveau niveau={score.niveau} taille={48} />
-      <View style={styles.textes}>
-        <View style={styles.ligne}>
-          <Text style={[theme.typographie.titre3, styles.textePrimaire, styles.niveau]} numberOfLines={1}>
-            {niveau}
-          </Text>
+      <FondFonce style={styles.fond}>
+        <CielEtoile />
+        <BadgeNiveau niveau={score.niveau} taille={36} />
+        <View style={styles.textes}>
+          <View style={styles.ligne}>
+            <Text style={[theme.typographie.titre3, styles.blanc, styles.niveau]} numberOfLines={1}>
+              {niveau}
+            </Text>
+            {score.score !== null ? (
+              <Text style={[theme.typographie.montantPetit, styles.blanc]}>{score.score}</Text>
+            ) : null}
+          </View>
           {score.score !== null ? (
-            <Text style={[theme.typographie.montantPetit, styles.textePrimaire]}>{score.score}</Text>
+            <BarreProgression
+              valeur={score.score / 100}
+              hauteur={4}
+              couleurRemplissage={NIVEAUX_SCORE[score.niveau].couleur}
+              couleurFond={theme.couleurs.voileSurFonce}
+            />
           ) : null}
+          {/* Une seule ligne, pour garder la carte peu haute (petit écran : texte un peu réduit). */}
+          <Text
+            style={[
+              nouveau ? theme.typographie.badge : theme.typographie.legende,
+              nouveau ? styles.blanc : styles.surFonce,
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
+            {phrase}
+          </Text>
         </View>
-        {score.score !== null ? <BarreProgression valeur={score.score / 100} /> : null}
-        <Text style={[nouveau ? theme.typographie.badge : theme.typographie.legende, nouveau ? styles.textePrimaire : styles.texteSecondaire]}>
-          {phrase}
-        </Text>
-      </View>
-      <Icone nom="chevron-forward" taille={20} />
+        <Icone nom="chevron-forward" taille={18} couleur={theme.couleurs.texteSurFonce} />
+      </FondFonce>
     </Carte>
   );
 }
 
 const styles = StyleSheet.create({
+  // Le fond bleu nuit remplit la carte : pas de bordure claire autour.
   carte: {
+    borderWidth: 0,
+  },
+  fond: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
   textes: {
     flex: 1,
     minWidth: 0,
-    gap: 6,
+    gap: 4,
   },
   ligne: {
     flexDirection: "row",
@@ -81,10 +108,10 @@ const styles = StyleSheet.create({
   niveau: {
     flex: 1,
   },
-  textePrimaire: {
-    color: theme.couleurs.textePrimaire,
+  blanc: {
+    color: theme.couleurs.blanc,
   },
-  texteSecondaire: {
-    color: theme.couleurs.texteSecondaire,
+  surFonce: {
+    color: theme.couleurs.texteSurFonceFort,
   },
 });

@@ -31,6 +31,18 @@ export const PAUSE_CODE_COMPLET_MS = 350;
 
 /** « Mon score » : la barre avance jusqu'au score du membre. */
 export const AVANCEE_SCORE = { duration: 900, easing: DOUCE };
+/**
+ * Ciel de la carte du score (accueil) : étoiles filantes, en ms depuis le début
+ * du tour. `haut` : hauteur de départ, en part de la carte.
+ */
+export const CIEL_TOUR = 7000;
+export const ETOILES_FILANTES = [
+  { debut: 400, duree: 1500, haut: -0.35, taille: 9 },
+  { debut: 1500, duree: 1900, haut: 0.15, taille: 7 },
+  { debut: 2900, duree: 1400, haut: -0.7, taille: 8 },
+  { debut: 4000, duree: 1800, haut: -0.1, taille: 10 },
+  { debut: 4700, duree: 1500, haut: -0.55, taille: 6 },
+] as const;
 /** Nouveau niveau : le badge apparaît en grandissant, sans dépasser sa taille. */
 export const ENTREE_BADGE_NIVEAU = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.4 }] },
