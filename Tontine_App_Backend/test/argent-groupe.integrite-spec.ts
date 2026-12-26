@@ -431,6 +431,62 @@ describe('Argent des groupes (PostgreSQL)', () => {
     await verifierComptes(id);
   });
 
+  it('avant de payer : montant du serveur, tours payables, aide du créateur, accueil', async () => {
+    const { id, m } = await groupeLance();
+    const [chef, bio, awa] = m;
+    const aFaire = (membreId: number) => groupes.aFaire(membreId);
+
+    // Premier tour dans 30 jours : rien à montrer sur l'accueil.
+    expect(await aFaire(bio)).toEqual([]);
+    expect(await versements.apercu(id, bio, { tours: [1, 3] })).toEqual({
+      montant: 20_000,
+      frais: 0,
+      total: 20_000,
+    });
+    await expect(
+      versements.apercu(id, bio, { tours: [1], pourMembreId: awa }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      versements.apercu(id, await creerMembre('Autre'), { tours: [1] }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    // Sa part dans son propre tour n'est pas demandée.
+    const duChef = (await groupes.detail(id, chef)).argent!;
+    expect(duChef.mesVersements.map((v) => v.numero)).toEqual([2, 3, 4, 5]);
+    expect(duChef.aPayerPourAutrui).toHaveLength(4);
+    expect(duChef.aPayerPourAutrui![0].versements).toMatchObject([
+      { numero: 1, reste: 10_000, enRetard: false },
+    ]);
+    expect((await groupes.detail(id, bio)).argent!.aPayerPourAutrui).toBeNull();
+
+    // Tour proche, puis payé par tous sauf le bénéficiaire : clôturé le jour même.
+    await dater(id, 1, ajouterJours(aujourdhui, 5));
+    expect(await aFaire(bio)).toMatchObject([
+      { groupeId: id, mesRetards: 0, prochain: { numero: 1, reste: 10_000 } },
+    ]);
+    for (const membre of m.slice(1)) await payer(id, membre, [1]);
+    await dater(id, 1, aujourdhui);
+    await groupes.consulter(id, chef);
+    expect(await soldeGroupe(chef)).toBe(38_625);
+    expect(await aFaire(chef)).toMatchObject([
+      { groupeId: id, disponible: 38_625, mesRetards: 0, prochain: null },
+    ]);
+    const notifs = await ds
+      .getRepository(Notification)
+      .findBy({ membre: { id: chef } });
+    expect(notifs.map((n) => n.groupeId)).toEqual([id]);
+
+    // Un retard se voit sur l'accueil et dans l'aide du créateur.
+    await dater(id, 2, hier);
+    await taches.mettreAJourGroupes();
+    expect(await aFaire(awa)).toMatchObject([{ mesRetards: 10_000 }]);
+    const aide = (await groupes.detail(id, chef)).argent!.aPayerPourAutrui!;
+    expect(aide.find((a) => a.membreId === awa)!.versements).toMatchObject([
+      { numero: 2, enRetard: true },
+    ]);
+    await verifierComptes(id);
+  });
+
   it('création : même demande = même dépôt, tour en cours de paiement refusé, étranger refusé', async () => {
     const { id, m } = await groupeLance();
     const demande = { tours: [1], cleIdempotence: `cle-${Date.now()}` };

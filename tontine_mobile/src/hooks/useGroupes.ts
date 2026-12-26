@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { groupes } from "@/api";
-import type { DetailGroupe, NouveauGroupe } from "@/api/types";
+import type { ChoixTours, DemandeRetraitEpargne, DetailGroupe, NouveauGroupe, PaiementDemande } from "@/api/types";
 import { useAuth } from "./useAuth";
+import { useInvaliderDonnees } from "./useRequetes";
 
 /** Groupe en formation : les autres entrent ou acceptent l'ordre pendant qu'on regarde. */
 const DELAI_SUIVI_FORMATION_MS = 20_000;
@@ -9,14 +10,66 @@ const DELAI_SUIVI_FORMATION_MS = 20_000;
 const cles = {
   tous: ["groupes"] as const,
   liste: ["groupes", "liste"] as const,
+  // Sous `liste` : relu avec elle après chaque action.
+  aFaire: ["groupes", "liste", "aFaire"] as const,
   regles: ["groupes", "regles"] as const,
   detail: (id: number) => ["groupes", "detail", id] as const,
+  apercuVersement: (id: number, choix: ChoixTours) => ["groupes", "apercuVersement", id, choix] as const,
+  apercuRetrait: (id: number, demande: DemandeRetraitEpargne | null) =>
+    ["groupes", "apercuRetrait", id, demande] as const,
   apercu: (g: NouveauGroupe | null) => ["groupes", "apercu", g] as const,
 };
 
 export function useMesGroupes() {
   const { estAuthentifie } = useAuth();
   return useQuery({ queryKey: cles.liste, queryFn: groupes.listerGroupes, enabled: estAuthentifie });
+}
+
+/** Accueil : groupes où j'ai un retard, un tour proche ou de l'argent à retirer. */
+export function useGroupesAFaire(actif: boolean) {
+  return useQuery({ queryKey: cles.aFaire, queryFn: groupes.listerAFaire, enabled: actif });
+}
+
+/** Total à payer, frais compris, calculé par le serveur. */
+export function useApercuVersement(id: number, choix: ChoixTours, actif: boolean) {
+  return useQuery({
+    queryKey: cles.apercuVersement(id, choix),
+    queryFn: () => groupes.apercuVersement(id, choix),
+    enabled: actif && choix.tours.length > 0,
+    retry: false,
+  });
+}
+
+export function usePayerGroupe() {
+  const invalider = useInvaliderDonnees();
+  return useMutation({
+    mutationFn: (p: { id: number; choix: ChoixTours; paiement: PaiementDemande }) =>
+      groupes.payerTours(p.id, p.choix, p.paiement),
+    // Même refusé : le groupe a sûrement changé entre-temps.
+    onSettled: () => invalider(),
+  });
+}
+
+export function useApercuRetraitGroupe(id: number, demande: DemandeRetraitEpargne | null) {
+  return useQuery({
+    queryKey: cles.apercuRetrait(id, demande),
+    queryFn: () => groupes.apercuRetraitGroupe(id, demande!),
+    enabled: demande !== null,
+    retry: false,
+  });
+}
+
+export function useRetirerDuGroupe() {
+  const invalider = useInvaliderDonnees();
+  return useMutation({
+    mutationFn: (p: {
+      id: number;
+      demande: DemandeRetraitEpargne;
+      jetonRetrait: string;
+      moyenPaiementId?: number;
+    }) => groupes.retirerDuGroupe(p.id, p.demande, p.jetonRetrait, p.moyenPaiementId),
+    onSuccess: () => invalider(),
+  });
 }
 
 export function useReglesGroupes(actif = true) {

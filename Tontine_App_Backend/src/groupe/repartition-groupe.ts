@@ -58,6 +58,31 @@ export function resteAPayer(e: EcheanceCalcul): number {
 }
 
 /**
+ * Vrai si ce versement est attendu. La part d'un membre dans son propre tour ne
+ * l'est jamais : elle lui reviendrait, elle est réglée sans argent.
+ */
+export function estAttendue(e: EcheanceCalcul): boolean {
+  return resteAPayer(e) > 0 && e.debiteurId !== e.creancierId;
+}
+
+/**
+ * Ce que le créateur peut payer à la place d'un membre : ses retards et le
+ * prochain tour, pas les suivants.
+ */
+export function payablesPourAutrui<T extends EcheanceCalcul>(
+  echeances: readonly T[],
+  debiteurId: number,
+): T[] {
+  const prochain = echeances.find((e) => !e.tourCloture)?.numeroTour;
+  return echeances.filter(
+    (e) =>
+      e.debiteurId === debiteurId &&
+      estAttendue(e) &&
+      (e.tourCloture || e.numeroTour === prochain),
+  );
+}
+
+/**
  * Commission d'un tour, arrondie à l'entier supérieur (comme les autres
  * retenues). Calcul en centièmes de pourcent : pas d'erreur de virgule.
  */

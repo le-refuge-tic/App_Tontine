@@ -8,7 +8,7 @@ import { LONGUEUR_CODE_RETRAIT } from "@/utils/codeRetrait";
 // ── Général ────────────────────────────────────────────────────────────────
 export const LIB_AFFICHER = "Afficher";
 export const LIB_MASQUER = "Masquer";
-export const LIB_FONDS_CAISSE = "Fonds de caisse (pour l'app)";
+export const LIB_FONDS_CAISSE = "Fonds de caisse";
 
 // ── Cotiser ────────────────────────────────────────────────────────────────
 export const LIB_JOURS_SELECTIONNES = "Jours sélectionnés";
@@ -454,8 +454,6 @@ export const LIB_COMMENCER_NOUVEAU_CYCLE = "Commencer un nouveau cycle";
 export const LIB_LANCER_CYCLE = "Lancer le cycle";
 export const LIB_NOUVEAU_CYCLE_SOUS_TITRE =
   "Choisis le jour de départ. Tu peux aussi changer ta mise pour ce cycle.";
-export const LIB_NOUVEAU_CYCLE_TROP_TOT =
-  "Ton cycle vient de commencer : tu pourras choisir le suivant un peu plus tard.";
 export const LIB_GARDER_MA_MISE = (mise: string) => `Garder ma mise (${mise})`;
 export const LIB_CHANGER_MA_MISE = "Changer ma mise";
 export const LIB_CYCLE_LANCE = "C'est noté : ton nouveau cycle est prévu.";
@@ -723,3 +721,27 @@ export const LIB_GROUPE_IMPAYES = (noms: string) => `N'a pas payé : ${noms}`;
 export const LIB_GROUPE_PAS_ENCORE = (noms: string) => `Pas encore payé : ${noms}`;
 export const LIB_GROUPE_PAYE_PAR = (payePar: string, nom: string) => `${payePar} a payé pour ${nom}`;
 export const LIB_GROUPE_INVITE_SANS_MISE = "Je viens seulement pour un groupe";
+export const LIB_GROUPE_PAYER = "Payer";
+export const LIB_GROUPE_PAYER_MONTANT = (montant: string) => `Payer ${montant}`;
+export const LIB_GROUPE_PAYER_POUR = (nom: string) => `Payer pour ${nom}`;
+export const LIB_GROUPE_PAYER_A_SA_PLACE = "Payer à sa place";
+export const LIB_GROUPE_AIDE_NON_REMBOURSEE = (nom: string) =>
+  `Tu paies avec ton argent et l'app ne te rembourse pas : arrange-toi avec ${nom}. Ton paiement lui sera signalé.`;
+export const LIB_GROUPE_TOURS_A_PAYER = "Tours à payer";
+export const LIB_GROUPE_RETARD = "En retard";
+export const LIB_GROUPE_PAIEMENT_EN_COURS = "Paiement en cours";
+export const LIB_GROUPE_VERSEMENTS = "Versement au groupe";
+export const LIB_GROUPE_FRAIS = "Frais de paiement";
+export const LIB_GROUPE_VERSEMENT_REUSSI = "Versement réussi !";
+export const LIB_GROUPE_RIEN_A_PAYER = "Rien à payer";
+export const LIB_GROUPE_RIEN_A_PAYER_MSG = "Tout est à jour.";
+export const LIB_GROUPE_RETOUR = "Retour au groupe";
+export const LIB_GROUPE_RETIRER_ARGENT = "Retirer mon argent";
+export const LIB_GROUPE_RETRAIT_EN_ATTENTE = "Retrait en cours";
+export const LIB_GROUPE_MONTANT_TROP_ELEVE = "Ce montant dépasse ton argent disponible dans le groupe.";
+export const LIB_GROUPE_ACCUEIL_RETARD = (montant: string) => `${montant} en retard`;
+export const LIB_GROUPE_ACCUEIL_TOUR = (date: string, montant: string) => `${montant} à payer le ${date}`;
+export const LIB_GROUPE_ACCUEIL_EN_COURS = (n: number) => `Tour ${n} : paiement en cours`;
+/** Soldes masqués : sans le montant. */
+export const LIB_GROUPE_ACCUEIL_A_RETIRER_MASQUE = "Argent à retirer";
+export const LIB_GROUPE_ACCUEIL_A_RETIRER = (montant: string) => `${montant} à retirer`;

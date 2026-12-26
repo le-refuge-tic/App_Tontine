@@ -12,7 +12,7 @@ import { SelecteurMise } from "@/components/SelecteurMise";
 import { Squelette } from "@/components/Squelette";
 import { useToast } from "@/components/Toast";
 import { theme } from "@/theme";
-import { DELAI_MAX_DEPART_JOURS, PAS_MISE, PUCES_MISE } from "@/constants/app";
+import { DELAI_APRES_FIN_CYCLE_JOURS, DELAI_MAX_DEPART_JOURS, PAS_MISE, PUCES_MISE } from "@/constants/app";
 import {
   LIB_CHANGER_MA_MISE,
   LIB_CYCLE_LANCE,
@@ -24,7 +24,6 @@ import {
   LIB_MISE_MINIMUM,
   LIB_NOUVEAU_CYCLE,
   LIB_NOUVEAU_CYCLE_SOUS_TITRE,
-  LIB_NOUVEAU_CYCLE_TROP_TOT,
 } from "@/constants/libelles";
 import {
   useCycleEnCours,
@@ -54,7 +53,10 @@ export default function NouveauCycle() {
   const aujourdhui = useAujourdhui();
   // Au plus tôt le lendemain de la fin du cycle en cours (aujourd'hui sans cycle).
   const auPlusTot = cycle.data ? ajouterJoursISO(cycle.data.dateFin, 1) : aujourdhui;
-  const auPlusTard = ajouterJoursISO(aujourdhui, DELAI_MAX_DEPART_JOURS);
+  // Au plus tard dans 30 jours, ou 10 jours après la fin du cycle en cours si c'est plus loin.
+  const dansTrenteJours = ajouterJoursISO(aujourdhui, DELAI_MAX_DEPART_JOURS);
+  const apresLaFin = cycle.data ? ajouterJoursISO(cycle.data.dateFin, DELAI_APRES_FIN_CYCLE_JOURS) : aujourdhui;
+  const auPlusTard = apresLaFin > dansTrenteJours ? apresLaFin : dansTrenteJours;
   const [dateChoisie, setDate] = useState<string | null>(null);
   // Jour choisi devenu trop tôt (page laissée ouverte jusqu'au lendemain) → premier jour possible.
   const dateDebut = dateChoisie !== null && dateChoisie >= auPlusTot ? dateChoisie : auPlusTot;
@@ -65,7 +67,7 @@ export default function NouveauCycle() {
   const [nouvelleMise, setNouvelleMise] = useState<number | null>(null);
   const mise = nouvelleMise ?? miseActuelle ?? miseMinimale ?? 0;
 
-  const pret = !cycle.isPending && auPlusTot <= auPlusTard;
+  const pret = !cycle.isPending;
   const options: OptionSegmente[] = [
     { valeur: "garder", libelle: LIB_GARDER_MA_MISE(miseActuelle ? formaterMontant(miseActuelle) : "") },
     { valeur: "changer", libelle: LIB_CHANGER_MA_MISE },
@@ -94,8 +96,6 @@ export default function NouveauCycle() {
         <Carte>
           {pret ? (
             <SelecteurDateDepart auPlusTot={auPlusTot} auPlusTard={auPlusTard} valeur={dateDebut} onChange={setDate} />
-          ) : !cycle.isPending ? (
-            <Text style={[theme.typographie.corps2, styles.secondaire]}>{LIB_NOUVEAU_CYCLE_TROP_TOT}</Text>
           ) : (
             <Squelette height={220} rayon={16} />
           )}

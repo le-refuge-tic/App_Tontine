@@ -17,7 +17,8 @@ const TYPE_TOAST: Record<TypeNotification, TypeToast> = {
 };
 
 const estKyc = (n: Notification) => n.type === "kyc_verifie" || n.type === "kyc_refuse";
-const toucheAuxSoldes = (n: Notification) => n.type === "depot_confirme" || n.type === "retrait_effectue";
+const toucheAuxSoldes = (n: Notification) =>
+  n.type === "depot_confirme" || n.type === "retrait_effectue" || n.groupeId !== null;
 
 /**
  * Suit les notifications partout dans l'app (monté une fois dans `_layout.tsx`),
@@ -25,7 +26,7 @@ const toucheAuxSoldes = (n: Notification) => n.type === "depot_confirme" || n.ty
  * toutes les 30 s par useNotifications. Pour chaque notification **nouvelle**
  * (pas celles déjà là au premier chargement) :
  * - KYC : recharge le membre et `/kyc/moi` (bandeau, Paramètres, plafond) ;
- * - dépôt confirmé, retrait effectué : recharge soldes, cycle, transactions ;
+ * - dépôt confirmé, retrait effectué, nouvelle d'un groupe : recharge soldes, cycle, transactions ;
  * - affiche son texte en haut de l'écran (un résumé si plusieurs d'un coup).
  */
 export function useSuiviNotifications(): void {

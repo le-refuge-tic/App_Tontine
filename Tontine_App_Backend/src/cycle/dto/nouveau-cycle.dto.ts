@@ -7,7 +7,7 @@ export class NouveauCycleDto {
   @ApiProperty({
     example: '2027-01-15',
     description:
-      "Jour de départ (AAAA-MM-JJ) : au plus tôt le lendemain de la fin du cycle en cours (aujourd'hui s'il n'y en a pas), au plus tard 30 jours après aujourd'hui.",
+      "Jour de départ (AAAA-MM-JJ) : au plus tôt le lendemain de la fin du cycle en cours (aujourd'hui s'il n'y en a pas), au plus tard 30 jours après aujourd'hui, ou 10 jours après la fin du cycle en cours si c'est plus loin.",
   })
   @Matches(FORMAT_DATE_ISO, {
     message: 'dateDebut doit être au format AAAA-MM-JJ.',

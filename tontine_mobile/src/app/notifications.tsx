@@ -42,6 +42,7 @@ export default function NotificationsEcran() {
   const ouvrir = (n: Notification) => {
     if (!n.lue) marquerLue.mutate(n.id);
     if (estNotificationKyc(n)) router.push("/verifier-identite");
+    else if (n.groupeId !== null) router.push(`/groupes/${n.groupeId}`);
   };
 
   const rafraichir = async () => {

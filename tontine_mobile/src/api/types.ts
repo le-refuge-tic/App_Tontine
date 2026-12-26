@@ -39,7 +39,13 @@ export type TypeEcriture =
   | "gage_libere"
   | "gage_preleve"
   | "pret_octroye"
-  | "remboursement";
+  | "remboursement"
+  | "cotisation_groupe"
+  | "cagnotte_groupe"
+  | "trop_percu_groupe"
+  | "commission_groupe"
+  | "dette_groupe"
+  | "retrait_groupe";
 export type TypeNotification =
   | "rappel_paiement"
   | "retrait_effectue"
@@ -295,6 +301,8 @@ export interface Notification {
   message: string;
   lue: boolean;
   date: string; // ISO UTC
+  /** Groupe concerné : toucher la notification l'ouvre. Null sinon. */
+  groupeId: number | null;
 }
 
 // ── Épargne / Projet ──────────────────────────────────────────────────────
@@ -564,6 +572,48 @@ export interface TourGroupe {
   } | null;
 }
 
+/** Tour où il reste à payer. */
+export interface VersementAFaire {
+  numero: number;
+  date: string; // AAAA-MM-JJ
+  reste: number;
+  enRetard: boolean;
+  /** Un paiement est en cours pour ce tour. */
+  enAttente: boolean;
+}
+
+/** GET /groupes/a-faire — groupes qui attendent quelque chose de moi (accueil). */
+export interface GroupeAFaire {
+  groupeId: number;
+  nom: string;
+  disponible: number;
+  mesRetards: number;
+  /** Prochain tour à payer, s'il est proche. */
+  prochain: VersementAFaire | null;
+}
+
+/** Tours à payer, pour moi ou (chef du groupe) pour un autre membre. */
+export interface ChoixTours {
+  tours: number[];
+  pourMembreId?: number;
+}
+
+/** POST /groupes/:id/apercu-versement. */
+export interface ApercuVersementGroupe {
+  montant: number;
+  frais: number;
+  total: number;
+}
+
+/** GET /groupes/:id/apercu-retrait. */
+export interface ApercuRetraitGroupe {
+  disponible: number;
+  montant: number;
+  frais: number;
+  netEstime: number;
+  estRealisable: boolean;
+}
+
 export interface DetailGroupe extends MonGroupe {
   /** Seulement pour le créateur, avant le lancement. */
   codeInvitation: string | null;
@@ -576,6 +626,8 @@ export interface DetailGroupe extends MonGroupe {
     disponible: number;
     retraitEnAttente: number;
     mesRetards: number;
-    mesVersements: { numero: number; date: string; reste: number; enRetard: boolean; enAttente: boolean }[];
+    mesVersements: VersementAFaire[];
+    /** Ce que le chef peut payer pour les autres ; null pour les autres membres. */
+    aPayerPourAutrui: { membreId: number; versements: VersementAFaire[] }[] | null;
   } | null;
 }

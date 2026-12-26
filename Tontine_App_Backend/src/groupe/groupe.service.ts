@@ -6,7 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, IsNull, Repository } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  IsNull,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import {
   StatutMembre,
   StatutTransaction,
@@ -42,6 +48,8 @@ import {
 import {
   calculerCommission,
   dettesDe,
+  estAttendue,
+  payablesPourAutrui,
   resteAPayer,
 } from './repartition-groupe';
 import {
@@ -65,6 +73,12 @@ import type { NiveauScore } from '../score/calcul-score';
 /** Le premier tour a lieu au plus tard ce nombre de jours après aujourd'hui. */
 export const DELAI_DEPART_MAX_JOURS = 60;
 
+/** L'accueil montre un tour à payer à partir de ce nombre de jours avant sa date. */
+export const DELAI_TOUR_PROCHE_JOURS = 5;
+
+/** Codes tirés au plus pour un nouveau groupe (un doublon est déjà très rare). */
+const ESSAIS_CODE_MAX = 5;
+
 /** Un tour de l'ordre : proposé (avant le lancement) ou définitif. */
 export interface TourAffiche {
   numero: number;
@@ -84,6 +98,26 @@ export interface TourAffiche {
   } | null;
 }
 
+/** Tour où il reste à payer. */
+export interface VersementAFaire {
+  numero: number;
+  date: string;
+  reste: number;
+  enRetard: boolean;
+  /** Un paiement est en cours pour ce tour. */
+  enAttente: boolean;
+}
+
+/** Groupe qui attend quelque chose de moi, pour l'accueil. */
+export interface GroupeAFaire {
+  groupeId: number;
+  nom: string;
+  disponible: number;
+  mesRetards: number;
+  /** Prochain tour à payer, s'il est proche. */
+  prochain: VersementAFaire | null;
+}
+
 /** Mon argent dans un groupe lancé. */
 export interface MonArgentGroupe {
   /** Ce que je peux retirer. */
@@ -92,14 +126,13 @@ export interface MonArgentGroupe {
   /** Total de mes retards (tours clôturés). */
   mesRetards: number;
   /** Tours où il me reste à payer, du plus ancien au plus récent. */
-  mesVersements: {
-    numero: number;
-    date: string;
-    reste: number;
-    enRetard: boolean;
-    /** Un paiement est en cours pour ce tour. */
-    enAttente: boolean;
-  }[];
+  mesVersements: VersementAFaire[];
+  /**
+   * Ce que je peux payer à la place des autres (créateur seulement, sinon null).
+   * Seulement les membres qui ont quelque chose à payer.
+   */
+  aPayerPourAutrui:
+    { membreId: number; versements: VersementAFaire[] }[] | null;
 }
 
 export interface ResumeGroupe {
@@ -212,6 +245,46 @@ export class GroupeService {
     return groupes.map((g) => this.versMonGroupe(g, membreId));
   }
 
+  /** Groupes lancés où j'ai un retard, un tour proche ou de l'argent à retirer. */
+  async aFaire(membreId: number): Promise<GroupeAFaire[]> {
+    const manager = this.groupeRepo.manager;
+    const groupes = await this.groupeRepo.find({
+      where: {
+        statut: In([StatutGroupe.LANCE, StatutGroupe.TERMINE]),
+        adhesions: { membre: { id: membreId }, quitteLe: IsNull() },
+      },
+      relations: { pays: true },
+      order: { id: 'DESC' },
+    });
+    const lignes = await Promise.all(
+      groupes.map(async (g): Promise<GroupeAFaire> => {
+        const argent = await this.monArgent(
+          manager,
+          g.id,
+          membreId,
+          await lireEcheances(manager, g.id),
+          null,
+        );
+        const limite = ajouterJours(
+          dateLocaleISO(g.pays.fuseau),
+          DELAI_TOUR_PROCHE_JOURS,
+        );
+        return {
+          groupeId: g.id,
+          nom: g.nom,
+          disponible: argent.disponible,
+          mesRetards: argent.mesRetards,
+          prochain:
+            argent.mesVersements.find((v) => !v.enRetard && v.date <= limite) ??
+            null,
+        };
+      }),
+    );
+    return lignes.filter(
+      (l) => l.disponible > 0 || l.mesRetards > 0 || l.prochain !== null,
+    );
+  }
+
   /** Détail à jour : clôture d'abord un tour arrivé à sa date. */
   async consulter(groupeId: number, membreId: number): Promise<DetailGroupe> {
     await mettreAJourSiBesoin(this.groupeRepo.manager, groupeId);
@@ -257,7 +330,17 @@ export class GroupeService {
           ? blocageLancement(groupe, adhesions)
           : null,
       argent: echeances
-        ? await this.monArgent(manager, groupeId, membreId, echeances)
+        ? await this.monArgent(
+            manager,
+            groupeId,
+            membreId,
+            echeances,
+            estCreateur
+              ? adhesions
+                  .map((a) => a.membre.id)
+                  .filter((id) => id !== membreId)
+              : null,
+          )
         : null,
     };
   }
@@ -338,27 +421,29 @@ export class GroupeService {
       dto,
     );
 
-    return this.groupeRepo.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(Groupe);
-      const groupe = await repo.save(
-        repo.create({
-          nom: dto.nom,
-          codeInvitation: genererCodeInvitation(),
-          createur: { id: membreId },
-          pays: { code: pays.code },
-          codePays: pays.code,
-          cotisation: dto.cotisation,
-          tauxCommission: regles.tauxCommission,
-          nombreMains: dto.nombreMains,
-          maxMainsParPersonne: taille.maxMainsParPersonne,
-          rythme: dto.rythme,
-          modeOrdre: dto.modeOrdre,
-          dateDepart: dto.dateDepart,
-        }),
-      );
-      await this.ajouterAdhesion(manager, groupe.id, membreId, dto);
-      return this.detail(groupe.id, membreId, manager);
-    });
+    return avecCodeLibre((codeInvitation) =>
+      this.groupeRepo.manager.transaction(async (manager) => {
+        const repo = manager.getRepository(Groupe);
+        const groupe = await repo.save(
+          repo.create({
+            nom: dto.nom,
+            codeInvitation,
+            createur: { id: membreId },
+            pays: { code: pays.code },
+            codePays: pays.code,
+            cotisation: dto.cotisation,
+            tauxCommission: regles.tauxCommission,
+            nombreMains: dto.nombreMains,
+            maxMainsParPersonne: taille.maxMainsParPersonne,
+            rythme: dto.rythme,
+            modeOrdre: dto.modeOrdre,
+            dateDepart: dto.dateDepart,
+          }),
+        );
+        await this.ajouterAdhesion(manager, groupe.id, membreId, dto);
+        return this.detail(groupe.id, membreId, manager);
+      }),
+    );
   }
 
   async rejoindre(
@@ -791,6 +876,8 @@ export class GroupeService {
     groupeId: number,
     membreId: number,
     echeances: EcheanceLue[],
+    /** Membres que je peux aider ; null si je ne suis pas le créateur. */
+    autresMembres: number[] | null,
   ): Promise<MonArgentGroupe> {
     const [solde, enAttente] = await Promise.all([
       soldeDansGroupe(manager, groupeId, membreId),
@@ -806,28 +893,27 @@ export class GroupeService {
     const enPaiement = new Set(
       enAttente.flatMap((t) => t.echeancesCibles ?? []),
     );
-    const parTour = new Map<number, MonArgentGroupe['mesVersements'][number]>();
-    for (const e of echeances) {
-      const reste = resteAPayer(e);
-      if (e.debiteurId !== membreId || reste === 0) continue;
-      const ligne = parTour.get(e.numeroTour) ?? {
-        numero: e.numeroTour,
-        date: e.dateEcheance,
-        reste: 0,
-        enRetard: e.tourCloture,
-        enAttente: false,
-      };
-      ligne.reste += reste;
-      ligne.enAttente ||= enPaiement.has(e.id);
-      parTour.set(e.numeroTour, ligne);
-    }
     return {
       ...solde,
       mesRetards: dettesDe(echeances, membreId).reduce(
         (s, e) => s + resteAPayer(e),
         0,
       ),
-      mesVersements: [...parTour.values()],
+      mesVersements: grouperParTour(
+        echeances.filter((e) => e.debiteurId === membreId && estAttendue(e)),
+        enPaiement,
+      ),
+      aPayerPourAutrui: autresMembres
+        ? autresMembres
+            .map((id) => ({
+              membreId: id,
+              versements: grouperParTour(
+                payablesPourAutrui(echeances, id),
+                enPaiement,
+              ),
+            }))
+            .filter((m) => m.versements.length > 0)
+        : null,
     };
   }
 
@@ -868,6 +954,52 @@ export class GroupeService {
       monVersementParTour: mesMains * groupe.cotisation,
     };
   }
+}
+
+/**
+ * Crée avec un code tiré au hasard. La base refuse un code déjà pris : tout est
+ * annulé, puis recommencé avec un autre.
+ */
+async function avecCodeLibre<T>(
+  creer: (codeInvitation: string) => Promise<T>,
+): Promise<T> {
+  for (let essai = 1; ; essai += 1) {
+    try {
+      return await creer(genererCodeInvitation());
+    } catch (erreur) {
+      if (essai === ESSAIS_CODE_MAX || !estCodeDejaPris(erreur)) throw erreur;
+    }
+  }
+}
+
+function estCodeDejaPris(erreur: unknown): boolean {
+  if (!(erreur instanceof QueryFailedError)) return false;
+  const { code, constraint } = erreur.driverError as {
+    code?: string;
+    constraint?: string;
+  };
+  return code === '23505' && constraint === 'UQ_groupes_code_invitation';
+}
+
+/** Reste à payer par tour, dans l'ordre des tours. */
+function grouperParTour(
+  echeances: EcheanceLue[],
+  enPaiement: Set<number>,
+): VersementAFaire[] {
+  const parTour = new Map<number, VersementAFaire>();
+  for (const e of echeances) {
+    const ligne = parTour.get(e.numeroTour) ?? {
+      numero: e.numeroTour,
+      date: e.dateEcheance,
+      reste: 0,
+      enRetard: e.tourCloture,
+      enAttente: false,
+    };
+    ligne.reste += resteAPayer(e);
+    ligne.enAttente ||= enPaiement.has(e.id);
+    parTour.set(e.numeroTour, ligne);
+  }
+  return [...parTour.values()];
 }
 
 /** Lancé, ou tous ses tours déjà passés. */

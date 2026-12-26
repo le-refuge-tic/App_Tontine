@@ -28,6 +28,9 @@ export const TOTAL_JOURS_CYCLE = 31;
  */
 export const DELAI_MAX_DEPART_JOURS = 30;
 
+/** Cycle suivant : départ aussi possible jusqu'à ce nombre de jours après la fin du cycle en cours. */
+export const DELAI_APRES_FIN_CYCLE_JOURS = 10;
+
 /** Heure (dans la journée) des rappels « nouveau cycle ? » programmés sur le téléphone. */
 export const HEURE_RAPPEL_FIN_CYCLE = 9;
 

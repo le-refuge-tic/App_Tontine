@@ -53,7 +53,7 @@ export function ControleSegmente({ options, valeur, onChange, style_wrapper }: P
             accessibilityRole="radio"
             accessibilityState={{ selected: actif }}
           >
-            <Text style={[theme.typographie.corps2Medium, actif ? styles.texteActif : styles.texteInactif]}>
+            <Text style={[theme.typographie.corps2Medium, styles.texte, actif ? styles.texteActif : styles.texteInactif]}>
               {o.libelle}
             </Text>
           </Pressable>
@@ -82,9 +82,14 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1,
     paddingVertical: 10,
+    paddingHorizontal: 8,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 1,
+  },
+  // Libellé sur deux lignes : chaque ligne reste centrée.
+  texte: {
+    textAlign: "center",
   },
   texteActif: {
     color: theme.couleurs.texteSurDecision,

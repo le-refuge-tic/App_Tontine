@@ -16,6 +16,7 @@ import { AdminService } from '../src/admin/admin.service';
 import { StatutMembre } from '../src/common/enums';
 import { ajouterJours, dateLocaleISO } from '../src/common/utils/dates.util';
 import { buildDataSourceOptions } from '../src/config/typeorm.config';
+import * as calculGroupe from '../src/groupe/calcul-groupe';
 import { dateDuTour } from '../src/groupe/calcul-groupe';
 import { CreerGroupeDto } from '../src/groupe/dto/groupe.dto';
 import { EcheanceGroupe } from '../src/groupe/entities/echeance-groupe.entity';
@@ -151,6 +152,28 @@ describe('Tontine de groupe (PostgreSQL)', () => {
       service.apercu(membre, { ...demande, mesMains: 3 }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(await service.lister(membre)).toEqual([]);
+  });
+
+  it('code d’invitation déjà pris : un autre est tiré, sans groupe en trop', async () => {
+    const premier = await creerGroupe(await creerMembre('Premier'));
+    const pris = premier.codeInvitation!;
+    const second = await creerMembre('Second');
+    const tirage = jest.spyOn(calculGroupe, 'genererCodeInvitation');
+    try {
+      tirage.mockReturnValueOnce(pris).mockReturnValueOnce(pris);
+      const g = await creerGroupe(second);
+      expect(tirage).toHaveBeenCalledTimes(3);
+      expect(g.codeInvitation).not.toBe(pris);
+      expect(await service.lister(second)).toHaveLength(1);
+
+      // Jamais de boucle sans fin.
+      tirage.mockClear().mockReturnValue(pris);
+      await expect(creerGroupe(second)).rejects.toThrow('duplicate key');
+      expect(tirage).toHaveBeenCalledTimes(5);
+      expect(await service.lister(second)).toHaveLength(1);
+    } finally {
+      tirage.mockRestore();
+    }
   });
 
   it('titre de fiabilité visible, jamais les points ni le numéro', async () => {

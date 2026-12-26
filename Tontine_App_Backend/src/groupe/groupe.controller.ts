@@ -17,6 +17,7 @@ import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.dec
 import { Membre } from '../membre/entities/membre.entity';
 import {
   ApercuGroupeDto,
+  ChoixToursDto,
   CodeInvitationDto,
   CreerGroupeDto,
   LancerGroupeDto,
@@ -63,6 +64,15 @@ export class GroupeController {
     return this.groupeService.apercu(courant.id, dto);
   }
 
+  @ApiOperation({
+    summary:
+      'Mes groupes où j’ai quelque chose à payer ou à retirer (accueil).',
+  })
+  @Get('a-faire')
+  aFaire(@UtilisateurCourant() courant: Membre) {
+    return this.groupeService.aFaire(courant.id);
+  }
+
   @ApiOperation({ summary: 'Créer un groupe et y prendre une ou des mains.' })
   @Post()
   creer(@Body() dto: CreerGroupeDto, @UtilisateurCourant() courant: Membre) {
@@ -102,6 +112,20 @@ export class GroupeController {
     @UtilisateurCourant() courant: Membre,
   ) {
     return this.groupeService.consulter(id, courant.id);
+  }
+
+  @ApiOperation({
+    summary:
+      'Montant et frais d’un versement avant de payer (rien n’est créé).',
+  })
+  @Post(':id/apercu-versement')
+  @HttpCode(HttpStatus.OK)
+  apercuVersement(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ChoixToursDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.versementService.apercu(id, courant.id, dto);
   }
 
   @ApiOperation({

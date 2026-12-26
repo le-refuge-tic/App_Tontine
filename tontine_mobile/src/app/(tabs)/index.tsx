@@ -8,6 +8,7 @@ import { SoldeAccueil } from "@/components/SoldeAccueil";
 import { BandeauKyc } from "@/components/BandeauKyc";
 import { BarreEtatClaire } from "@/components/BarreEtatClaire";
 import { FondFonce } from "@/components/FondFonce";
+import { CarteGroupeAFaire } from "@/components/CarteGroupeAFaire";
 import { CarteScoreAccueil } from "@/components/CarteScoreAccueil";
 import { BarreRepartition } from "@/components/BarreRepartition";
 import { CarnetDuMois } from "@/components/CarnetDuMois";
@@ -60,6 +61,7 @@ import {
   useNotifications,
   useProchainCycle,
 } from "@/hooks/useRequetes";
+import { useGroupesAFaire } from "@/hooks/useGroupes";
 import { useHorlogeReflet } from "@/hooks/useHorlogeReflet";
 import { useRappelsFinCycle } from "@/hooks/useRappelsFinCycle";
 import { useSoldesMasques } from "@/hooks/useSoldesMasques";
@@ -86,6 +88,7 @@ export default function Accueil() {
   const ecritures = useEcritures();
   const estMembre = membre !== null && membre.role !== "admin";
   const score = useMonScore(estMembre);
+  const groupesAFaire = useGroupesAFaire(estMembre);
   useRappelsFinCycle();
   const horlogeReflet = useHorlogeReflet();
   const notifs = useNotifications();
@@ -113,7 +116,7 @@ export default function Accueil() {
       prochainCycle.refetch(),
       ecritures.refetch(),
       notifs.refetch(),
-      ...(estMembre ? [score.refetch()] : []),
+      ...(estMembre ? [score.refetch(), groupesAFaire.refetch()] : []),
     ]);
     setRafraichit(false);
   };
@@ -151,6 +154,8 @@ export default function Accueil() {
       <View style={styles.contenu}>
         {/* Rappel de vérification d'identité, sous les boutons Cotiser / Retirer. */}
         <BandeauKyc />
+
+        {groupesAFaire.data?.map((g) => <CarteGroupeAFaire key={g.groupeId} groupe={g} masque={soldes.masques} />)}
 
         {tdb.isError && !tdb.data ? (
           <Carte sansPadding>

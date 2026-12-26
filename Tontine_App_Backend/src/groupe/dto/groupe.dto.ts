@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -132,8 +136,8 @@ export class LancerGroupeDto {
   dateDepart?: string;
 }
 
-/** Corps de `POST /groupes/:id/versements`. */
-export class VersementGroupeDto extends AvecPaiementDto {
+/** Corps de `POST /groupes/:id/apercu-versement` : tours à payer, pour moi ou un autre. */
+export class ChoixToursDto {
   @ApiProperty({
     example: [3],
     description:
@@ -157,6 +161,12 @@ export class VersementGroupeDto extends AvecPaiementDto {
   @IsPositive()
   pourMembreId?: number;
 }
+
+/** Corps de `POST /groupes/:id/versements`. */
+export class VersementGroupeDto extends IntersectionType(
+  ChoixToursDto,
+  AvecPaiementDto,
+) {}
 
 /** Corps de `POST /groupes/:id/retraits`. */
 export class RetraitGroupeDto {

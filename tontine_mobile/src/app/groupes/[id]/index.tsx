@@ -54,14 +54,18 @@ import {
   LIB_GROUPE_PAR_TOUR,
   LIB_GROUPE_PAS_ENCORE,
   LIB_GROUPE_PAYE_PAR,
+  LIB_GROUPE_PAYER,
+  LIB_GROUPE_PAYER_A_SA_PLACE,
   LIB_GROUPE_PREMIER_TOUR,
   LIB_GROUPE_PRET,
   LIB_GROUPE_QUITTER,
   LIB_GROUPE_QUITTER_MSG,
   LIB_GROUPE_RECU,
   LIB_GROUPE_RETIRER,
+  LIB_GROUPE_RETIRER_ARGENT,
   LIB_GROUPE_RETIRER_MEMBRE,
   LIB_GROUPE_RETIRER_MSG,
+  LIB_GROUPE_RETRAIT_EN_ATTENTE,
   LIB_GROUPE_RYTHME,
   LIB_GROUPE_RYTHMES,
   LIB_GROUPE_STATUTS,
@@ -139,7 +143,7 @@ export default function DetailGroupeEcran() {
             {g.statut === "annule" ? (
               <Text style={[theme.typographie.corps2, styles.secondaire]}>{LIB_GROUPE_ANNULE_MSG}</Text>
             ) : null}
-            {g.argent ? <MonArgent argent={g.argent} /> : null}
+            {g.argent ? <MonArgent groupeId={g.id} argent={g.argent} /> : null}
             {g.tours && g.statut !== "annule" ? <Tours groupe={g} tours={g.tours} /> : null}
             <Membres groupe={g} />
             {g.statut === "en_formation" ? <Sortie groupe={g} /> : null}
@@ -281,13 +285,28 @@ function Lancement({ groupe: g }: { groupe: DetailGroupe }) {
   );
 }
 
-function MonArgent({ argent }: { argent: NonNullable<DetailGroupe["argent"]> }) {
+function MonArgent({ groupeId, argent }: { groupeId: number; argent: NonNullable<DetailGroupe["argent"]> }) {
+  const aPayer = argent.mesVersements.length > 0;
   return (
     <Carte style={styles.carte}>
       <Text style={[theme.typographie.titre3, styles.primaire]}>{LIB_GROUPE_MON_ARGENT}</Text>
       <LigneApercu label={LIB_GROUPE_DISPONIBLE} valeur={formaterMontant(argent.disponible)} gras />
       {argent.mesRetards > 0 ? (
         <LigneApercu label={LIB_GROUPE_MES_RETARDS} valeur={formaterMontant(argent.mesRetards)} couleur={theme.couleurs.danger} gras />
+      ) : null}
+      {argent.retraitEnAttente > 0 ? (
+        <LigneApercu label={LIB_GROUPE_RETRAIT_EN_ATTENTE} valeur={formaterMontant(argent.retraitEnAttente)} />
+      ) : null}
+      {aPayer ? (
+        <Bouton libelle={LIB_GROUPE_PAYER} iconeGauche="card-outline" onPress={() => router.push(`/groupes/${groupeId}/payer`)} />
+      ) : null}
+      {argent.disponible > 0 ? (
+        <Bouton
+          libelle={LIB_GROUPE_RETIRER_ARGENT}
+          iconeGauche="arrow-up-circle-outline"
+          variante={aPayer ? "secondaire" : "primaire"}
+          onPress={() => router.push(`/groupes/${groupeId}/retirer`)}
+        />
       ) : null}
     </Carte>
   );
@@ -366,6 +385,8 @@ function LigneMembre({ groupe: g, membre: m }: { groupe: DetailGroupe; membre: M
   const executer = useExecuter();
   const retirer = useRetirerMembre(g.id);
   const enFormation = g.statut === "en_formation";
+  // Chef du groupe : ce membre a un retard ou le prochain tour à payer.
+  const aAider = g.argent?.aPayerPourAutrui?.some((a) => a.membreId === m.membreId) === true;
   const details = [
     LIB_GROUPE_MAINS(m.nombreMains),
     m.estCreateur ? LIB_GROUPE_CREATEUR : null,
@@ -391,6 +412,13 @@ function LigneMembre({ groupe: g, membre: m }: { groupe: DetailGroupe; membre: M
               void executer(() => retirer.mutateAsync(m.membreId)),
             )
           }
+        />
+      ) : null}
+      {aAider ? (
+        <Bouton
+          libelle={LIB_GROUPE_PAYER_A_SA_PLACE}
+          variante="fantome"
+          onPress={() => router.push({ pathname: "/groupes/[id]/payer", params: { id: g.id, pour: m.membreId } })}
         />
       ) : null}
     </View>

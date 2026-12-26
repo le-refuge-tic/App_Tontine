@@ -67,6 +67,15 @@ export const couleurs = {
   niveauRegulier: "#FF9FB4",
   niveauFiable: "#8CC8FF",
   niveauChampion: "#FFD564",
+  /**
+   * Fond de la carte du score sur l'accueil : un dégradé par niveau, assez foncé
+   * pour du texte blanc (contraste 4,5 au moins). Rien d'autre.
+   */
+  fondDepart: ["#10213F", "#1D3763"],
+  fondEnRoute: ["#0B4A37", "#167A57"],
+  fondRegulier: ["#6E1A3F", "#A83463"],
+  fondFiable: ["#173F8A", "#2A69C0"],
+  fondChampion: ["#573C00", "#8C6200"],
 
   /** Blanc pur (texte et icônes sur fonds colorés). */
   blanc: "#FFFFFF",

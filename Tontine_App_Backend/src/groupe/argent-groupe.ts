@@ -25,6 +25,7 @@ import {
   commissionsDues,
   dettesDe,
   EcheanceCalcul,
+  estAttendue,
   Mouvement,
   PartPayee,
   resteAPayer,
@@ -210,7 +211,7 @@ async function noterPaiementPourAutrui(
     { payePar: { id: payeur.id } },
   );
   const tours = [...new Set(payees.map((p) => p.echeance.numeroTour))];
-  await notifier(manager, [
+  await notifier(manager, groupe.id, [
     {
       membreId: payees[0].echeance.debiteurId,
       type: TypeNotification.DEPOT_CONFIRME,
@@ -239,7 +240,7 @@ export async function confirmerRetraitGroupe(
     groupe: { id: groupe.id },
   });
   await recalculerPortefeuille(membreId, manager);
-  await notifier(manager, [
+  await notifier(manager, groupe.id, [
     {
       membreId,
       type: TypeNotification.RETRAIT_EFFECTUE,
@@ -271,7 +272,10 @@ async function aUnTourACloturer(
   );
 }
 
-/** Premier tour ouvert, s'il est passé, ou prévu aujourd'hui et tout payé. */
+/**
+ * Premier tour ouvert, s'il est passé, ou prévu aujourd'hui et tout payé (sans
+ * attendre la part du bénéficiaire).
+ */
 function prochainTourACloturer(
   echeances: EcheanceLue[],
   aujourdhui: string,
@@ -280,7 +284,7 @@ function prochainTourACloturer(
   if (!premiere || premiere.dateEcheance > aujourdhui) return null;
   if (premiere.dateEcheance < aujourdhui) return premiere;
   const toutPaye = echeances.every(
-    (e) => e.tourId !== premiere.tourId || resteAPayer(e) === 0,
+    (e) => e.tourId !== premiere.tourId || !estAttendue(e),
   );
   return toutPaye ? premiere : null;
 }
@@ -349,6 +353,7 @@ async function notifierRetards(
   const restes = sommeParMembre(echeances.filter((e) => e.tourId === tourId));
   await notifier(
     manager,
+    groupe.id,
     [...restes].map(([membreId, reste]) => ({
       membreId,
       type: TypeNotification.RAPPEL_PAIEMENT,
@@ -378,6 +383,7 @@ async function envoyerRappels(
     const [annee, mois, jour] = tour.dateEcheance.split('-');
     await notifier(
       manager,
+      groupe.id,
       [...restes].map(([membreId, reste]) => ({
         membreId,
         type: TypeNotification.RAPPEL_PAIEMENT,
@@ -483,6 +489,7 @@ async function enregistrer(
   }
   await notifier(
     manager,
+    groupe.id,
     mouvements.map((m) => ({
       membreId: m.membreId,
       type:
@@ -526,6 +533,7 @@ function decrireMouvement(m: Mouvement, symbole: string): string {
 /** Dans un point de sauvegarde : un échec ici n'annule jamais l'argent. */
 async function notifier(
   manager: EntityManager,
+  groupeId: number,
   notifications: ANotifier[],
 ): Promise<void> {
   if (notifications.length === 0) return;
@@ -536,6 +544,7 @@ async function notifier(
           membre: { id: membreId },
           type,
           message,
+          groupeId,
         })),
       ),
     );
@@ -561,15 +570,17 @@ function copier(echeances: EcheanceCalcul[]): Map<number, EcheanceCalcul> {
   return new Map(echeances.map((e) => [e.id, { ...e }]));
 }
 
-/** Reste à payer par membre (membres à jour exclus). */
+/** Reste attendu de chaque membre (membres à jour exclus). */
 export function sommeParMembre(
   echeances: EcheanceCalcul[],
 ): Map<number, number> {
   const restes = new Map<number, number>();
   for (const e of echeances) {
-    const reste = resteAPayer(e);
-    if (reste > 0) {
-      restes.set(e.debiteurId, (restes.get(e.debiteurId) ?? 0) + reste);
+    if (estAttendue(e)) {
+      restes.set(
+        e.debiteurId,
+        (restes.get(e.debiteurId) ?? 0) + resteAPayer(e),
+      );
     }
   }
   return restes;

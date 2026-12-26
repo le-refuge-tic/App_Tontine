@@ -22,6 +22,8 @@ function apparencePour(type: TypeEcriture): Apparence {
     case "remboursement":
     case "interet":
     case "gage_libere":
+    case "cagnotte_groupe":
+    case "trop_percu_groupe":
       return primaire;
     case "fonds_caisse":
     case "retenue_epargne":
@@ -31,10 +33,15 @@ function apparencePour(type: TypeEcriture): Apparence {
       return verrou;
     case "retrait":
     case "retrait_epargne":
+    case "retrait_groupe":
+    case "dette_groupe":
+    case "commission_groupe":
       return sortie;
     case "penalite":
     case "penalite_cotisation":
       return { icone: "warning-outline", couleurIcone: c.avertissement, couleurFond: c.avertissementClair };
+    case "cotisation_groupe":
+      return { icone: "people-outline", couleurIcone: c.primaire, couleurFond: c.primaireTresClair };
     case "epargne":
       return { icone: "save-outline", couleurIcone: c.primaire, couleurFond: c.primaireTresClair };
     case "gage_preleve":

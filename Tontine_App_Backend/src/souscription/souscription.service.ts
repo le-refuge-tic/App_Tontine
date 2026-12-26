@@ -19,7 +19,6 @@ import {
   ajouterJours,
   calculerDateFinCycle,
   dateLocaleISO,
-  ecartJours,
 } from '../common/utils/dates.util';
 import { construireCycle } from '../common/utils/cycle.util';
 import { PaysService } from '../pays/pays.service';
@@ -198,7 +197,8 @@ export class SouscriptionService {
    *
    * - 404 sans souscription active ; 409 si un cycle « à venir » existe déjà.
    * - Jour de départ : au plus tôt le lendemain de la fin du cycle en cours
-   *   (aujourd'hui sans cycle en cours), au plus tard 30 jours après aujourd'hui.
+   *   (aujourd'hui sans cycle en cours), au plus tard 30 jours après aujourd'hui
+   *   ou 10 jours après la fin du cycle en cours (la plus lointaine des deux).
    */
   async lancerNouveauCycle(
     membreId: number,
@@ -235,7 +235,13 @@ export class SouscriptionService {
       );
       const enCours = cycles.find((c) => c.statut === StatutCycle.EN_COURS);
       const auPlusTot = enCours ? ajouterJours(enCours.dateFin, 1) : aujourdhui;
-      verifierDateDepart(dto.dateDebut, aujourdhui, auPlusTot);
+      const auPlusTard = [
+        ajouterJours(aujourdhui, DELAI_MAX_DEPART_JOURS),
+        enCours
+          ? ajouterJours(enCours.dateFin, DELAI_APRES_FIN_CYCLE_JOURS)
+          : aujourdhui,
+      ].sort()[1];
+      verifierDateDepart(dto.dateDebut, aujourdhui, auPlusTot, auPlusTard);
 
       if (dto.miseBase !== undefined) {
         await this.verifierMise(membreId, dto.miseBase);
@@ -340,13 +346,22 @@ export class SouscriptionService {
 export const DELAI_MAX_DEPART_JOURS = 30;
 
 /**
+ * Cycle suivant : le départ est aussi possible jusqu'à ce nombre de jours après
+ * la fin du cycle en cours, même au-delà de `DELAI_MAX_DEPART_JOURS` (demande
+ * de Pédro du 26/12/2026).
+ */
+export const DELAI_APRES_FIN_CYCLE_JOURS = 10;
+
+/**
  * Vérifie un jour de départ de cycle (400 sinon) : date réelle, pas avant
- * `auPlusTot`, au plus `DELAI_MAX_DEPART_JOURS` jours après aujourd'hui.
+ * `auPlusTot`, ni après `auPlusTard` (par défaut `DELAI_MAX_DEPART_JOURS` jours
+ * après aujourd'hui).
  */
 export function verifierDateDepart(
   dateDebut: string,
   aujourdhui: string,
   auPlusTot: string,
+  auPlusTard = ajouterJours(aujourdhui, DELAI_MAX_DEPART_JOURS),
 ): void {
   if (ajouterJours(dateDebut, 0) !== dateDebut) {
     throw new BadRequestException(`Date de départ invalide : ${dateDebut}.`);
@@ -356,9 +371,9 @@ export function verifierDateDepart(
       `Le cycle ne peut pas commencer avant le ${auPlusTot}.`,
     );
   }
-  if (ecartJours(aujourdhui, dateDebut) > DELAI_MAX_DEPART_JOURS) {
+  if (dateDebut > auPlusTard) {
     throw new BadRequestException(
-      `Le cycle doit commencer dans les ${DELAI_MAX_DEPART_JOURS} prochains jours.`,
+      `Le cycle doit commencer au plus tard le ${auPlusTard}.`,
     );
   }
 }

@@ -34,15 +34,16 @@ import {
 } from '../transaction/creation-depot.util';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { lireEcheances, verrouillerGroupe } from './argent-groupe';
-import { VersementGroupeDto } from './dto/groupe.dto';
-import { StatutGroupe } from './entities/groupe.entity';
-import { resteAPayer } from './repartition-groupe';
+import { ChoixToursDto, VersementGroupeDto } from './dto/groupe.dto';
+import { Groupe, StatutGroupe } from './entities/groupe.entity';
+import { payablesPourAutrui, resteAPayer } from './repartition-groupe';
 
 /**
  * Versement d'un membre à son groupe : tours choisis (en retard, en cours ou
  * en avance), pour toutes ses mains. Le créateur peut aussi payer à la place
- * d'un membre (décision du 26/12/2026) : retards et prochain tour seulement. Mêmes protections que les autres dépôts :
- * clé d'idempotence, et création sous verrou, sans appel à FedaPay dedans.
+ * d'un membre (décision du 26/12/2026) : retards et prochain tour seulement.
+ * Mêmes protections que les autres dépôts : clé d'idempotence, et création sous
+ * verrou, sans appel à FedaPay dedans.
  */
 @Injectable()
 export class VersementGroupeService {
@@ -59,6 +60,22 @@ export class VersementGroupeService {
     private readonly config: ConfigService,
     private readonly paysService: PaysService,
   ) {}
+
+  /** Ce que le membre va payer, frais compris. Mêmes contrôles que le paiement. */
+  async apercu(groupeId: number, membreId: number, dto: ChoixToursDto) {
+    const manager = this.txRepo.manager;
+    await verifierMembreDuGroupe(manager, groupeId, membreId);
+    const [groupe, pourcentageFrais] = await Promise.all([
+      manager.getRepository(Groupe).findOneOrFail({
+        where: { id: groupeId },
+        relations: { createur: true },
+      }),
+      this.parametres.getNumber('pourcentage_frais_fedapay'),
+    ]);
+    const { montant } = await this.preparer(manager, groupe, membreId, dto);
+    const frais = calculerFrais(montant, pourcentageFrais);
+    return { montant, frais, total: montant + frais };
+  }
 
   async creer(
     groupeId: number,
@@ -90,33 +107,15 @@ export class VersementGroupeService {
       async (manager) => {
         await verifierMembreDuGroupe(manager, groupeId, membreId);
         const groupe = await verrouillerGroupe(manager, groupeId, membreId);
-        if (
-          groupe.statut !== StatutGroupe.LANCE &&
-          groupe.statut !== StatutGroupe.TERMINE
-        ) {
-          throw new ConflictException(
-            'Ce groupe n’est pas lancé : il n’y a rien à payer.',
-          );
-        }
-        const debiteurId = dto.pourMembreId ?? membreId;
-        if (debiteurId !== membreId) {
-          if (groupe.createur.id !== membreId) {
-            throw new ForbiddenException(
-              'Seule la personne qui a créé le groupe peut payer à la place d’un membre.',
-            );
-          }
-          await verifierMembreDuGroupe(manager, groupeId, debiteurId);
-        }
         const repo = manager.getRepository(Transaction);
         const memeCle = await depotDeLaCle(repo, membreId, dto.cleIdempotence);
         if (memeCle) return { tx: memeCle, existant: true };
 
-        const { ids, montant } = await this.choisirEcheances(
+        const { ids, montant } = await this.preparer(
           manager,
-          groupeId,
-          debiteurId,
-          dto.tours,
-          debiteurId !== membreId,
+          groupe,
+          membreId,
+          dto,
         );
         const enAttente = await repo.find({
           where: {
@@ -201,6 +200,39 @@ export class VersementGroupeService {
     }
   }
 
+  /** Contrôles communs à l'aperçu et au paiement, puis échéances et montant. */
+  private async preparer(
+    manager: EntityManager,
+    groupe: Groupe,
+    membreId: number,
+    dto: ChoixToursDto,
+  ): Promise<{ ids: number[]; montant: number }> {
+    if (
+      groupe.statut !== StatutGroupe.LANCE &&
+      groupe.statut !== StatutGroupe.TERMINE
+    ) {
+      throw new ConflictException(
+        'Ce groupe n’est pas lancé : il n’y a rien à payer.',
+      );
+    }
+    const debiteurId = dto.pourMembreId ?? membreId;
+    if (debiteurId !== membreId) {
+      if (groupe.createur.id !== membreId) {
+        throw new ForbiddenException(
+          'Seule la personne qui a créé le groupe peut payer à la place d’un membre.',
+        );
+      }
+      await verifierMembreDuGroupe(manager, groupe.id, debiteurId);
+    }
+    return this.choisirEcheances(
+      manager,
+      groupe.id,
+      debiteurId,
+      dto.tours,
+      debiteurId !== membreId,
+    );
+  }
+
   /**
    * Échéances du débiteur pour ces tours, et ce qu'il reste à y payer.
    * `parLeCreateur` : payées par le créateur du groupe à sa place.
@@ -226,16 +258,16 @@ export class VersementGroupeService {
     }
     const visees = dues.filter((e) => tours.includes(e.numeroTour));
     if (parLeCreateur) {
-      const prochain = echeances.find((e) => !e.tourCloture)?.numeroTour;
-      if (visees.some((e) => !e.tourCloture && e.numeroTour !== prochain)) {
-        throw new BadRequestException(
-          'Pour un autre membre, tu peux payer ses retards et le prochain tour, pas les suivants.',
-        );
-      }
       // Sa propre cagnotte : payer pour lui reviendrait à lui donner l'argent.
       if (visees.some((e) => e.creancierId === debiteurId)) {
         throw new BadRequestException(
           'C’est le tour de ce membre : sa part lui revient, tu n’as pas à la payer.',
+        );
+      }
+      const payables = payablesPourAutrui(echeances, debiteurId);
+      if (visees.some((e) => !payables.includes(e))) {
+        throw new BadRequestException(
+          'Pour un autre membre, tu peux payer ses retards et le prochain tour, pas les suivants.',
         );
       }
     }

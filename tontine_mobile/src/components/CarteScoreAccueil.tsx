@@ -28,7 +28,7 @@ export function phraseProgression({ score, prochainNiveau, scorePossible }: Scor
     : LIB_SCORE_NIVEAU_MAX;
 }
 
-/** Score sur l'accueil : niveau, points, étape suivante. Ouvre « Mon score ». */
+/** Score sur l'accueil : niveau (une couleur de fond chacun), points, étape suivante. Ouvre « Mon score ». */
 export function CarteScoreAccueil({ score }: { score: ScoreFiabilite }) {
   const { nouveau } = useNouveauNiveau(score.niveau);
   if (score.niveau === "indisponible") return null;
@@ -44,7 +44,7 @@ export function CarteScoreAccueil({ score }: { score: ScoreFiabilite }) {
       accessibilityLabel={`${LIB_SCORE_TITRE} : ${niveau}. ${points}${phrase}`}
       style={styles.carte}
     >
-      <FondFonce style={styles.fond}>
+      <FondFonce style={styles.fond} degrade={NIVEAUX_SCORE[score.niveau].fond}>
         <CielEtoile />
         <BadgeNiveau niveau={score.niveau} taille={36} />
         <View style={styles.textes}>
@@ -84,7 +84,7 @@ export function CarteScoreAccueil({ score }: { score: ScoreFiabilite }) {
 }
 
 const styles = StyleSheet.create({
-  // Le fond bleu nuit remplit la carte : pas de bordure claire autour.
+  // Le fond foncé remplit la carte : pas de bordure claire autour.
   carte: {
     borderWidth: 0,
   },

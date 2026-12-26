@@ -339,6 +339,23 @@ describe('SouscriptionService', () => {
       ).rejects.toThrow('avant le 2026-12-15');
     });
 
+    it('accepte un départ jusqu’à 10 jours après la fin du cycle, même à plus de 30 jours', async () => {
+      const finLointaine = { ...cycleEnCours, dateFin: '2027-01-08' };
+      brancherSouscriptionVerrouillee(makeSouscription());
+      cycleRepo.find.mockResolvedValueOnce([finLointaine]);
+      await expect(
+        service.lancerNouveauCycle(7, { dateDebut: '2027-01-19' }),
+      ).rejects.toThrow('au plus tard le 2027-01-18');
+
+      cycleRepo.find
+        .mockResolvedValueOnce([finLointaine])
+        .mockResolvedValueOnce([{ numero: 1 } as Cycle]);
+      souscriptionRepo.findOne.mockResolvedValueOnce(makeSouscription());
+      await expect(
+        service.lancerNouveauCycle(7, { dateDebut: '2027-01-18' }),
+      ).resolves.toMatchObject({ dateDebut: '2027-01-18' });
+    });
+
     it('crée un cycle « à venir » au jour choisi, avec la nouvelle mise', async () => {
       brancherSouscriptionVerrouillee(makeSouscription());
       cycleRepo.find
@@ -408,7 +425,7 @@ describe('SouscriptionService', () => {
       ).toThrow(BadRequestException);
       expect(() =>
         verifierDateDepart('2027-01-10', '2026-12-10', '2026-12-10'),
-      ).toThrow('30 prochains jours');
+      ).toThrow('au plus tard le 2027-01-09');
     });
   });
 

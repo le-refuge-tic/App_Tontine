@@ -28,6 +28,10 @@ export class Notification {
   @CreateDateColumn({ type: 'timestamptz' })
   date!: Date;
 
+  /** Groupe concerné (tontine de groupe) : l'app l'ouvre au toucher. */
+  @Column({ name: 'groupe_id', type: 'int', nullable: true })
+  groupeId!: number | null;
+
   @ManyToOne(() => Membre, (m) => m.notifications, {
     nullable: false,
     onDelete: 'RESTRICT',

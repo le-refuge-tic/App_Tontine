@@ -1,5 +1,21 @@
 import { requete } from "./client";
-import type { ApercuGroupe, DetailGroupe, InvitationGroupe, MonGroupe, NouveauGroupe, ReglesGroupes } from "./types";
+import { urlRetourPaiement } from "@/utils/paiement";
+import type {
+  ApercuGroupe,
+  ApercuRetraitGroupe,
+  ApercuVersementGroupe,
+  ChoixTours,
+  DemandeRetraitEpargne,
+  DetailGroupe,
+  GroupeAFaire,
+  InvitationGroupe,
+  MonGroupe,
+  NouveauGroupe,
+  PaiementDemande,
+  ReglesGroupes,
+  ResultatDepotEpargne,
+} from "./types";
+import type { ResultatRetrait } from "./retraits";
 
 /** GET /groupes/regles — tailles, limites et règles à accepter. */
 export const obtenirRegles = () => requete<ReglesGroupes>("/groupes/regles");
@@ -47,3 +63,35 @@ export const lancerGroupe = (id: number, dateDepart?: string) =>
 
 /** POST /groupes/:id/annuler — annuler avant le lancement (créateur). */
 export const annulerGroupe = (id: number) => requete<DetailGroupe>(`/groupes/${id}/annuler`, { method: "POST" });
+
+/** GET /groupes/a-faire — ce que mes groupes attendent de moi (accueil). */
+export const listerAFaire = () => requete<GroupeAFaire[]>("/groupes/a-faire");
+
+/** POST /groupes/:id/apercu-versement — montant et frais avant de payer ; rien n'est créé. */
+export const apercuVersement = (id: number, choix: ChoixTours) =>
+  requete<ApercuVersementGroupe>(`/groupes/${id}/apercu-versement`, { method: "POST", body: { ...choix } });
+
+/** POST /groupes/:id/versements — payer des tours, pour moi ou pour un membre (chef). */
+export const payerTours = (id: number, choix: ChoixTours, paiement: PaiementDemande) =>
+  requete<ResultatDepotEpargne>(`/groupes/${id}/versements`, {
+    method: "POST",
+    body: { ...choix, urlRetour: urlRetourPaiement(), ...paiement },
+  });
+
+/** GET /groupes/:id/apercu-retrait — frais et net d'un retrait. 403 KYC_REQUIS au-delà du plafond. */
+export const apercuRetraitGroupe = (id: number, demande: DemandeRetraitEpargne) =>
+  requete<ApercuRetraitGroupe>(
+    `/groupes/${id}/apercu-retrait?${"total" in demande ? "total=true" : `montant=${demande.montant}`}`,
+  );
+
+/** POST /groupes/:id/retraits — retrait vers Mobile Money (jeton du code de retrait). */
+export const retirerDuGroupe = (
+  id: number,
+  demande: DemandeRetraitEpargne,
+  jetonRetrait: string,
+  moyenPaiementId?: number,
+) =>
+  requete<ResultatRetrait>(`/groupes/${id}/retraits`, {
+    method: "POST",
+    body: { ...demande, jetonRetrait, ...(moyenPaiementId === undefined ? {} : { moyenPaiementId }) },
+  });
