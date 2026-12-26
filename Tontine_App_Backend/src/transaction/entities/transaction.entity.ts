@@ -17,6 +17,7 @@ import { RetraitEpargne } from '../../retrait-epargne/entities/retrait-epargne.e
 import { Epargne } from '../../epargne/entities/epargne.entity';
 import { MoyenPaiement } from '../../pays/entities/moyen-paiement.entity';
 import { Cycle } from '../../cycle/entities/cycle.entity';
+import { Groupe } from '../../groupe/entities/groupe.entity';
 
 /**
  * Transaction Mobile Money (dépôt / retrait). Création publique interdite :
@@ -127,6 +128,18 @@ export class Transaction {
     onDelete: 'RESTRICT',
   })
   epargne!: Epargne | null;
+
+  /**
+   * Tontine de groupe (versement ou retrait). Non null : `confirmer()` suit la
+   * logique des groupes. Jamais avec une épargne ou un cycle (CHECK en base).
+   */
+  @ManyToOne(() => Groupe, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'groupe_id' })
+  groupe?: Groupe | null;
+
+  /** Versement de groupe : échéances visées, identifiants triés. */
+  @Column({ type: 'jsonb', nullable: true })
+  echeancesCibles?: number[] | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   dateOperation!: Date;

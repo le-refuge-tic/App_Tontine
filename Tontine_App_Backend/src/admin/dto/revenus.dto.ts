@@ -14,6 +14,7 @@ export const TYPES_REVENU = [
   TypeEcriture.RETENUE_COTISATION,
   TypeEcriture.RETENUE_EPARGNE,
   TypeEcriture.INTERET,
+  TypeEcriture.COMMISSION_GROUPE,
 ] as const;
 export type TypeRevenu = (typeof TYPES_REVENU)[number];
 

@@ -57,7 +57,7 @@ export class PortefeuilleService {
   async trouverMoi(membreId: number): Promise<PortefeuilleVue> {
     // Retraits en attente : on les déduit du retirable pour que le membre ne
     // puisse pas initier deux retraits simultanés.
-    // NB : `epargne_id IS NULL` isole les retraits de cotisation des retraits
+    // NB : `epargne_id IS NULL` (et `groupe_id IS NULL`) isole les retraits de cotisation des retraits
     // d'épargne (type `retrait` partagé). Un retrait d'épargne en attente ne
     // doit pas réduire le retirable de cotisation.
     const lireRetraitReserve = this.txRepo
@@ -67,6 +67,7 @@ export class PortefeuilleService {
       .andWhere('tx.type = :type', { type: TypeTransaction.RETRAIT })
       .andWhere('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
       .andWhere('tx.epargne_id IS NULL')
+      .andWhere('tx.groupe_id IS NULL')
       .getRawOne<{ total: string }>();
 
     // Lectures indépendantes, lancées en même temps.

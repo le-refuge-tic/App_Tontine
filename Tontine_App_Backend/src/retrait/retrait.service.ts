@@ -169,7 +169,7 @@ export class RetraitService {
     membreId: number,
     manager: EntityManager,
   ): Promise<number> {
-    // NB : `epargne_id IS NULL` isole les retraits de cotisation des retraits
+    // NB : `epargne_id IS NULL` (et `groupe_id IS NULL`) isole les retraits de cotisation des retraits
     // d'épargne (même type `retrait`, mais sans effet sur la cotisation).
     const resultat = await manager
       .getRepository(Transaction)
@@ -179,6 +179,7 @@ export class RetraitService {
       .andWhere('tx.type = :type', { type: TypeTransaction.RETRAIT })
       .andWhere('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
       .andWhere('tx.epargne_id IS NULL')
+      .andWhere('tx.groupe_id IS NULL')
       .getRawOne<{ total: string }>();
     return Number(resultat?.total ?? 0);
   }

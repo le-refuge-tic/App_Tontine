@@ -46,6 +46,7 @@ export const SOURCES_CAISSE: Record<string, string> = {
   retenue_epargne: "Retenues sur les projets",
   retenue_cotisation: "Retenues sur les cotisations",
   interet: "Intérêts",
+  commission_groupe: "Commissions des groupes",
 };
 
 export const TYPES_REVENU: Record<TypeRevenu, string> = {
@@ -55,6 +56,7 @@ export const TYPES_REVENU: Record<TypeRevenu, string> = {
   retenue_cotisation: "Retenues sur les cotisations",
   retenue_epargne: "Retenues sur les projets",
   interet: "Intérêts",
+  commission_groupe: "Commissions des groupes",
 };
 
 type Unite = "montant" | "%" | "jours" | "mains" | "mois" | "minutes" | "points" | "essais" | "fois";
@@ -95,7 +97,7 @@ export const GROUPES_PARAMETRES: { titre: string; parametres: LibelleParametre[]
   {
     titre: "Vérification d'identité (KYC)",
     parametres: [
-      { cle: "plafond_retrait_sans_kyc", titre: "Plafond sans vérification", aide: "Total des retraits (cotisation et projets) permis sur la durée ci-dessous à un membre dont l'identité n'est pas vérifiée.", unite: "montant" },
+      { cle: "plafond_retrait_sans_kyc", titre: "Plafond sans vérification", aide: "Total des retraits (cotisation, projets et groupes) permis sur la durée ci-dessous à un membre dont l'identité n'est pas vérifiée.", unite: "montant" },
       { cle: "duree_plafond_retrait_sans_kyc_jours", titre: "Durée du plafond", aide: "Les retraits plus anciens ne comptent plus.", unite: "jours" },
     ],
   },
@@ -106,6 +108,7 @@ export const GROUPES_PARAMETRES: { titre: string; parametres: LibelleParametre[]
       { cle: "groupe_cotisation_minimale", titre: "Cotisation minimale", aide: "Par main et par tour.", unite: "montant" },
       { cle: "groupe_cagnotte_maximale", titre: "Cagnotte maximale", aide: "Somme versée à un tour. FedaPay limite un versement à 1 000 000.", unite: "montant" },
       { cle: "groupe_part_mains_par_personne", titre: "Part maximale par personne", aide: "Part des mains d'un groupe qu'une même personne peut prendre.", unite: "%" },
+      { cle: "groupe_commission", titre: "Commission sur la cagnotte", aide: "Prise une fois par tour, sur la cagnotte complète. Les groupes existants ne changent pas.", unite: "%" },
     ],
   },
   {

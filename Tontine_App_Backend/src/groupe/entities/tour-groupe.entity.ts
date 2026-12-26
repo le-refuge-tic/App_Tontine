@@ -10,6 +10,12 @@ import {
 import { Groupe } from './groupe.entity';
 import { MainGroupe } from './main-groupe.entity';
 
+export enum StatutTourGroupe {
+  OUVERT = 'ouvert',
+  /** Cagnotte attribuée. Un versement en retard va au même bénéficiaire. */
+  CLOTURE = 'cloture',
+}
+
 /** Un tour : date limite des versements et main qui reçoit la cagnotte. */
 @Entity({ name: 'tours_groupe' })
 @Unique('UQ_tour_groupe_numero', ['groupe', 'numero'])
@@ -34,4 +40,17 @@ export class TourGroupe {
   @OneToOne(() => MainGroupe, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'beneficiaire_id' })
   beneficiaire!: MainGroupe;
+
+  @Column({ type: 'varchar', length: 10, default: StatutTourGroupe.OUVERT })
+  statut!: StatutTourGroupe;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  clotureLe!: Date | null;
+
+  /** Commission déjà prise (clôture, ou premier argent reçu ensuite). */
+  @Column({ type: 'int', default: 0 })
+  commission!: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  rappelEnvoyeLe!: Date | null;
 }

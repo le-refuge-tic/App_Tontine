@@ -128,6 +128,8 @@ export interface Transaction {
   dateOperation: string;
   membre?: Pick<Membre, "id" | "nom" | "phone" | "codePays">;
   epargne?: { id: number; nom: string } | null;
+  /** Versement ou retrait d'une tontine de groupe. */
+  groupe?: { id: number; nom: string } | null;
   moyenPaiement?: { id: number; libelle: string } | null;
   /** Retrait de cotisation : cycle choisi. Null pour les dépôts et les projets. */
   cycle?: CycleRetrait | null;
@@ -135,7 +137,8 @@ export interface Transaction {
 
 export interface TableauDeBord {
   membres: Partial<Record<StatutMembre, number>>;
-  soldes: { cotisation: number; epargne: number; bloque: number };
+  /** `groupe` : à retirer ; `groupeEnCours` : versé pour des tours pas encore clôturés. */
+  soldes: { cotisation: number; epargne: number; bloque: number; groupe: number; groupeEnCours: number };
   caisseApplication: Record<string, number>;
   transactionsEnAttente: { nombre: number; montant: number };
 }
@@ -146,7 +149,8 @@ export type TypeRevenu =
   | "penalite"
   | "retenue_cotisation"
   | "retenue_epargne"
-  | "interet";
+  | "interet"
+  | "commission_groupe";
 
 export interface Revenus {
   total: number;
@@ -189,7 +193,12 @@ export interface Projet {
 
 export interface FicheMembre {
   membre: Membre;
-  portefeuille: { soldeCotisation: number; soldeEpargne: number; soldeBloque: number } | null;
+  portefeuille: {
+    soldeCotisation: number;
+    soldeEpargne: number;
+    soldeBloque: number;
+    soldeGroupe: number;
+  } | null;
   cycleEnCours: {
     id: number;
     numero: number;

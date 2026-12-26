@@ -21,6 +21,11 @@ import {
 import { Transaction } from './entities/transaction.entity';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
+import { recalculerPortefeuille } from '../portefeuille/recalculer-portefeuille';
+import {
+  confirmerRetraitGroupe,
+  confirmerVersementGroupe,
+} from '../groupe/argent-groupe';
 import { Portefeuille } from '../portefeuille/entities/portefeuille.entity';
 import { JourCotisation } from '../jour-cotisation/entities/jour-cotisation.entity';
 import { Cycle } from '../cycle/entities/cycle.entity';
@@ -437,6 +442,7 @@ export class TransactionService implements OnApplicationBootstrap {
    * - Transaction liée à une épargne (`epargne` non null) :
    *     · RETRAIT → confirmerRetraitEpargne()
    *     · DEPOT   → confirmerDepotEpargne()
+   * - Transaction liée à un groupe (`groupe` non null) → confirmerGroupe()
    * - Sinon (cotisation, comportement inchangé) :
    *     · RETRAIT → confirmerRetrait()
    *     · DEPOT   → confirmerDepot()
@@ -496,6 +502,7 @@ export class TransactionService implements OnApplicationBootstrap {
         epargne: true,
         retraitEpargne: true,
         cycle: true,
+        groupe: true,
       },
     });
     if (!transaction) {
@@ -506,15 +513,20 @@ export class TransactionService implements OnApplicationBootstrap {
 
     // 3) Une seule opération à la fois par membre (même verrou que les
     //    retraits). Toujours APRÈS celui de la transaction.
-    await manager
-      .getRepository(Portefeuille)
-      .createQueryBuilder('p')
-      .setLock('pessimistic_write')
-      .where('p.membre_id = :membreId', { membreId: transaction.membre.id })
-      .getOne();
+    //    Groupe : le verrou du groupe passe AVANT celui des portefeuilles
+    //    (`argent-groupe.ts`), donc pas ici.
+    if (transaction.groupe == null) {
+      await manager
+        .getRepository(Portefeuille)
+        .createQueryBuilder('p')
+        .setLock('pessimistic_write')
+        .where('p.membre_id = :membreId', { membreId: transaction.membre.id })
+        .getOne();
+    }
 
-    // Opération d'épargne ?
-    if (transaction.epargne != null) {
+    if (transaction.groupe != null) {
+      await this.confirmerGroupe(transaction, manager);
+    } else if (transaction.epargne != null) {
       if (transaction.type === TypeTransaction.RETRAIT) {
         await this.confirmerRetraitEpargne(transaction, manager);
       } else {
@@ -547,9 +559,11 @@ export class TransactionService implements OnApplicationBootstrap {
       const membreId = transaction.membre.id;
       const { symboleDevise } = await this.paysService.duMembre(membreId);
       const destination =
-        transaction.epargne != null
-          ? `votre projet « ${transaction.epargne.nom} »`
-          : 'votre solde de cotisation';
+        transaction.groupe != null
+          ? `le groupe « ${transaction.groupe.nom} »`
+          : transaction.epargne != null
+            ? `votre projet « ${transaction.epargne.nom} »`
+            : 'votre solde de cotisation';
       await manager.transaction((m) =>
         m.getRepository(Notification).insert({
           membre: { id: membreId },
@@ -575,6 +589,36 @@ export class TransactionService implements OnApplicationBootstrap {
         { id: transactionId, statut: StatutTransaction.EN_ATTENTE },
         { statut: StatutTransaction.ECHOUE },
       );
+  }
+
+  /**
+   * Tontine de groupe : versement ou retrait. Frais réels relus avant de
+   * verrouiller le groupe (appel réseau). Le montant crédité reste celui
+   * demandé par le membre : montant − frais estimés à la création.
+   */
+  private async confirmerGroupe(
+    transaction: Transaction,
+    manager: EntityManager,
+  ): Promise<void> {
+    const montantVerse = transaction.montant - transaction.fraisFedapay;
+    const estRetrait = transaction.type === TypeTransaction.RETRAIT;
+    if (transaction.idFedapay) {
+      try {
+        const { fees } = estRetrait
+          ? await this.fedapayClient.lirePayout(transaction.idFedapay)
+          : await this.fedapayClient.lireTransaction(transaction.idFedapay);
+        transaction.fraisFedapay = fees;
+      } catch (err: unknown) {
+        this.logger.warn(
+          `Impossible de relire les frais FedaPay pour la transaction de groupe ${transaction.id} : ${(err as Error).message}`,
+        );
+      }
+    }
+    transaction.statut = StatutTransaction.REUSSI;
+    await manager.getRepository(Transaction).save(transaction);
+
+    if (estRetrait) await confirmerRetraitGroupe(manager, transaction);
+    else await confirmerVersementGroupe(manager, transaction, montantVerse);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -616,7 +660,7 @@ export class TransactionService implements OnApplicationBootstrap {
     const jourIds = transaction.joursCibles ?? [];
 
     if (jourIds.length === 0) {
-      await this.recalculerPortefeuille(membreId, manager);
+      await recalculerPortefeuille(membreId, manager);
       return;
     }
 
@@ -695,7 +739,7 @@ export class TransactionService implements OnApplicationBootstrap {
     }
 
     // 4. Recalculer le portefeuille.
-    await this.recalculerPortefeuille(membreId, manager);
+    await recalculerPortefeuille(membreId, manager);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -819,7 +863,7 @@ export class TransactionService implements OnApplicationBootstrap {
     }
 
     // 4. Recalculer le portefeuille.
-    await this.recalculerPortefeuille(membreId, manager);
+    await recalculerPortefeuille(membreId, manager);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -922,7 +966,7 @@ export class TransactionService implements OnApplicationBootstrap {
     }
 
     // 4. Recalculer le portefeuille.
-    await this.recalculerPortefeuille(membreId, manager);
+    await recalculerPortefeuille(membreId, manager);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1051,7 +1095,7 @@ export class TransactionService implements OnApplicationBootstrap {
     }
 
     // 5. Recalculer le portefeuille.
-    await this.recalculerPortefeuille(membreId, manager);
+    await recalculerPortefeuille(membreId, manager);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1126,88 +1170,5 @@ export class TransactionService implements OnApplicationBootstrap {
       },
     });
     return count === 0;
-  }
-
-  /**
-   * Recalcule le portefeuille du membre depuis le grand livre des écritures.
-   *
-   * - soldeCotisation = SUM(cotisation credit) − SUM(cotisation debit)
-   *                     − SUM(retrait|penalite_cotisation|retenue_cotisation debit)
-   *                     − SUM(fonds_caisse debit)
-   *   Le fonds de caisse appartient à l'application dès son prélèvement
-   *   (décision du 18/12/2026) : il n'est jamais dans le solde du membre.
-   *   `liberation_fonds` n'est plus écrite (anciennes données : base remise à zéro).
-   * - soldeEpargne    = SUM(epargne credit) − SUM(epargne|retrait_epargne|penalite|retenue_epargne debit)
-   * - soldeBloque     = SUM(gage_bloque credit) − SUM(gage_libere|gage_preleve debit)
-   */
-  private async recalculerPortefeuille(
-    membreId: number,
-    manager: EntityManager,
-  ): Promise<void> {
-    const eRepo = manager.getRepository(EcritureComptable);
-
-    const rawResult = await eRepo
-      .createQueryBuilder('e')
-      .select(
-        `COALESCE(SUM(CASE WHEN e.type = 'cotisation' AND e.sens = 'credit' THEN e.montant ELSE 0 END), 0)`,
-        'coti_credit',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type = 'cotisation' AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
-        'coti_debit',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type IN ('retrait','fonds_caisse','penalite_cotisation','retenue_cotisation') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
-        'retrait_debit',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type = 'epargne' AND e.sens = 'credit' THEN e.montant ELSE 0 END), 0)`,
-        'epargne_credit',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type IN ('epargne','retrait_epargne','penalite','retenue_epargne') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
-        'epargne_debit',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type = 'gage_bloque' AND e.sens = 'credit' THEN e.montant ELSE 0 END), 0)`,
-        'bloque_credit',
-      )
-      .addSelect(
-        `COALESCE(SUM(CASE WHEN e.type IN ('gage_libere','gage_preleve') AND e.sens = 'debit' THEN e.montant ELSE 0 END), 0)`,
-        'bloque_debit',
-      )
-      .where('e.membre_id = :membreId', { membreId })
-      .getRawOne<{
-        coti_credit: string;
-        coti_debit: string;
-        retrait_debit: string;
-        epargne_credit: string;
-        epargne_debit: string;
-        bloque_credit: string;
-        bloque_debit: string;
-      }>();
-
-    const soldeCotisation = Math.max(
-      0,
-      Number(rawResult?.coti_credit ?? 0) -
-        Number(rawResult?.coti_debit ?? 0) -
-        Number(rawResult?.retrait_debit ?? 0),
-    );
-    const soldeEpargne = Math.max(
-      0,
-      Number(rawResult?.epargne_credit ?? 0) -
-        Number(rawResult?.epargne_debit ?? 0),
-    );
-    const soldeBloque = Math.max(
-      0,
-      Number(rawResult?.bloque_credit ?? 0) -
-        Number(rawResult?.bloque_debit ?? 0),
-    );
-    await manager
-      .getRepository(Portefeuille)
-      .update(
-        { membre: { id: membreId } },
-        { soldeCotisation, soldeEpargne, soldeBloque },
-      );
   }
 }

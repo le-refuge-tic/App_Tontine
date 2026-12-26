@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
   ManyToOne,
   OneToOne,
   PrimaryGeneratedColumn,
@@ -12,6 +13,7 @@ import { SensEcriture, TypeEcriture } from '../../common/enums';
 import { Membre } from '../../membre/entities/membre.entity';
 import { Transaction } from '../../transaction/entities/transaction.entity';
 import { Cycle } from '../../cycle/entities/cycle.entity';
+import { Groupe } from '../../groupe/entities/groupe.entity';
 import { Pret } from '../../pret/entities/pret.entity';
 import { Remboursement } from '../../remboursement/entities/remboursement.entity';
 import { CaisseApplication } from '../../caisse-application/entities/caisse-application.entity';
@@ -76,6 +78,11 @@ export class EcritureComptable {
   })
   remboursement!: Remboursement | null;
 
+  /** Tontine de groupe concernée. */
+  @ManyToOne(() => Groupe, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'groupe_id' })
+  groupe?: Groupe | null;
+
   /** Caisse d'application associée (côté inverse, optionnel). */
   @OneToOne(() => CaisseApplication, (c) => c.ecritureComptable)
   caisseApplication?: CaisseApplication;
@@ -118,6 +125,7 @@ export class EcritureComptable {
         cycle: donnees.cycle ?? null,
         pret: donnees.pret ?? null,
         remboursement: donnees.remboursement ?? null,
+        ...(donnees.groupe ? { groupe: donnees.groupe } : {}),
         // Sans date fournie, la base date l'écriture (cas normal).
         ...(donnees.date ? { date: donnees.date } : {}),
       }),
@@ -136,6 +144,7 @@ export interface DonneesEcriture {
   cycle?: { id: number } | null;
   pret?: { id: number } | null;
   remboursement?: { id: number } | null;
+  groupe?: { id: number } | null;
   /**
    * Date de l'écriture, RÉSERVÉE AUX SEEDS DE DÉVELOPPEMENT (historique passé).
    * Le code de production ne la fournit jamais : la base date l'écriture.

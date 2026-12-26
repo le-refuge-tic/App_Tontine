@@ -16,10 +16,11 @@ import { decrireCycle, nomCycle } from "../utils/cycles";
 import { Definitions, PastilleTransaction } from "./Elements";
 import { Fenetre } from "./Fenetre";
 
-const objet = (t: Transaction) => (t.epargne ? `Projet « ${t.epargne.nom} »` : "Cotisation");
+const objet = (t: Transaction) =>
+  t.groupe ? `Groupe « ${t.groupe.nom} »` : t.epargne ? `Projet « ${t.epargne.nom} »` : "Cotisation";
 /** Tableau : « Cotisation · cycle n° 2 » pour un retrait de cotisation. */
 const objetCourt = (t: Transaction) => (t.cycle ? `${objet(t)} · ${nomCycle(t.cycle)}` : objet(t));
-const estRetraitCotisation = (t: Transaction) => t.type === "retrait" && !t.epargne;
+const estRetraitCotisation = (t: Transaction) => t.type === "retrait" && !t.epargne && !t.groupe;
 
 /** Tableau de transactions. `codePays` : fiche d'un membre (colonne « Membre » retirée). */
 export function ListeTransactions({

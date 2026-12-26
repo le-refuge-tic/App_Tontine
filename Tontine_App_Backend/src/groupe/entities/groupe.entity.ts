@@ -19,6 +19,8 @@ export enum StatutGroupe {
   LANCE = 'lance',
   /** Annulé par le créateur avant le lancement. */
   ANNULE = 'annule',
+  /** Tous les tours sont clôturés. Les retards peuvent encore être payés. */
+  TERMINE = 'termine',
 }
 
 export enum RythmeGroupe {
@@ -75,6 +77,19 @@ export class Groupe {
   @Column({ type: 'int' })
   maxMainsParPersonne!: number;
 
+  /** Commission sur la cagnotte complète (%), prise une fois par tour. */
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    default: 0,
+    transformer: {
+      to: (v: number) => v,
+      from: (v: string) => Number(v),
+    },
+  })
+  tauxCommission!: number;
+
   @Column({ type: 'varchar', length: 10 })
   rythme!: RythmeGroupe;
 
@@ -104,6 +119,9 @@ export class Groupe {
 
   @Column({ type: 'timestamptz', nullable: true })
   annuleLe!: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  termineLe!: Date | null;
 
   @OneToMany(() => AdhesionGroupe, (a) => a.groupe)
   adhesions!: AdhesionGroupe[];

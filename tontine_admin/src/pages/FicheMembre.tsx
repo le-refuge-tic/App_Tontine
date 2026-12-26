@@ -115,6 +115,10 @@ function Soldes({ fiche, pays }: { fiche: Fiche; pays?: Pays }) {
         <strong>{montant(fiche.portefeuille?.soldeEpargne)}</strong>
       </div>
       <div>
+        <span>Groupes</span>
+        <strong>{montant(fiche.portefeuille?.soldeGroupe)}</strong>
+      </div>
+      <div>
         <span>Bloqué en garantie</span>
         <strong>{montant(fiche.portefeuille?.soldeBloque)}</strong>
       </div>

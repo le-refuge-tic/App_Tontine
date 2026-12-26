@@ -34,4 +34,5 @@ export const PARAMETRES_INDISPENSABLES: ReadonlySet<string> = new Set([
   'groupe_cotisation_minimale',
   'groupe_cagnotte_maximale',
   'groupe_part_mains_par_personne',
+  'groupe_commission',
 ]);

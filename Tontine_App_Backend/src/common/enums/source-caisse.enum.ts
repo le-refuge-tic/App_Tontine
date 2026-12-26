@@ -9,4 +9,6 @@ export enum SourceCaisse {
   INTERET = 'interet',
   /** Retenue sur un retrait de cotisation à terme (la pénalité utilise PENALITE). */
   RETENUE_COTISATION = 'retenue_cotisation',
+  /** Commission sur la cagnotte d'une tontine de groupe. */
+  COMMISSION_GROUPE = 'commission_groupe',
 }

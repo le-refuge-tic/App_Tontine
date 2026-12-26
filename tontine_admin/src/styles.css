@@ -95,7 +95,7 @@ code { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap:
 .colonnes > * { min-width: 0; }
 
 /* Zone bleu nuit des soldes, comme l'accueil de l'application. */
-.bandeau { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--nuit); color: #fff; border-radius: var(--rayon); padding: 26px 8px; margin-bottom: 20px; }
+.bandeau { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--nuit); color: #fff; border-radius: var(--rayon); padding: 26px 8px; margin-bottom: 20px; }
 .bandeau div { padding: 0 22px; }
 .bandeau div + div { border-left: 1px solid rgb(255 255 255 / 0.18); }
 .bandeau span { display: block; color: rgb(255 255 255 / 0.78); font-size: 0.9375rem; }
@@ -323,7 +323,7 @@ textarea { display: block; width: 100%; resize: vertical; }
   h1 { font-size: 1.5rem; }
   .carte { padding: 18px 16px; }
   .grille-2, .grille-3 { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .bandeau { grid-template-columns: minmax(0, 1fr); padding: 6px 20px; }
+  .bandeau { grid-auto-flow: row; padding: 6px 20px; }
   .bandeau div { padding: 14px 0; }
   .bandeau div + div { border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.18); }
   .bandeau strong { font-size: 1.375rem; margin: 0; }

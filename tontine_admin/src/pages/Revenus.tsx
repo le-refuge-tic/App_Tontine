@@ -44,7 +44,7 @@ export function Revenus() {
 
   return (
     <>
-      <Entete titre="Revenus" texte="Ce que l'application gagne : fonds de caisse, pénalités et retenues." />
+      <Entete titre="Revenus" texte="Ce que l'application gagne : fonds de caisse, pénalités, retenues et commissions des groupes." />
       <div className="filtres">
         <Segments
           nom="Période"

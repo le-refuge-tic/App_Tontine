@@ -3,16 +3,20 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
+  IsPositive,
   IsString,
   Length,
   Matches,
   Max,
   Min,
 } from 'class-validator';
+import { AvecPaiementDto } from '../../common/dto/paiement-depot.dto';
 import { ModeOrdreGroupe, RythmeGroupe } from '../entities/groupe.entity';
 
 const FORMAT_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -115,4 +119,56 @@ export class LancerGroupeDto {
   @IsOptional()
   @Matches(FORMAT_DATE, { message: MESSAGE_DATE })
   dateDepart?: string;
+}
+
+/** Corps de `POST /groupes/:id/versements`. */
+export class VersementGroupeDto extends AvecPaiementDto {
+  @ApiProperty({
+    example: [3],
+    description:
+      'Numéros des tours à payer : en retard, en cours ou en avance. Toutes ' +
+      'mes mains sont payées. Voir `argent.mesVersements` du groupe.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  tours!: number[];
+
+  @ApiPropertyOptional({
+    description:
+      'Payer à la place de ce membre (créateur du groupe seulement) : ses ' +
+      'tours en retard et le prochain tour.',
+  })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  pourMembreId?: number;
+}
+
+/** Corps de `POST /groupes/:id/retraits`. */
+export class RetraitGroupeDto {
+  @ApiPropertyOptional({
+    description: 'Montant à retirer. Exclusif avec total.',
+  })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  montant?: number;
+
+  @ApiPropertyOptional({ description: 'Tout retirer. Exclusif avec montant.' })
+  @IsOptional()
+  @IsBoolean()
+  total?: boolean;
+
+  @ApiProperty({ description: 'Jeton de retrait (durée 5 min).' })
+  @IsString()
+  jetonRetrait!: string;
+
+  @ApiPropertyOptional({ description: 'Moyen de paiement (id de GET /pays).' })
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  moyenPaiementId?: number;
 }

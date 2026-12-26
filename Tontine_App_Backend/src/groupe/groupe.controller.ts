@@ -9,8 +9,10 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApercuRetraitDto } from '../common/dto/apercu-retrait.dto';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Membre } from '../membre/entities/membre.entity';
 import {
@@ -19,14 +21,22 @@ import {
   LancerGroupeDto,
   OrdreGroupeDto,
   RejoindreGroupeDto,
+  RetraitGroupeDto,
+  VersementGroupeDto,
 } from './dto/groupe.dto';
 import { GroupeService } from './groupe.service';
+import { RetraitGroupeService } from './retrait-groupe.service';
+import { VersementGroupeService } from './versement-groupe.service';
 
 @ApiTags('groupes')
 @ApiBearerAuth()
 @Controller('groupes')
 export class GroupeController {
-  constructor(private readonly groupeService: GroupeService) {}
+  constructor(
+    private readonly groupeService: GroupeService,
+    private readonly versementService: VersementGroupeService,
+    private readonly retraitService: RetraitGroupeService,
+  ) {}
 
   @ApiOperation({
     summary: 'Tailles, limites et règles à accepter pour un groupe.',
@@ -80,7 +90,43 @@ export class GroupeController {
     @Param('id', ParseIntPipe) id: number,
     @UtilisateurCourant() courant: Membre,
   ) {
-    return this.groupeService.detail(id, courant.id);
+    return this.groupeService.consulter(id, courant.id);
+  }
+
+  @ApiOperation({
+    summary: 'Payer un ou plusieurs tours (en retard, en cours, en avance).',
+  })
+  @Post(':id/versements')
+  verser(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: VersementGroupeDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.versementService.creer(id, courant.id, dto);
+  }
+
+  @ApiOperation({
+    summary: "Aperçu d'un retrait de mon argent du groupe (frais, net).",
+  })
+  @Get(':id/apercu-retrait')
+  apercuRetrait(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: ApercuRetraitDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.retraitService.apercu(id, courant.id, query);
+  }
+
+  @ApiOperation({
+    summary: 'Retirer mon argent du groupe vers Mobile Money.',
+  })
+  @Post(':id/retraits')
+  retirer(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RetraitGroupeDto,
+    @UtilisateurCourant() courant: Membre,
+  ) {
+    return this.retraitService.creer(id, courant.id, dto);
   }
 
   @ApiOperation({ summary: 'Sortir d’un groupe pas encore lancé.' })

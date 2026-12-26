@@ -33,6 +33,9 @@ import {
 import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
 import { EtatKyc, lireEtatKyc } from '../kyc/etat-kyc.util';
 import { AdhesionGroupe } from '../groupe/entities/adhesion-groupe.entity';
+import { aDesRetardsDeGroupe } from '../groupe/argent-groupe';
+import { EcheanceGroupe } from '../groupe/entities/echeance-groupe.entity';
+import { StatutTourGroupe } from '../groupe/entities/tour-groupe.entity';
 import { StatutGroupe } from '../groupe/entities/groupe.entity';
 import {
   ChangerStatutMembreDto,
@@ -75,6 +78,10 @@ export interface TableauDeBordAdmin {
     cotisation: number;
     epargne: number;
     bloque: number;
+    /** Reçu d'un groupe, pas encore retiré. */
+    groupe: number;
+    /** Payé pour des tours pas encore clôturés. */
+    groupeEnCours: number;
   };
   caisseApplication: Record<string, number>;
   transactionsEnAttente: { nombre: number; montant: number };
@@ -154,7 +161,21 @@ export class AdminService {
       .select('COALESCE(SUM(p.soldeCotisation), 0)', 'cotisation')
       .addSelect('COALESCE(SUM(p.soldeEpargne), 0)', 'epargne')
       .addSelect('COALESCE(SUM(p.soldeBloque), 0)', 'bloque')
-      .getRawOne<{ cotisation: string; epargne: string; bloque: string }>();
+      .addSelect('COALESCE(SUM(p.soldeGroupe), 0)', 'groupe')
+      .getRawOne<{
+        cotisation: string;
+        epargne: string;
+        bloque: string;
+        groupe: string;
+      }>();
+
+    const groupeEnCours = await manager
+      .getRepository(EcheanceGroupe)
+      .createQueryBuilder('eg')
+      .innerJoin('eg.tour', 't')
+      .select('COALESCE(SUM(eg.montantPaye), 0)', 'total')
+      .where('t.statut = :ouvert', { ouvert: StatutTourGroupe.OUVERT })
+      .getRawOne<{ total: string }>();
 
     const caisse = await manager
       .getRepository(CaisseApplication)
@@ -179,6 +200,8 @@ export class AdminService {
         cotisation: Number(soldes?.cotisation ?? 0),
         epargne: Number(soldes?.epargne ?? 0),
         bloque: Number(soldes?.bloque ?? 0),
+        groupe: Number(soldes?.groupe ?? 0),
+        groupeEnCours: Number(groupeEnCours?.total ?? 0),
       },
       caisseApplication: Object.fromEntries(
         caisse.map((l) => [l.source, Number(l.total)]),
@@ -243,6 +266,8 @@ export class AdminService {
             .createQueryBuilder('tx')
             .leftJoin('tx.epargne', 'e')
             .addSelect(['e.id', 'e.nom'])
+            .leftJoin('tx.groupe', 'gr')
+            .addSelect(['gr.id', 'gr.nom'])
             .leftJoin('tx.moyenPaiement', 'mp')
             .addSelect(['mp.id', 'mp.libelle']),
         )
@@ -283,6 +308,8 @@ export class AdminService {
         .addSelect(['m.id', 'm.nom', 'm.phone', 'm.codePays'])
         .leftJoin('tx.epargne', 'e')
         .addSelect(['e.id', 'e.nom'])
+        .leftJoin('tx.groupe', 'gr')
+        .addSelect(['gr.id', 'gr.nom'])
         .leftJoin('tx.moyenPaiement', 'mp')
         .addSelect(['mp.id', 'mp.libelle']),
     )
@@ -521,10 +548,11 @@ export class AdminService {
     const soldeRestant =
       (portefeuille?.soldeCotisation ?? 0) +
       (portefeuille?.soldeEpargne ?? 0) +
-      (portefeuille?.soldeBloque ?? 0);
+      (portefeuille?.soldeBloque ?? 0) +
+      (portefeuille?.soldeGroupe ?? 0);
     if (soldeRestant > 0) {
       throw new UnprocessableEntityException(
-        'Clôture impossible : le membre a encore de l’argent (cotisation, projets ou fonds bloqués).',
+        'Clôture impossible : le membre a encore de l’argent (cotisation, projets, groupes ou fonds bloqués).',
       );
     }
     const enAttente = await manager
@@ -553,6 +581,11 @@ export class AdminService {
     if (engage) {
       throw new UnprocessableEntityException(
         'Clôture impossible : le membre fait partie d’une tontine de groupe lancée.',
+      );
+    }
+    if (await aDesRetardsDeGroupe(manager, membreId)) {
+      throw new UnprocessableEntityException(
+        'Clôture impossible : il reste des retards à payer ou à recevoir dans une tontine de groupe.',
       );
     }
   }

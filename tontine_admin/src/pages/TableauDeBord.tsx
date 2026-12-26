@@ -24,6 +24,7 @@ export function TableauDeBord() {
   const caisse = Object.entries(d?.caisseApplication ?? {}).sort((a, b) => b[1] - a[1]);
   // Le fonds de caisse n'est plus dans le solde des membres : il appartient à l'app dès son prélèvement.
   const cotisationsDues = d ? d.soldes.cotisation : 0;
+  const groupes = d ? d.soldes.groupe + d.soldes.groupeEnCours : 0;
   const plusGrand = Math.max(1, ...caisse.map(([, v]) => v));
 
   return (
@@ -44,7 +45,7 @@ export function TableauDeBord() {
           <section className="bandeau" aria-label="Argent des membres">
             <div>
               <span>Total dû aux membres</span>
-              <strong>{montant(cotisationsDues + d.soldes.epargne)}</strong>
+              <strong>{montant(cotisationsDues + d.soldes.epargne + groupes)}</strong>
             </div>
             <div>
               <span>Dont cotisations</span>
@@ -54,10 +55,16 @@ export function TableauDeBord() {
               <span>Dont projets</span>
               <strong>{montant(d.soldes.epargne)}</strong>
             </div>
+            <div>
+              <span>Dont groupes</span>
+              <strong>{montant(groupes)}</strong>
+            </div>
           </section>
           <p className="note">
             Avant pénalités et retenues éventuelles. Les fonds de caisse ne sont pas compris : ils
             appartiennent à l'application.
+            {d.soldes.groupeEnCours > 0 &&
+              ` Groupes : ${montant(d.soldes.groupeEnCours)} attendent la date de leur tour.`}
             {d.soldes.bloque > 0 && ` Dont ${montant(d.soldes.bloque)} bloqués en garantie.`}
           </p>
 

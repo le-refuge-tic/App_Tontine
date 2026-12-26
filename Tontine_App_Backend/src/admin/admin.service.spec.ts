@@ -64,6 +64,8 @@ describe('AdminService', () => {
     revoquerTous = jest.fn().mockResolvedValue(undefined);
 
     const manager = {
+      // Aucun groupe : pas de retard à payer ni à recevoir.
+      query: jest.fn(() => Promise.resolve([])),
       getRepository: jest.fn((entite: { name: string }) => {
         switch (entite.name) {
           case 'Membre':

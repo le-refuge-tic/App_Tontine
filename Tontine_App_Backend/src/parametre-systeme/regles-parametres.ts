@@ -55,6 +55,7 @@ export const REGLES_PARAMETRES: Readonly<Record<string, RegleParametre>> = {
   groupe_cotisation_minimale: { nature: 'entier', min: 1, max: 10_000_000 },
   groupe_cagnotte_maximale: { nature: 'entier', min: 1, max: 100_000_000 },
   groupe_part_mains_par_personne: POURCENTAGE,
+  groupe_commission: POURCENTAGE,
   // Prêts
   mois_regularite_pret: { nature: 'entier', min: 0, max: 120 },
   multiplicateur_pret: { nature: 'entier', min: 1, max: 100 },
