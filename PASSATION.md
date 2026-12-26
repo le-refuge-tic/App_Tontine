@@ -4,6 +4,30 @@
 
 ---
 
+## Session des 25-26/12/2026 — tontine de groupe, lot 2 : l'argent (CODÉ, commité, poussé, migré sur Neon)
+
+- Plan et 4 points acceptés par Pédro. ⚠️ **Changement de plan** (Pédro, 25/12) : la commission porte sur la cagnotte
+  **complète**, une seule fois à la clôture ; les rattrapages arrivent entiers. Règles et code : `CLAUDE.md`,
+  « Tontine de groupe ».
+- Exemple (5 mains à 10 000, 1 seul versement reçu) : 10 000 − 1 375 = 8 625 ; puis chaque rattrapage = 10 000 entiers.
+- Personne n'a payé à la clôture : commission prise sur le premier argent reçu ensuite pour ce tour (vu par Pédro, accord le 25/12).
+- **26/12 : le créateur paie à la place d'un membre** (accord de Pédro). Remboursement automatique du créateur : remis après
+  le lancement. Colonne `paye_par_id` ajoutée à la migration du lot 2 (jamais lancée sur Neon).
+- Choix faits sans demander, à dire si Pédro n'est pas d'accord :
+  - somme versée en trop (dette déjà déduite entre-temps) : paie d'abord les autres dettes du payeur, le reste lui est rendu ;
+  - groupe `termine` après le dernier tour, retards encore payables ;
+  - notifications avec les types existants (`rappel_paiement`, `depot_confirme`, `retrait_effectue`) : les APK
+    actuelles ne connaissent pas de nouveau type.
+- Site admin : groupes dans le total dû (tableau de bord), fiche membre, transactions, revenus et paramètre. **Pas vu à l'écran.**
+- Vérifications : `npm test` → 36 suites, **602 passés** ; `test:integrite` → 6 suites, **63 passés** ; `eslint src test`,
+  `tsc` → exit 0 ; site admin `npm test` → **20 passés**, `lint`, `tsc` → exit 0. Migration lancée, annulée, relancée sur
+  une base jetable ; routes essayées sur un serveur local (versement → 503 : pas de clé FedaPay dans le Codespace).
+- **Aucun paiement réel chez FedaPay** : versements à essayer en sandbox, retraits bloqués par l'erreur 403.
+- Migration lancée sur Neon le 26/12 (aucun groupe en base), puis commit et push à la demande de Pédro.
+- **Reprise** : lot 3 (écrans mobiles des groupes), plan à présenter d'abord.
+
+---
+
 ## Session du 24/12/2026 (suite 2) — tontine de groupe, lot 1 (CODÉ, commité, poussé, migré sur Neon)
 
 - Plan et 4 points acceptés par Pédro. Règles et code : `CLAUDE.md`, « Tontine de groupe ».
@@ -16,7 +40,7 @@
 - Migration lancée sur Neon, puis commit et push à la demande de Pédro.
 - Réponses de Pédro pour le lot 2 (commission 2,75 %, dettes déduites, versement à la date prévue) : `CLAUDE.md`.
 - Render déployé et vérifié (`/groupes` → 401) ; Vercel pas vérifié.
-- **Reprise : le lot 2 n'est pas commencé.** Pédro a mis en pause après la présentation du plan (24/12). Il faut
+- **(Périmé : lot 2 codé le 25/12, voir plus haut.)** Pédro a mis en pause après la présentation du plan (24/12). Il faut
   d'abord son accord sur le plan et sur 3 points (propositions de l'architecte) :
   1. payer des tours en avance : autorisé, argent gardé jusqu'à la date du tour ;
   2. argent reçu en retard par un membre qui a des dettes : il paie d'abord ses dettes ;
