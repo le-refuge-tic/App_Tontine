@@ -7,7 +7,7 @@ import { useInvaliderDonnees } from "./useRequetes";
 /** Groupe en formation : les autres entrent ou acceptent l'ordre pendant qu'on regarde. */
 const DELAI_SUIVI_FORMATION_MS = 20_000;
 
-const cles = {
+export const clesGroupes = {
   tous: ["groupes"] as const,
   liste: ["groupes", "liste"] as const,
   // Sous `liste` : relu avec elle après chaque action.
@@ -22,18 +22,18 @@ const cles = {
 
 export function useMesGroupes() {
   const { estAuthentifie } = useAuth();
-  return useQuery({ queryKey: cles.liste, queryFn: groupes.listerGroupes, enabled: estAuthentifie });
+  return useQuery({ queryKey: clesGroupes.liste, queryFn: groupes.listerGroupes, enabled: estAuthentifie });
 }
 
 /** Accueil : groupes où j'ai un retard, un tour proche ou de l'argent à retirer. */
 export function useGroupesAFaire(actif: boolean) {
-  return useQuery({ queryKey: cles.aFaire, queryFn: groupes.listerAFaire, enabled: actif });
+  return useQuery({ queryKey: clesGroupes.aFaire, queryFn: groupes.listerAFaire, enabled: actif });
 }
 
 /** Total à payer, frais compris, calculé par le serveur. */
 export function useApercuVersement(id: number, choix: ChoixTours, actif: boolean) {
   return useQuery({
-    queryKey: cles.apercuVersement(id, choix),
+    queryKey: clesGroupes.apercuVersement(id, choix),
     queryFn: () => groupes.apercuVersement(id, choix),
     enabled: actif && choix.tours.length > 0,
     retry: false,
@@ -52,7 +52,7 @@ export function usePayerGroupe() {
 
 export function useApercuRetraitGroupe(id: number, demande: DemandeRetraitEpargne | null) {
   return useQuery({
-    queryKey: cles.apercuRetrait(id, demande),
+    queryKey: clesGroupes.apercuRetrait(id, demande),
     queryFn: () => groupes.apercuRetraitGroupe(id, demande!),
     enabled: demande !== null,
     retry: false,
@@ -73,12 +73,12 @@ export function useRetirerDuGroupe() {
 }
 
 export function useReglesGroupes(actif = true) {
-  return useQuery({ queryKey: cles.regles, queryFn: groupes.obtenirRegles, enabled: actif });
+  return useQuery({ queryKey: clesGroupes.regles, queryFn: groupes.obtenirRegles, enabled: actif });
 }
 
 export function useGroupe(id: number) {
   return useQuery({
-    queryKey: cles.detail(id),
+    queryKey: clesGroupes.detail(id),
     queryFn: () => groupes.obtenirGroupe(id),
     enabled: Number.isInteger(id),
     refetchInterval: (q) => (q.state.data?.statut === "en_formation" ? DELAI_SUIVI_FORMATION_MS : false),
@@ -88,7 +88,7 @@ export function useGroupe(id: number) {
 /** Montants calculés par le serveur avant la création. */
 export function useApercuGroupe(groupe: NouveauGroupe | null) {
   return useQuery({
-    queryKey: cles.apercu(groupe),
+    queryKey: clesGroupes.apercu(groupe),
     queryFn: () => groupes.apercuGroupe(groupe!),
     enabled: groupe !== null,
   });
@@ -107,10 +107,10 @@ function useActionGroupe<P>(action: (params: P) => Promise<DetailGroupe>) {
   return useMutation({
     mutationFn: action,
     onSuccess: (groupe) => {
-      qc.setQueryData(cles.detail(groupe.id), groupe);
-      void qc.invalidateQueries({ queryKey: cles.liste });
+      qc.setQueryData(clesGroupes.detail(groupe.id), groupe);
+      void qc.invalidateQueries({ queryKey: clesGroupes.liste });
     },
-    onError: () => void qc.invalidateQueries({ queryKey: cles.tous }),
+    onError: () => void qc.invalidateQueries({ queryKey: clesGroupes.tous }),
   });
 }
 
@@ -132,6 +132,6 @@ export function useQuitterGroupe(id: number) {
   return useMutation({
     mutationFn: () => groupes.quitterGroupe(id),
     // Pas le détail : je n'y ai plus accès (404).
-    onSuccess: () => void qc.invalidateQueries({ queryKey: cles.liste }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: clesGroupes.liste }),
   });
 }

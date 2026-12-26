@@ -13,16 +13,18 @@ interface ToastItem {
   id: number;
   message: string;
   type: TypeToast;
+  /** Toucher le message (ex. ouvrir le groupe dont il parle). */
+  onAppui?: () => void;
 }
 
 interface ContexteToast {
-  afficher: (message: string, type?: TypeToast) => void;
+  afficher: (message: string, type?: TypeToast, onAppui?: () => void) => void;
 }
 
 const ToastContext = createContext<ContexteToast | null>(null);
 
 /** Durée d'affichage avant disparition automatique (ms). */
-const DUREE_TOAST_MS = 4200;
+const DUREE_TOAST_MS = 5000;
 /** Nombre maximal de toasts empilés à l'écran. */
 const MAX_TOASTS = 3;
 
@@ -40,10 +42,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const retirer = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
   const afficher = useCallback(
-    (message: string, type: TypeToast = "info") => {
+    (message: string, type: TypeToast = "info", onAppui?: () => void) => {
       const id = Date.now() + Math.random();
       // Pas de doublon : le même message déjà visible n'est pas réaffiché.
-      setToasts((t) => (t.some((x) => x.message === message) ? t : [...t, { id, message, type }].slice(-MAX_TOASTS)));
+      setToasts((t) => (t.some((x) => x.message === message) ? t : [...t, { id, message, type, onAppui }].slice(-MAX_TOASTS)));
       setTimeout(() => retirer(id), DUREE_TOAST_MS);
     },
     [retirer],
@@ -74,19 +76,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /** Un toast : pastille d'icône colorée, message, bouton fermer. */
 function ToastElement({ toast, onFermer }: { toast: ToastItem; onFermer: () => void }) {
   const { couleur, fond, icone } = STYLE_TYPE[toast.type];
+  const { onAppui } = toast;
 
   return (
-    <View
-      style={styles.toast}
-      accessibilityRole="alert"
-      accessibilityLiveRegion="assertive"
-    >
-      <View style={[styles.pastille, { backgroundColor: fond }]}>
-        <Icone nom={icone} taille={22} couleur={couleur} />
-      </View>
-      <Text style={[theme.typographie.corps2Medium, styles.texte]} maxFontSizeMultiplier={1.3}>
-        {toast.message}
-      </Text>
+    <View style={styles.toast}>
+      <Pressable
+        disabled={!onAppui}
+        onPress={() => {
+          onFermer();
+          onAppui?.();
+        }}
+        style={({ pressed }) => [styles.contenu, pressed && styles.attenue]}
+        accessibilityRole={onAppui ? "button" : "alert"}
+        accessibilityLiveRegion="assertive"
+      >
+        <View style={[styles.pastille, { backgroundColor: fond }]}>
+          <Icone nom={icone} taille={22} couleur={couleur} />
+        </View>
+        <Text style={[theme.typographie.corps2Medium, styles.texte]} maxFontSizeMultiplier={1.3}>
+          {toast.message}
+        </Text>
+      </Pressable>
       <Pressable
         onPress={onFermer}
         hitSlop={10}
@@ -134,6 +144,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.couleurs.bordure,
     ...theme.ombres.carteElevee,
+  },
+  contenu: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  attenue: {
+    opacity: 0.6,
   },
   pastille: {
     width: 40,

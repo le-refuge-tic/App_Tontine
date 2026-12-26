@@ -241,3 +241,8 @@ export function nomMoisCourt(iso: string): string {
 export function jourDuMoisISO(iso: string): number {
   return Number(iso.split("-")[2]);
 }
+
+/** Mois au format du serveur (AAAA-MM). `mois` : 0-11, comme Date.getMonth. */
+export function moisISO({ annee, mois }: { annee: number; mois: number }): string {
+  return `${annee}-${pad2(mois + 1)}`;
+}

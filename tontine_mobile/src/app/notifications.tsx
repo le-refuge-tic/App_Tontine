@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { router } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -17,6 +16,7 @@ import {
 } from "@/constants/libelles";
 import { useNotifications, useMarquerLue } from "@/hooks/useRequetes";
 import { formaterRelatif } from "@/utils/dates";
+import { ouvrirNotification } from "@/utils/ouvrirNotification";
 import type { Notification, TypeNotification } from "@/api/types";
 
 /** Icône de chaque type de notification. */
@@ -29,8 +29,6 @@ const ICONES_NOTIFICATION: Record<TypeNotification, NomIcone> = {
   kyc_refuse: "alert-circle-outline",
 };
 
-const estNotificationKyc = (n: Notification) => n.type === "kyc_verifie" || n.type === "kyc_refuse";
-
 export default function NotificationsEcran() {
   const { bottom } = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = useNotifications();
@@ -41,8 +39,7 @@ export default function NotificationsEcran() {
 
   const ouvrir = (n: Notification) => {
     if (!n.lue) marquerLue.mutate(n.id);
-    if (estNotificationKyc(n)) router.push("/verifier-identite");
-    else if (n.groupeId !== null) router.push(`/groupes/${n.groupeId}`);
+    ouvrirNotification(n);
   };
 
   const rafraichir = async () => {

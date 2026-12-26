@@ -1,5 +1,5 @@
 import { MentionFrais } from "@/components/ElementsRetrait";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { router } from "expo-router";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -78,8 +78,11 @@ export default function Cotiser() {
   const toutSelectionne = idsAPayer.length > 0 && idsAPayer.every((id) => joursSelectionnes.includes(id));
   const estBoucle = cycle.data?.estBoucle === true;
 
-  const toggleJour = (id: number) =>
-    setJoursSelectionnes((prev) => (prev.includes(id) ? prev.filter((j) => j !== id) : [...prev, id]));
+  // Toujours la même fonction : le carnet ne redessine que la case touchée.
+  const toggleJour = useCallback(
+    (id: number) => setJoursSelectionnes((prev) => (prev.includes(id) ? prev.filter((j) => j !== id) : [...prev, id])),
+    [],
+  );
   const basculerTout = () => setJoursSelectionnes(toutSelectionne ? [] : idsAPayer);
 
   const recommencer = () => {

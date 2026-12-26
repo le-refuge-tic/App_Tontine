@@ -1,7 +1,9 @@
+import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
 import { LIB_AUJOURDHUI, LIB_LEGENDE_A_VENIR, LIB_LEGENDE_CHOISI, LIB_LEGENDE_MANQUE, LIB_LEGENDE_PAYE } from "@/constants/libelles";
-import { dateJourLocalISO, formaterDateCourte, jourDuMoisISO } from "@/utils/dates";
+import { useAujourdhui } from "@/hooks/useAujourdhui";
+import { formaterDateCourte, jourDuMoisISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import { GrilleCalendrier } from "./GrilleCalendrier";
 import { Hachures } from "./Hachures";
@@ -22,9 +24,12 @@ interface Props {
  * Carnet du cycle : une case par jour du cycle, rangée sous son jour de la
  * semaine. Chaque case affiche le jour du mois ; le nom du mois est écrit au
  * début de chaque mois (voir `GrilleCalendrier`).
+ *
+ * Mémorisé, comme ses cases : seule la case touchée est redessinée, à
+ * condition que `onToggleJour` ne change pas à chaque rendu (`useCallback`).
  */
-export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes = [], onToggleJour }: Props) {
-  const aujourdhui = dateJourLocalISO();
+export const CarnetDuMois = memo(function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes = [], onToggleJour }: Props) {
+  const aujourdhui = useAujourdhui();
   const selectionnes = new Set(joursSelectionnes);
   const tries = [...jours].sort((a, b) => a.datePrevue.localeCompare(b.datePrevue));
   // Jour passé non payé : il reste payable jusqu'à la fin du cycle, mais le
@@ -38,7 +43,6 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
         jours={tries}
         lireDate={(jour) => jour.datePrevue}
         rendreJour={(jour, taille) => {
-          const selectionnable = modeSelection && jour.statut === "a_payer";
           return (
             <Cellule
               jour={jour}
@@ -47,8 +51,8 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
               manque={estManque(jour)}
               modeSelection={modeSelection}
               selectionne={modeSelection && selectionnes.has(jour.id)}
-              selectionnable={selectionnable}
-              onAppui={() => selectionnable && onToggleJour?.(jour.id)}
+              selectionnable={modeSelection && jour.statut === "a_payer"}
+              onAppui={onToggleJour}
             />
           );
         }}
@@ -56,7 +60,7 @@ export function CarnetDuMois({ jours, modeSelection = false, joursSelectionnes =
       <Legende avecManques={tries.some(estManque)} modeSelection={modeSelection} />
     </View>
   );
-}
+});
 
 // ── Cellule ────────────────────────────────────────────────────────────────
 
@@ -69,10 +73,10 @@ interface PropsCellule {
   modeSelection: boolean;
   selectionne: boolean;
   selectionnable: boolean;
-  onAppui: () => void;
+  onAppui?: (jourId: number) => void;
 }
 
-function Cellule({ jour, taille, estAujourdhui, manque, modeSelection, selectionne, selectionnable, onAppui }: PropsCellule) {
+const Cellule = memo(function Cellule({ jour, taille, estAujourdhui, manque, modeSelection, selectionne, selectionnable, onAppui }: PropsCellule) {
   const c = theme.couleurs;
   const paye = jour.statut === "paye" || jour.statut === "rattrape";
   let fond: string = c.surface;
@@ -111,7 +115,7 @@ function Cellule({ jour, taille, estAujourdhui, manque, modeSelection, selection
       onPress={() => {
         // Au relâcher, pas au toucher : ne vibre pas quand on fait défiler la page.
         hapticSelection();
-        onAppui();
+        onAppui?.(jour.id);
       }}
       style={{ width: taille, height: taille }}
       accessible
@@ -136,7 +140,7 @@ function Cellule({ jour, taille, estAujourdhui, manque, modeSelection, selection
       ) : null}
     </Pressable>
   );
-}
+});
 
 // ── Légende ────────────────────────────────────────────────────────────────
 

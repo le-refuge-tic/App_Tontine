@@ -62,6 +62,7 @@ import {
   useProchainCycle,
 } from "@/hooks/useRequetes";
 import { useGroupesAFaire } from "@/hooks/useGroupes";
+import { usePrechargementOnglets } from "@/hooks/usePrechargementOnglets";
 import { useHorlogeReflet } from "@/hooks/useHorlogeReflet";
 import { useRappelsFinCycle } from "@/hooks/useRappelsFinCycle";
 import { useSoldesMasques } from "@/hooks/useSoldesMasques";
@@ -69,8 +70,6 @@ import { formaterMontant } from "@/utils/formaterMontant";
 import { dateJourLocalISO, ecartJoursISO, maintenantComposants, formaterDateCourte } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import type { CycleAvecJours, JourCotisation, ProchainCycle } from "@/api/types";
-
-const NB_OPERATIONS_ACCUEIL = 5;
 
 function salutationDuMoment(): string {
   const h = maintenantComposants().heure;
@@ -90,6 +89,7 @@ export default function Accueil() {
   const score = useMonScore(estMembre);
   const groupesAFaire = useGroupesAFaire(estMembre);
   useRappelsFinCycle();
+  usePrechargementOnglets(estMembre && tdb.isSuccess && !cycle.isPending);
   const horlogeReflet = useHorlogeReflet();
   const notifs = useNotifications();
   const [rafraichit, setRafraichit] = useState(false);
@@ -221,7 +221,7 @@ export default function Accueil() {
             {ecritures.isPending ? (
               <ListeSquelette nombre={4} />
             ) : ecritures.data && ecritures.data.length > 0 ? (
-              ecritures.data.slice(0, NB_OPERATIONS_ACCUEIL).map((e) => <LigneOperation key={e.id} ecriture={e} />)
+              ecritures.data.map((e) => <LigneOperation key={e.id} ecriture={e} />)
             ) : ecritures.data ? (
               <EtatVide icone="receipt-outline" titre={LIB_AUCUNE_OPERATION} message={LIB_AUCUNE_OPERATION_MSG} />
             ) : (

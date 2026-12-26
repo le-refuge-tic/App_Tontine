@@ -30,7 +30,7 @@ import {
 } from "@/constants/libelles";
 import { useRapport } from "@/hooks/useRequetes";
 import { formaterMontant } from "@/utils/formaterMontant";
-import { composantsDepuisIso, formaterJourGroupe, formaterMoisAnnee, maintenantComposants } from "@/utils/dates";
+import { composantsDepuisIso, formaterJourGroupe, formaterMoisAnnee, maintenantComposants, moisISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
 import type { EcritureComptable } from "@/api/types";
 
@@ -46,10 +46,6 @@ interface Mois {
   annee: number;
   /** 0-11, comme Date.getMonth. */
   mois: number;
-}
-
-function moisISO({ annee, mois }: Mois): string {
-  return `${annee}-${String(mois + 1).padStart(2, "0")}`;
 }
 
 /** Regroupe les écritures par jour (l'ordre du serveur est conservé). */

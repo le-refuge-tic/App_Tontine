@@ -195,6 +195,8 @@ describe('Argent des groupes (PostgreSQL)', () => {
     await groupes.proposerOrdre(g.id, m[0], m);
     for (const id of m.slice(1)) await groupes.accepterOrdre(g.id, id, m);
     await groupes.lancer(g.id, m[0]);
+    // Messages de la formation (ordre proposé, accepté) : testés ailleurs.
+    await ds.query(`DELETE FROM notifications WHERE groupe_id = $1`, [g.id]);
     return { id: g.id, m };
   }
 

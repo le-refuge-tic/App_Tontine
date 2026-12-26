@@ -404,6 +404,36 @@ describe('Tontine de groupe (PostgreSQL)', () => {
     expect(g.tours!.map((t) => t.membreId)).toEqual(second);
   });
 
+  it('ordre proposé : chaque membre est prévenu ; dernier accord : le créateur, une seule fois', async () => {
+    const { id, createur, a, b } = await groupeComplet(ModeOrdreGroupe.CHOISI);
+    const messages = async (membreId: number) =>
+      ds.query<{ message: string; groupe_id: number }[]>(
+        `SELECT message, groupe_id FROM notifications WHERE membre_id = $1 ORDER BY id`,
+        [membreId],
+      );
+    const ordre = [createur, a, b, a, createur];
+    await service.proposerOrdre(id, createur, ordre);
+    for (const membre of [a, b]) {
+      expect(await messages(membre)).toEqual([
+        {
+          message: expect.stringContaining('accepte-le') as string,
+          groupe_id: id,
+        },
+      ]);
+    }
+    await service.accepterOrdre(id, a, ordre);
+    expect(await messages(createur)).toEqual([]);
+    await service.accepterOrdre(id, b, ordre);
+    // Accepter deux fois ne prévient pas deux fois.
+    await service.accepterOrdre(id, b, ordre);
+    expect(await messages(createur)).toEqual([
+      {
+        message: expect.stringContaining('Tu peux lancer') as string,
+        groupe_id: id,
+      },
+    ]);
+  });
+
   it('date de départ passée : nouvelle date obligatoire', async () => {
     const { id, createur } = await groupeComplet(ModeOrdreGroupe.TIRAGE);
     await ds.getRepository(Groupe).update(id, {

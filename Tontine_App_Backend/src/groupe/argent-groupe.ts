@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { CaisseApplication } from '../caisse-application/entities/caisse-application.entity';
 import {
@@ -12,7 +11,6 @@ import {
 import { ajouterJours, dateLocaleISO } from '../common/utils/dates.util';
 import { EcritureComptable } from '../ecriture-comptable/entities/ecriture-comptable.entity';
 import { Membre } from '../membre/entities/membre.entity';
-import { Notification } from '../notification/entities/notification.entity';
 import { recalculerPortefeuille } from '../portefeuille/recalculer-portefeuille';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { EcheanceGroupe } from './entities/echeance-groupe.entity';
@@ -30,6 +28,7 @@ import {
   PartPayee,
   resteAPayer,
 } from './repartition-groupe';
+import { notifierGroupe } from './notifier-groupe';
 
 /**
  * Argent des tontines de groupe : seul endroit où il change de mains.
@@ -42,8 +41,6 @@ import {
 /** Rappel envoyé ce nombre de jours avant la date d'un tour. */
 export const DELAI_RAPPEL_GROUPE_JOURS = 2;
 
-const logger = new Logger('ArgentGroupe');
-
 /** Échéance enrichie de ce qu'il faut pour l'afficher et la clôturer. */
 export interface EcheanceLue extends EcheanceCalcul {
   dateEcheance: string;
@@ -52,8 +49,6 @@ export interface EcheanceLue extends EcheanceCalcul {
   /** Membre qui a payé à la place du débiteur. */
   payeParId: number | null;
 }
-
-type ANotifier = { membreId: number; type: TypeNotification; message: string };
 
 /** Verrouille le groupe, puis les portefeuilles indiqués (tous par défaut). */
 export async function verrouillerGroupe(
@@ -211,7 +206,7 @@ async function noterPaiementPourAutrui(
     { payePar: { id: payeur.id } },
   );
   const tours = [...new Set(payees.map((p) => p.echeance.numeroTour))];
-  await notifier(manager, groupe.id, [
+  await notifierGroupe(manager, groupe.id, [
     {
       membreId: payees[0].echeance.debiteurId,
       type: TypeNotification.DEPOT_CONFIRME,
@@ -240,7 +235,7 @@ export async function confirmerRetraitGroupe(
     groupe: { id: groupe.id },
   });
   await recalculerPortefeuille(membreId, manager);
-  await notifier(manager, groupe.id, [
+  await notifierGroupe(manager, groupe.id, [
     {
       membreId,
       type: TypeNotification.RETRAIT_EFFECTUE,
@@ -351,7 +346,7 @@ async function notifierRetards(
   numeroTour: number,
 ): Promise<void> {
   const restes = sommeParMembre(echeances.filter((e) => e.tourId === tourId));
-  await notifier(
+  await notifierGroupe(
     manager,
     groupe.id,
     [...restes].map(([membreId, reste]) => ({
@@ -381,7 +376,7 @@ async function envoyerRappels(
       echeances.filter((e) => e.tourId === tour.id),
     );
     const [annee, mois, jour] = tour.dateEcheance.split('-');
-    await notifier(
+    await notifierGroupe(
       manager,
       groupe.id,
       [...restes].map(([membreId, reste]) => ({
@@ -487,7 +482,7 @@ async function enregistrer(
   for (const membreId of new Set(mouvements.map((m) => m.membreId))) {
     await recalculerPortefeuille(membreId, manager);
   }
-  await notifier(
+  await notifierGroupe(
     manager,
     groupe.id,
     mouvements.map((m) => ({
@@ -528,29 +523,6 @@ function decrireMouvement(m: Mouvement, symbole: string): string {
   return dettes > 0
     ? `${debut} ${dettes} ${symbole} ont servi à payer tes retards.`
     : debut;
-}
-
-/** Dans un point de sauvegarde : un échec ici n'annule jamais l'argent. */
-async function notifier(
-  manager: EntityManager,
-  groupeId: number,
-  notifications: ANotifier[],
-): Promise<void> {
-  if (notifications.length === 0) return;
-  try {
-    await manager.transaction((m) =>
-      m.getRepository(Notification).insert(
-        notifications.map(({ membreId, type, message }) => ({
-          membre: { id: membreId },
-          type,
-          message,
-          groupeId,
-        })),
-      ),
-    );
-  } catch (err: unknown) {
-    logger.warn(`Notifications de groupe impossibles : ${String(err)}`);
-  }
 }
 
 // ───────────── Outils ─────────────

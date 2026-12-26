@@ -88,3 +88,6 @@ export const DEVISE_PAR_DEFAUT = "FCFA";
 
 /** Attente après la dernière frappe avant de redemander l'aperçu de retrait (ms). */
 export const DELAI_APERCU_RETRAIT_MS = 400;
+
+/** Opérations montrées sur l'accueil (le reste est dans le Rapport). */
+export const NB_OPERATIONS_ACCUEIL = 5;

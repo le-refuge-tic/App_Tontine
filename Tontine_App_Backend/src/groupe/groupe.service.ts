@@ -16,6 +16,7 @@ import {
 import {
   StatutMembre,
   StatutTransaction,
+  TypeNotification,
   TypeTransaction,
 } from '../common/enums';
 import {
@@ -52,6 +53,7 @@ import {
   payablesPourAutrui,
   resteAPayer,
 } from './repartition-groupe';
+import { notifierGroupe } from './notifier-groupe';
 import {
   ApercuGroupeDto,
   CreerGroupeDto,
@@ -303,13 +305,13 @@ export class GroupeService {
       throw new NotFoundException('Groupe introuvable.');
     }
     const estCreateur = groupe.createur.id === membreId;
-    const echeances = estDemarre(groupe)
-      ? await lireEcheances(manager, groupeId)
-      : null;
-    const niveaux = await lireNiveaux(
-      manager,
-      adhesions.map((a) => a.membre.id),
-    );
+    const [echeances, niveaux] = await Promise.all([
+      estDemarre(groupe) ? lireEcheances(manager, groupeId) : null,
+      lireNiveaux(
+        manager,
+        adhesions.map((a) => a.membre.id),
+      ),
+    ]);
     return {
       ...this.versMonGroupe(groupe, membreId),
       codeInvitation:
@@ -555,6 +557,17 @@ export class GroupeService {
         .getRepository(Groupe)
         .update(groupeId, { ordrePropose: ordre });
       await this.marquerOrdreAccepte(manager, adhesions, createurId);
+      await notifierGroupe(
+        manager,
+        groupeId,
+        adhesions
+          .filter((a) => a.membre.id !== createurId)
+          .map((a) => ({
+            membreId: a.membre.id,
+            type: TypeNotification.RAPPEL_PAIEMENT,
+            message: `Groupe « ${groupe.nom} » : l’ordre des tours est décidé. Regarde ton tour et accepte-le.`,
+          })),
+      );
       return this.detail(groupeId, createurId, manager);
     });
   }
@@ -579,7 +592,18 @@ export class GroupeService {
           'L’ordre a changé. Regarde le nouvel ordre avant d’accepter.',
         );
       }
+      const restants = adhesions.filter((a) => a.ordreAccepteLe === null);
       await this.marquerOrdreAccepte(manager, adhesions, membreId);
+      // Dernier accord attendu (le groupe est verrouillé : un seul « dernier »).
+      if (restants.length === 1 && restants[0].membre.id === membreId) {
+        await notifierGroupe(manager, groupeId, [
+          {
+            membreId: groupe.createur.id,
+            type: TypeNotification.RAPPEL_PAIEMENT,
+            message: `Groupe « ${groupe.nom} » : tous les membres ont accepté l’ordre. Tu peux lancer le groupe.`,
+          },
+        ]);
+      }
       return this.detail(groupeId, membreId, manager);
     });
   }

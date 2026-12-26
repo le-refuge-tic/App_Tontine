@@ -123,7 +123,7 @@ function RacineApp() {
     depasse;
   const pret = sessionConnue && presentationConnue && souscriptionConnue;
   const attenteBloquante =
-    splashCaché && depasse && etatSession === "connecte" && etatPresentation !== "a_voir" && jamaisRecue;
+    splashCaché && depasse && etatSession === "connecte" && etatPresentation !== "a_voir" && jamaisRecue && etatSouscription === "inconnu";
 
   useEffect(() => {
     if (pret && !hideCalledRef.current) {

@@ -19,11 +19,13 @@ import type {
   DemandeRetraitCotisation,
   DemandeRetraitEpargne,
   DossierKyc,
+  Notification,
   PaiementDemande,
   Regularite,
   VersionsAcceptees,
 } from "@/api/types";
-import { DELAI_SUIVI_NOTIFICATIONS_MS } from "@/constants/app";
+import { DELAI_SUIVI_NOTIFICATIONS_MS, NB_OPERATIONS_ACCUEIL } from "@/constants/app";
+import { memoriserSouscription, souscriptionConnue } from "@/utils/souscriptionConnue";
 import { useAuth } from "./useAuth";
 
 export const clesRequetes = {
@@ -121,11 +123,12 @@ export function useProchainCycle() {
   });
 }
 
+/** Dernières opérations (accueil). */
 export function useEcritures() {
   const { estAuthentifie } = useAuth();
   return useQuery({
     queryKey: clesRequetes.ecritures,
-    queryFn: () => ecritures.listerEcritures(),
+    queryFn: () => ecritures.listerEcritures(NB_OPERATIONS_ACCUEIL),
     enabled: estAuthentifie,
   });
 }
@@ -136,6 +139,8 @@ export function useRapport(mois: string, type: "tout" | "cotisations" | "retrait
     queryKey: clesRequetes.rapport(mois, type),
     queryFn: () => rapport.obtenirRapport(mois, type),
     enabled: estAuthentifie && !!mois,
+    // Autre filtre du même mois : la liste reste affichée pendant le chargement.
+    placeholderData: (precedent, requete) => (requete?.queryKey[1] === mois ? precedent : undefined),
   });
 }
 
@@ -170,7 +175,11 @@ function useRequeteSouscription() {
   const { estAuthentifie } = useAuth();
   return useQuery({
     queryKey: clesRequetes.souscriptionActive,
-    queryFn: () => souscriptions.obtenirSouscriptionActive(),
+    queryFn: async () => {
+      const souscription = await souscriptions.obtenirSouscriptionActive();
+      memoriserSouscription(souscription !== null);
+      return souscription;
+    },
     enabled: estAuthentifie,
   });
 }
@@ -183,7 +192,8 @@ export function useSouscriptionActive() {
 export function useEtatSouscription(): "inconnu" | "oui" | "non" {
   const q = useRequeteSouscription();
   // Aucune réponse reçue pour l'instant (premier chargement ou premier échec).
-  if (q.data === undefined) return "inconnu";
+  // Le téléphone sait déjà qu'il a une tontine : l'accueil s'ouvre sans attendre.
+  if (q.data === undefined) return souscriptionConnue() ? "oui" : "inconnu";
   // Pas de souscription connue et rechargement en cours : on attend, pour ne pas
   // renvoyer vers choisir-mise pendant le rechargement qui suit la création.
   if (q.data === null && q.isFetching) return "inconnu";
@@ -304,9 +314,13 @@ export function useMarquerLue() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => notifications.marquerLue(id),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: clesRequetes.notifications });
+    // Tout de suite à l'écran ; la liste est relue ensuite.
+    onMutate: (id) => {
+      qc.setQueryData<Notification[]>(clesRequetes.notifications, (liste) =>
+        liste?.map((n) => (n.id === id ? { ...n, lue: true } : n)),
+      );
     },
+    onSettled: () => void qc.invalidateQueries({ queryKey: clesRequetes.notifications }),
   });
 }
 

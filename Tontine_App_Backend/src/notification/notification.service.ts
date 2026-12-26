@@ -4,6 +4,9 @@ import { Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 
+/** L'app relit cette liste toutes les 30 s : seulement les plus récentes. */
+const NOTIFICATIONS_MAX = 50;
+
 @Injectable()
 export class NotificationService {
   constructor(
@@ -11,10 +14,13 @@ export class NotificationService {
     private readonly repo: Repository<Notification>,
   ) {}
 
+  /** Les plus récentes d'abord. */
   findAll(membreId?: number): Promise<Notification[]> {
-    return membreId !== undefined
-      ? this.repo.find({ where: { membre: { id: membreId } } })
-      : this.repo.find();
+    return this.repo.find({
+      where: membreId !== undefined ? { membre: { id: membreId } } : {},
+      order: { id: 'DESC' },
+      take: NOTIFICATIONS_MAX,
+    });
   }
 
   async findOne(id: number, membreId?: number): Promise<Notification> {

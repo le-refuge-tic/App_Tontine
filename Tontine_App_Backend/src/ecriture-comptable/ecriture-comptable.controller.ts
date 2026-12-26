@@ -1,5 +1,6 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ListeEcrituresDto } from './dto/liste-ecritures.dto';
 import { EcritureComptableService } from './ecriture-comptable.service';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Role } from '../common/enums/role.enum';
@@ -13,9 +14,13 @@ export class EcritureComptableController {
   constructor(private readonly service: EcritureComptableService) {}
 
   @Get()
-  findAll(@UtilisateurCourant() courant: Membre) {
+  findAll(
+    @UtilisateurCourant() courant: Membre,
+    @Query() query: ListeEcrituresDto,
+  ) {
     return this.service.findAll(
       courant.role === Role.ADMIN ? undefined : courant.id,
+      query.limite,
     );
   }
 

@@ -20,6 +20,7 @@ import {
 import type { Membre, Pays, VersionsAcceptees } from "@/api/types";
 import { definirPaysCourant, restaurerPaysCourant } from "@/utils/paysCourant";
 import { enregistrerDernierPays } from "@/utils/preferencesLocales";
+import { memoriserSouscription, restaurerSouscriptionConnue } from "@/utils/souscriptionConnue";
 
 /** Identifiants de connexion, avec le pays choisi (voir GET /pays). */
 export interface ParamsConnexion {
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEtatSession("deconnecte");
     // Vide le cache : le prochain compte connecté ne voit rien de l'ancien.
     queryClient.clear();
+    memoriserSouscription(false);
   }, [queryClient]);
 
   useEffect(() => {
@@ -90,8 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let actif = true;
 
     void (async () => {
-      // Devise et fuseau du dernier pays connu, en attendant le serveur.
-      await restaurerPaysCourant();
+      // Devise, fuseau et tontine déjà connus, en attendant le serveur.
+      await Promise.all([restaurerPaysCourant(), restaurerSouscriptionConnue()]);
 
       // 1. Lecture locale des jetons (expo-secure-store, synchrone via getItem
       //    ou rapide via getItemAsync).
@@ -247,6 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMembre(null);
     setEtatSession("deconnecte");
     queryClient.clear();
+    memoriserSouscription(false);
   }, [queryClient]);
 
   const rafraichirMembre = useCallback(async () => {
