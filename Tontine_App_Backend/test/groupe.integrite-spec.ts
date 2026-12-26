@@ -128,6 +128,63 @@ describe('Tontine de groupe (PostgreSQL)', () => {
     ]);
   });
 
+  it('aperçu : montants et dates du serveur, mêmes refus que la création', async () => {
+    const membre = await creerMembre('Curieux');
+    const demande = {
+      nom: 'Marché',
+      nombreMains: 5,
+      cotisation: 10_000,
+      rythme: RythmeGroupe.MOIS,
+      modeOrdre: ModeOrdreGroupe.TIRAGE,
+      dateDepart: depart,
+      mesMains: 2,
+    };
+    expect(await service.apercu(membre, demande)).toEqual({
+      cagnotte: 50_000,
+      tauxCommission: 2.75,
+      commissionParTour: 1_375,
+      monVersementParTour: 20_000,
+      dateDepart: depart,
+      dateDernierTour: dateDuTour(depart, RythmeGroupe.MOIS, 5),
+    });
+    await expect(
+      service.apercu(membre, { ...demande, mesMains: 3 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(await service.lister(membre)).toEqual([]);
+  });
+
+  it('titre de fiabilité visible, jamais les points ni le numéro', async () => {
+    const createur = await creerMembre('Créateur');
+    const invite = await creerMembre('Awa');
+    await ds.query(
+      `INSERT INTO scores_fiabilite (membre_id, date, score, niveau, criteres)
+       VALUES ($1, '2026-12-01', 90, 'tres_fiable', '[]'),
+              ($1, '2026-12-02', 75, 'fiable', '[]')`,
+      [createur],
+    );
+    const g = await creerGroupe(createur, { mesMains: 2 });
+    const vu = await service.invitation(invite, g.codeInvitation!);
+    expect(vu).toMatchObject({
+      niveauCreateur: 'fiable',
+      choixMains: [
+        { nombreMains: 1, versementParTour: 10_000 },
+        { nombreMains: 2, versementParTour: 20_000 },
+      ],
+    });
+    const detail = await rejoindre(invite, g.codeInvitation!);
+    expect(detail.membres.map((m) => m.niveau)).toEqual([
+      'fiable',
+      'en_construction',
+    ]);
+    const { phone } = await ds
+      .getRepository(Membre)
+      .findOneByOrFail({ id: createur });
+    for (const reponse of [vu, detail]) {
+      expect(JSON.stringify(reponse)).not.toContain(phone);
+      expect(JSON.stringify(reponse)).not.toContain('"score"');
+    }
+  });
+
   it('création : montants calculés, code pour le créateur, limites refusées', async () => {
     const createur = await creerMembre('Créateur');
     const g = await creerGroupe(createur, { mesMains: 2 });

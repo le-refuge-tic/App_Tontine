@@ -123,6 +123,11 @@ export function formaterDateCourte(iso: string): string {
   return `${c.jour} ${MOIS_COURTS[c.mois]}`;
 }
 
+/** "12 nov 2026" (dates sur plusieurs mois ou années). */
+export function formaterDateAnnee(iso: string): string {
+  return `${formaterDateCourte(iso)} ${composantsDepuisIso(iso).annee}`;
+}
+
 /** "Novembre 2026" (depuis une ISO ou des composants {annee, mois}). */
 export function formaterMoisAnnee(args: { annee: number; mois: number } | string): string {
   const c = typeof args === "string" ? composantsDepuisIso(args) : args;

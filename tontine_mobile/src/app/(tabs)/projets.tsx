@@ -11,8 +11,11 @@ import { EtatErreur } from "@/components/EtatErreur";
 import { Icone } from "@/components/Icone";
 import { Pastille } from "@/components/Pastille";
 import { BarreProgression } from "@/components/BarreProgression";
+import { ControleSegmente } from "@/components/ControleSegmente";
+import { ListeGroupes } from "@/components/ListeGroupes";
 import { SqueletteProjet } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
+import { useMesGroupes } from "@/hooks/useGroupes";
 import { useEpargnes } from "@/hooks/useRequetes";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { couleurStatutProjet, libelleStatutProjet, rangStatutProjet } from "@/utils/statutProjet";
@@ -20,6 +23,8 @@ import {
   LIB_AUCUN_PROJET,
   LIB_AUCUN_PROJET_MSG,
   LIB_ERREUR_PROJETS,
+  LIB_MES_GROUPES,
+  LIB_MES_PROJETS,
   LIB_NOUVEAU_PROJET,
   LIB_OBJECTIF_ATTEINT_BADGE,
   LIB_OUVRIR_PROJET,
@@ -32,14 +37,23 @@ import type { EpargneVue } from "@/api/types";
 
 const DELAI_ENTREE_CARTE_MS = 60;
 
-export default function Projets() {
+const VUES = [
+  { valeur: "projets", libelle: LIB_MES_PROJETS },
+  { valeur: "groupes", libelle: LIB_MES_GROUPES },
+];
+
+/** Onglet « Cagnottes » : mes projets (seul) et mes groupes (à plusieurs). */
+export default function Cagnottes() {
   const { bottom } = useSafeAreaInsets();
   const epargnes = useEpargnes();
+  const groupes = useMesGroupes();
+  const [vue, setVue] = useState("projets");
+  const surProjets = vue === "projets";
   const [rafraichit, setRafraichit] = useState(false);
 
   const rafraichir = async () => {
     setRafraichit(true);
-    await epargnes.refetch();
+    await (surProjets ? epargnes : groupes).refetch();
     setRafraichit(false);
   };
 
@@ -54,11 +68,12 @@ export default function Projets() {
           titre={LIB_PROJETS}
           sousTitre={LIB_PROJETS_SOUS_TITRE}
           action={
-            projets.length > 0 ? (
+            surProjets && projets.length > 0 ? (
               <Bouton libelle={LIB_NOUVEAU_PROJET} onPress={allerNouveau} iconeGauche="add" plein={false} />
             ) : undefined
           }
         />
+        <ControleSegmente options={VUES} valeur={vue} onChange={setVue} />
       </View>
 
       <ScrollView
@@ -68,7 +83,9 @@ export default function Projets() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {epargnes.isPending ? (
+        {!surProjets ? (
+          <ListeGroupes />
+        ) : epargnes.isPending ? (
           <>
             <SqueletteProjet />
             <SqueletteProjet />
@@ -161,6 +178,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 12,
     paddingBottom: 8,
+    gap: 12,
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,

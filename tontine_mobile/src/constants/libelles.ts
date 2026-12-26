@@ -17,7 +17,9 @@ export const LIB_PAYER_TOUT_LE_CYCLE = "Sélectionner tout le reste du cycle";
 export const LIB_TOUT_DESELECTIONNER = "Tout désélectionner";
 
 // ── Projets (épargne) ─────────────────────────────────────────────────────
-export const LIB_PROJETS = "Projets";
+export const LIB_PROJETS = "Cagnottes";
+export const LIB_MES_PROJETS = "Mes projets";
+export const LIB_MES_GROUPES = "Mes groupes";
 export const LIB_NOUVEAU_PROJET = "Nouveau projet";
 export const LIB_NOM_PROJET = "Nom du projet";
 export const LIB_OBJECTIF = (devise: string) => `Objectif (${devise})`;
@@ -162,7 +164,7 @@ export const LIB_RESUME_RETRAIT_NET = (montant: string, net: string) =>
 export const LIB_TU_RECEVRAS = "Tu recevras environ";
 
 // ── Projets : liste ──────────────────────────────────────────────────────
-export const LIB_PROJETS_SOUS_TITRE = "Épargne pour tes objectifs.";
+export const LIB_PROJETS_SOUS_TITRE = "Seul pour un objectif, ou à plusieurs.";
 export const LIB_ERREUR_PROJETS = "Impossible de charger vos projets.";
 export const LIB_ERREUR_PROJET = "Impossible de charger ce projet.";
 export const LIB_SUR_OBJECTIF = (objectif: string) => `sur ${objectif}`;
@@ -227,7 +229,7 @@ export const LIB_PAIEMENT_ECHEC_DEFAUT = "Le paiement a échoué ou n'a pas ét�
 // ── Composants communs ───────────────────────────────────────────────────
 export const LIB_ONGLET_ACCUEIL = "Accueil";
 export const LIB_ONGLET_COTISER = "Cotiser";
-export const LIB_ONGLET_PROJETS = "Projets";
+export const LIB_ONGLET_PROJETS = "Cagnottes";
 export const LIB_ONGLET_RETIRER = "Retirer";
 export const LIB_ONGLET_RAPPORT = "Rapport";
 export const LIB_SOLDE_COTISE = "Solde cotisé";
@@ -613,3 +615,111 @@ export const LIB_KYC_REQUIS_TITRE = "Vérification d'identité nécessaire";
 export const LIB_KYC_REQUIS_RESTE = (reste: string, jours: number) =>
   `Sans vérification, il te reste ${reste} à retirer sur ${jours} jours glissants.`;
 export const LIB_KYC_VOIR_DOSSIER = "Voir mon dossier";
+
+// ── Tontine de groupe ─────────────────────────────────────────────────────
+export const LIB_GROUPE_CREER = "Créer";
+export const LIB_GROUPE_CREER_TITRE = "Créer un groupe";
+export const LIB_GROUPE_REJOINDRE = "Rejoindre";
+export const LIB_GROUPE_REJOINDRE_TITRE = "Rejoindre un groupe";
+export const LIB_GROUPE_AUCUN = "Aucun groupe";
+export const LIB_GROUPE_AUCUN_MSG =
+  "À plusieurs, chacun verse la même somme et reçoit la cagnotte à son tour. Crée un groupe ou entre avec un code.";
+export const LIB_GROUPE_ERREUR_LISTE = "Impossible de charger tes groupes.";
+export const LIB_GROUPE_ERREUR = "Impossible de charger ce groupe.";
+export const LIB_GROUPE_ERREUR_REGLES = "Impossible de charger les règles des groupes.";
+export const LIB_GROUPE_ERREUR_ACTION = "Action impossible. Vérifie ta connexion et réessaie.";
+export const LIB_GROUPE_OUVRIR = (nom: string) => `Ouvrir le groupe ${nom}`;
+export const LIB_GROUPE_STATUTS = {
+  en_formation: "En préparation",
+  lance: "En cours",
+  annule: "Annulé",
+  termine: "Terminé",
+} as const;
+export const LIB_GROUPE_RYTHMES = { semaine: "Chaque semaine", mois: "Chaque mois" } as const;
+export const LIB_GROUPE_ORDRES = { tirage: "Tirage au sort", choisi: "Je choisis" } as const;
+export const LIB_GROUPE_ORDRES_VUS = { tirage: "Tiré au sort au lancement", choisi: "Choisi par le chef" } as const;
+export const LIB_GROUPE_ORDRES_AIDE = {
+  tirage: "L'app tire l'ordre au sort au lancement.",
+  choisi: "Tu ranges les membres, puis chacun doit accepter l'ordre.",
+} as const;
+export const LIB_GROUPE_MAINS = (n: number) => pluriel(n, "main");
+export const LIB_GROUPE_MAINS_PRISES = (prises: number, total: number) => `${prises} sur ${pluriel(total, "main")}`;
+export const LIB_GROUPE_PAR_TOUR = "Tu verses à chaque tour";
+
+export const LIB_GROUPE_ETAPE = (n: number, total: number) => `Étape ${n} sur ${total}`;
+export const LIB_GROUPE_NOM = "Nom du groupe";
+export const LIB_GROUPE_NOM_EXEMPLE = "Ex. Tontine du marché";
+export const LIB_GROUPE_NOM_ERREUR = "Le nom doit comporter entre 2 et 60 caractères.";
+export const LIB_GROUPE_TAILLE = "Nombre de mains";
+export const LIB_GROUPE_TAILLE_AIDE =
+  "Une main = une place : elle verse à chaque tour et reçoit la cagnotte une fois.";
+export const LIB_GROUPE_COTISATION = "Versement par main, à chaque tour";
+export const LIB_GROUPE_COTISATION_EXEMPLE = "Ex. 10 000";
+export const LIB_GROUPE_COTISATION_LIMITES = (min: string, max: string) => `Entre ${min} et ${max}.`;
+export const LIB_GROUPE_MES_MAINS = "Combien de mains prends-tu ?";
+export const LIB_GROUPE_RYTHME = "Rythme des tours";
+export const LIB_GROUPE_ORDRE = "Ordre des tours";
+export const LIB_GROUPE_DATE = "Date du premier tour";
+export const LIB_GROUPE_CAGNOTTE = "Cagnotte complète";
+export const LIB_GROUPE_COMMISSION = (taux: string) => `Commission de l'app (${taux}\u00A0%)`;
+export const LIB_GROUPE_PREMIER_TOUR = "Premier tour";
+export const LIB_GROUPE_DERNIER_TOUR = "Dernier tour";
+export const LIB_GROUPE_REGLEMENT = "Règles du groupe";
+export const LIB_GROUPE_ACCEPTER_REGLES = "J'ai lu et j'accepte les règles du groupe.";
+export const LIB_GROUPE_ACCEPTER_ERREUR = "Accepte les règles pour continuer.";
+export const LIB_GROUPE_VALIDER_CREATION = "Créer le groupe";
+
+export const LIB_GROUPE_CODE = "Code d'invitation";
+export const LIB_GROUPE_CODE_AIDE = "Demande-le à la personne qui a créé le groupe.";
+export const LIB_GROUPE_CODE_ERREUR = "Le code comporte 8 caractères.";
+export const LIB_GROUPE_VOIR = "Voir le groupe";
+export const LIB_GROUPE_DEJA_MEMBRE = "Tu fais déjà partie de ce groupe.";
+export const LIB_GROUPE_COMPLET = "Ce groupe est complet.";
+export const LIB_GROUPE_CREE_PAR = "Créé par";
+export const LIB_GROUPE_VALIDER_ENTREE = "Entrer dans le groupe";
+
+export const LIB_GROUPE_PARTAGER = "Partager le code";
+export const LIB_GROUPE_PARTAGER_AIDE = "Envoie ce code seulement aux personnes en qui tu as confiance.";
+export const LIB_GROUPE_MESSAGE_PARTAGE = (nom: string, code: string, app: string) =>
+  `Rejoins mon groupe de tontine «\u00A0${nom}\u00A0» sur ${app}.\nCode : ${code}\nDans l'app : ${LIB_PROJETS}, ${LIB_MES_GROUPES}, ${LIB_GROUPE_REJOINDRE}.`;
+export const LIB_GROUPE_MEMBRES = "Membres";
+export const LIB_GROUPE_CREATEUR = "Chef du groupe";
+export const LIB_GROUPE_MOI = (nom: string) => `${nom} (toi)`;
+export const LIB_GROUPE_ORDRE_ACCEPTE = "Ordre accepté";
+export const LIB_GROUPE_RETIRER = "Retirer";
+export const LIB_GROUPE_RETIRER_MEMBRE = (nom: string) => `Retirer ${nom} du groupe`;
+export const LIB_GROUPE_RETIRER_MSG = "Sa place redevient libre et l'ordre des tours sera à refaire.";
+export const LIB_GROUPE_QUITTER = "Quitter le groupe";
+export const LIB_GROUPE_QUITTER_MSG = "Ta place redevient libre pour quelqu'un d'autre.";
+export const LIB_GROUPE_ANNULER = "Annuler le groupe";
+export const LIB_GROUPE_ANNULER_MSG = "Le groupe sera fermé pour tous ses membres. C'est définitif.";
+export const LIB_GROUPE_NON = "Non";
+export const LIB_GROUPE_ANNULE_MSG = "Ce groupe a été annulé avant son lancement.";
+export const LIB_GROUPE_LANCER = "Lancer le groupe";
+export const LIB_GROUPE_LANCER_MSG =
+  "L'ordre et les dates seront fixés. Plus personne ne pourra entrer ni sortir jusqu'au dernier tour.";
+export const LIB_GROUPE_LANCE = "Groupe lancé";
+export const LIB_GROUPE_PRET = "Tout est prêt : tu peux lancer le groupe.";
+export const LIB_GROUPE_DATE_PASSEE = "La date prévue est passée : choisis une nouvelle date de départ.";
+export const LIB_GROUPE_ATTENTE_LANCEMENT = "Le chef du groupe le lancera quand tout sera prêt.";
+export const LIB_GROUPE_CHOISIR_ORDRE = "Choisir l'ordre";
+export const LIB_GROUPE_CHANGER_ORDRE = "Changer l'ordre";
+export const LIB_GROUPE_ORDRE_AIDE = "Le premier de la liste reçoit la cagnotte en premier. Déplace avec les flèches.";
+export const LIB_GROUPE_ENVOYER_ORDRE = "Proposer cet ordre";
+export const LIB_GROUPE_ORDRE_ENVOYE = "Ordre proposé aux membres";
+export const LIB_GROUPE_ACCEPTER_ORDRE = "J'accepte cet ordre";
+export const LIB_GROUPE_ORDRE_A_ACCEPTER = "Regarde ton tour, puis accepte l'ordre pour que le groupe puisse démarrer.";
+export const LIB_GROUPE_MONTER = (nom: string) => `Monter ${nom}`;
+export const LIB_GROUPE_DESCENDRE = (nom: string) => `Descendre ${nom}`;
+export const LIB_GROUPE_TOURS = "Les tours";
+export const LIB_GROUPE_TOUR = (n: number) => `Tour ${n}`;
+export const LIB_GROUPE_MON_ARGENT = "Mon argent dans le groupe";
+export const LIB_GROUPE_DISPONIBLE = "Disponible";
+export const LIB_GROUPE_MES_RETARDS = "Mes retards";
+export const LIB_GROUPE_TOUR_PASSE = "Passé";
+export const LIB_GROUPE_TOUR_PROCHAIN = "Prochain";
+export const LIB_GROUPE_RECU = (montant: string) => `Reçu : ${montant}`;
+export const LIB_GROUPE_IMPAYES = (noms: string) => `N'a pas payé : ${noms}`;
+export const LIB_GROUPE_PAS_ENCORE = (noms: string) => `Pas encore payé : ${noms}`;
+export const LIB_GROUPE_PAYE_PAR = (payePar: string, nom: string) => `${payePar} a payé pour ${nom}`;
+export const LIB_GROUPE_INVITE_SANS_MISE = "Je viens seulement pour un groupe";

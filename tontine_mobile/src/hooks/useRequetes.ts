@@ -220,6 +220,7 @@ export function useInvaliderDonnees() {
     void qc.invalidateQueries({ queryKey: clesRequetes.souscriptionActive });
     void qc.invalidateQueries({ queryKey: ["rapport"] });
     void qc.invalidateQueries({ queryKey: clesRequetes.epargnes });
+    void qc.invalidateQueries({ queryKey: ["groupes"] });
   };
 }
 

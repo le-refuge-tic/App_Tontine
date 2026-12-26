@@ -2,6 +2,7 @@ import { useState } from "react";
 import { EtatErreur } from "@/components/EtatErreur";
 import { Squelette } from "@/components/Squelette";
 import { StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
 import { SelecteurMise } from "@/components/SelecteurMise";
@@ -20,6 +21,7 @@ import {
   LIB_ERREUR_DEMARRER_COTISATION,
   LIB_ERREUR_REGLES_MISE,
   LIB_FONDS_CAISSE_NON_RENDU,
+  LIB_GROUPE_INVITE_SANS_MISE,
   LIB_JOUR_DE_DEPART,
   LIB_MISE_MINIMUM,
   LIB_NOTE_31_JOURS,
@@ -132,6 +134,7 @@ export default function ChoisirMise() {
 
         <View style={styles.bas}>
           <Bouton libelle={LIB_COMMENCER_COTISATION} chargement={creer.isPending} desactive={!miseValide} onPress={commencer} iconeDroite="arrow-forward-outline" />
+          <Bouton libelle={LIB_GROUPE_INVITE_SANS_MISE} variante="fantome" onPress={() => router.push("/groupes")} />
         </View>
       </View>
     </Ecran>

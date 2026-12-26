@@ -465,3 +465,117 @@ export interface ScoreFiabilite {
   /** Cycle du membre : décide de l'action proposée. */
   etatCycle: "aucun" | "a_venir" | "a_payer" | "boucle";
 }
+
+// ── Tontine de groupe ──────────────────────────────────────────────────────
+
+export type StatutGroupe = "en_formation" | "lance" | "annule" | "termine";
+export type RythmeGroupe = "semaine" | "mois";
+/** `tirage` : au sort par le serveur ; `choisi` : rangé par le créateur, accepté par tous. */
+export type ModeOrdreGroupe = "tirage" | "choisi";
+
+export interface ReglementGroupe {
+  version: string;
+  lignes: string[];
+}
+
+/** GET /groupes/regles — limites en vigueur, aucune n'est écrite dans l'app. */
+export interface ReglesGroupes {
+  tailles: { nombreMains: number; maxMainsParPersonne: number; cotisationMaximale: number }[];
+  cotisationMinimale: number;
+  delaiDepartMaxJours: number;
+  reglement: ReglementGroupe;
+}
+
+/** Corps de POST /groupes/apercu. */
+export interface NouveauGroupe {
+  nom: string;
+  nombreMains: number;
+  cotisation: number;
+  mesMains: number;
+  rythme: RythmeGroupe;
+  modeOrdre: ModeOrdreGroupe;
+  dateDepart: string; // AAAA-MM-JJ
+}
+
+export interface ApercuGroupe {
+  cagnotte: number;
+  tauxCommission: number;
+  commissionParTour: number;
+  monVersementParTour: number;
+  dateDepart: string;
+  dateDernierTour: string;
+}
+
+export interface ResumeGroupe {
+  id: number;
+  nom: string;
+  statut: StatutGroupe;
+  cotisation: number;
+  nombreMains: number;
+  mainsPrises: number;
+  mainsRestantes: number;
+  maxMainsParPersonne: number;
+  cagnotte: number;
+  tauxCommission: number;
+  commissionParTour: number;
+  rythme: RythmeGroupe;
+  modeOrdre: ModeOrdreGroupe;
+  dateDepart: string; // AAAA-MM-JJ
+  dateDernierTour: string; // AAAA-MM-JJ
+  createur: { id: number; nom: string };
+}
+
+export interface MonGroupe extends ResumeGroupe {
+  estCreateur: boolean;
+  mesMains: number;
+  monVersementParTour: number;
+}
+
+export interface InvitationGroupe extends ResumeGroupe {
+  niveauCreateur: NiveauScore;
+  /** Vide si le groupe est complet. */
+  choixMains: { nombreMains: number; versementParTour: number }[];
+  dejaMembre: boolean;
+  reglement: ReglementGroupe;
+}
+
+export interface MembreGroupe {
+  membreId: number;
+  nom: string;
+  nombreMains: number;
+  estCreateur: boolean;
+  ordreAccepte: boolean;
+  /** Titre de fiabilité : jamais les points. */
+  niveau: NiveauScore;
+}
+
+export interface TourGroupe {
+  numero: number;
+  date: string; // AAAA-MM-JJ
+  membreId: number;
+  nom: string;
+  /** Null tant que le groupe n'est pas lancé. */
+  argent: {
+    statut: "ouvert" | "cloture";
+    recu: number;
+    commission: number;
+    impayes: { membreId: number; nom: string; reste: number }[];
+    payesParAutrui: { membreId: number; nom: string; payePar: string }[];
+  } | null;
+}
+
+export interface DetailGroupe extends MonGroupe {
+  /** Seulement pour le créateur, avant le lancement. */
+  codeInvitation: string | null;
+  membres: MembreGroupe[];
+  /** Ordre proposé ou définitif ; null s'il n'existe pas encore. */
+  tours: TourGroupe[] | null;
+  /** Ce qui empêche de lancer ; null si tout est prêt. */
+  blocageLancement: string | null;
+  argent: {
+    disponible: number;
+    retraitEnAttente: number;
+    mesRetards: number;
+    mesVersements: { numero: number; date: string; reste: number; enRetard: boolean; enAttente: boolean }[];
+  } | null;
+}

@@ -16,6 +16,7 @@ import { ApercuRetraitDto } from '../common/dto/apercu-retrait.dto';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Membre } from '../membre/entities/membre.entity';
 import {
+  ApercuGroupeDto,
   CodeInvitationDto,
   CreerGroupeDto,
   LancerGroupeDto,
@@ -50,6 +51,16 @@ export class GroupeController {
   @Get()
   lister(@UtilisateurCourant() courant: Membre) {
     return this.groupeService.lister(courant.id);
+  }
+
+  @ApiOperation({
+    summary:
+      'Montants et dates d’un groupe avant de le créer (rien n’est gardé).',
+  })
+  @Post('apercu')
+  @HttpCode(HttpStatus.OK)
+  apercu(@Body() dto: ApercuGroupeDto, @UtilisateurCourant() courant: Membre) {
+    return this.groupeService.apercu(courant.id, dto);
   }
 
   @ApiOperation({ summary: 'Créer un groupe et y prendre une ou des mains.' })

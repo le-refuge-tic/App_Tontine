@@ -328,7 +328,8 @@ function GateNavigation() {
     }
     if (etatSouscription === "non") {
       const dansOnboarding = segment0 === "(onboarding)";
-      if (!dansOnboarding) router.replace("/choisir-mise");
+      // Les groupes sont ouverts à tous, même sans tontine personnelle.
+      if (!dansOnboarding && segment0 !== "groupes") router.replace("/choisir-mise");
     } else {
       // « Plus tard » ou « Continuer » sur la proposition KYC : elle est terminée.
       const propositionFinie =

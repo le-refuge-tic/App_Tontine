@@ -24,24 +24,16 @@ const MESSAGE_DATE = 'La date doit être au format AAAA-MM-JJ.';
 /** Montant ou nombre bien au-delà des limites réelles, contrôlées par le service. */
 const ENTIER_MAX = 1_000_000_000;
 
-class AcceptationReglesDto {
+class NombreMainsDto {
   @ApiProperty({ example: 2, description: 'Nombre de mains que je prends.' })
   @IsInt()
   @Min(1)
   @Max(ENTIER_MAX)
   mesMains!: number;
-
-  @ApiProperty({
-    example: '1',
-    description: 'Version des règles acceptées (GET /groupes/regles).',
-  })
-  @IsString()
-  @Length(1, 20)
-  versionRegles!: string;
 }
 
-/** Corps de `POST /groupes`. */
-export class CreerGroupeDto extends AcceptationReglesDto {
+/** Corps de `POST /groupes/apercu` : le groupe avant sa création. */
+export class ApercuGroupeDto extends NombreMainsDto {
   @ApiProperty({ example: 'Tontine du marché', minLength: 2, maxLength: 60 })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
@@ -78,6 +70,17 @@ export class CreerGroupeDto extends AcceptationReglesDto {
   dateDepart!: string;
 }
 
+/** Corps de `POST /groupes`. */
+export class CreerGroupeDto extends ApercuGroupeDto {
+  @ApiProperty({
+    example: '1',
+    description: 'Version des règles acceptées (GET /groupes/regles).',
+  })
+  @IsString()
+  @Length(1, 20)
+  versionRegles!: string;
+}
+
 /** Corps de `POST /groupes/invitation`. */
 export class CodeInvitationDto {
   @ApiProperty({ example: 'ABCD2345' })
@@ -87,7 +90,15 @@ export class CodeInvitationDto {
 }
 
 /** Corps de `POST /groupes/rejoindre`. */
-export class RejoindreGroupeDto extends AcceptationReglesDto {
+export class RejoindreGroupeDto extends NombreMainsDto {
+  @ApiProperty({
+    example: '1',
+    description: 'Version des règles acceptées (GET /groupes/regles).',
+  })
+  @IsString()
+  @Length(1, 20)
+  versionRegles!: string;
+
   @ApiProperty({ example: 'ABCD2345' })
   @IsString()
   @Length(8, 20)

@@ -44,7 +44,11 @@ import {
   dettesDe,
   resteAPayer,
 } from './repartition-groupe';
-import { CreerGroupeDto, RejoindreGroupeDto } from './dto/groupe.dto';
+import {
+  ApercuGroupeDto,
+  CreerGroupeDto,
+  RejoindreGroupeDto,
+} from './dto/groupe.dto';
 import { AdhesionGroupe } from './entities/adhesion-groupe.entity';
 import { EcheanceGroupe } from './entities/echeance-groupe.entity';
 import {
@@ -56,6 +60,7 @@ import {
 import { MainGroupe } from './entities/main-groupe.entity';
 import { StatutTourGroupe, TourGroupe } from './entities/tour-groupe.entity';
 import { REGLES_GROUPE } from './regles-groupe';
+import type { NiveauScore } from '../score/calcul-score';
 
 /** Le premier tour a lieu au plus tard ce nombre de jours après aujourd'hui. */
 export const DELAI_DEPART_MAX_JOURS = 60;
@@ -134,6 +139,8 @@ export interface DetailGroupe extends MonGroupe {
     nombreMains: number;
     estCreateur: boolean;
     ordreAccepte: boolean;
+    /** Titre de fiabilité (calcul de la nuit), jamais les points. */
+    niveau: NiveauScore;
   }[];
   /** Ordre proposé ou définitif ; null s'il n'existe pas encore. */
   tours: TourAffiche[] | null;
@@ -226,6 +233,10 @@ export class GroupeService {
     const echeances = estDemarre(groupe)
       ? await lireEcheances(manager, groupeId)
       : null;
+    const niveaux = await lireNiveaux(
+      manager,
+      adhesions.map((a) => a.membre.id),
+    );
     return {
       ...this.versMonGroupe(groupe, membreId),
       codeInvitation:
@@ -238,6 +249,7 @@ export class GroupeService {
         nombreMains: a.nombreMains,
         estCreateur: a.membre.id === groupe.createur.id,
         ordreAccepte: a.ordreAccepteLe !== null,
+        niveau: niveauDe(niveaux, a.membre.id),
       })),
       tours: await this.lireTours(manager, groupe, adhesions, echeances),
       blocageLancement:
@@ -258,8 +270,18 @@ export class GroupeService {
       this.paysService.duMembre(membreId),
     ]);
     verifierPays(groupe, pays.code);
+    const niveaux = await lireNiveaux(this.groupeRepo.manager, [
+      groupe.createur.id,
+    ]);
+    const resume = this.resumer(groupe);
     return {
-      ...this.resumer(groupe),
+      ...resume,
+      niveauCreateur: niveauDe(niveaux, groupe.createur.id),
+      /** Nombres de mains encore possibles, et ce que chacun verse par tour. */
+      choixMains: listerChoixMains(
+        Math.min(resume.maxMainsParPersonne, resume.mainsRestantes),
+        groupe.cotisation,
+      ),
       dejaMembre: enCours(groupe).some((a) => a.membre.id === membreId),
       reglement: REGLES_GROUPE,
     };
@@ -267,8 +289,21 @@ export class GroupeService {
 
   // ───────────── Formation du groupe ─────────────
 
-  async creer(membreId: number, dto: CreerGroupeDto): Promise<DetailGroupe> {
-    verifierVersionRegles(dto.versionRegles);
+  /** Mêmes contrôles que la création, sans rien enregistrer. */
+  async apercu(membreId: number, dto: ApercuGroupeDto) {
+    const { regles } = await this.verifierNouveauGroupe(membreId, dto);
+    const cagnotte = dto.cotisation * dto.nombreMains;
+    return {
+      cagnotte,
+      tauxCommission: regles.tauxCommission,
+      commissionParTour: calculerCommission(cagnotte, regles.tauxCommission),
+      monVersementParTour: dto.cotisation * dto.mesMains,
+      dateDepart: dto.dateDepart,
+      dateDernierTour: dateDuTour(dto.dateDepart, dto.rythme, dto.nombreMains),
+    };
+  }
+
+  private async verifierNouveauGroupe(membreId: number, dto: ApercuGroupeDto) {
     const [regles, pays] = await Promise.all([
       this.regles(),
       this.paysService.duMembre(membreId),
@@ -293,6 +328,15 @@ export class GroupeService {
     }
     verifierNombreMains(dto.mesMains, taille.maxMainsParPersonne);
     verifierDateDepart(dto.dateDepart, dateLocaleISO(pays.fuseau));
+    return { regles, pays, taille };
+  }
+
+  async creer(membreId: number, dto: CreerGroupeDto): Promise<DetailGroupe> {
+    verifierVersionRegles(dto.versionRegles);
+    const { regles, pays, taille } = await this.verifierNouveauGroupe(
+      membreId,
+      dto,
+    );
 
     return this.groupeRepo.manager.transaction(async (manager) => {
       const repo = manager.getRepository(Groupe);
@@ -860,6 +904,38 @@ function argentDuTour(
       payePar: noms.get(payeParId) ?? '',
     })),
   };
+}
+
+/** Dernier titre de fiabilité calculé la nuit, par membre. */
+async function lireNiveaux(
+  manager: EntityManager,
+  membreIds: number[],
+): Promise<Map<number, NiveauScore>> {
+  const lignes = await manager.query<
+    { membreId: number; niveau: NiveauScore }[]
+  >(
+    `SELECT DISTINCT ON (membre_id) membre_id AS "membreId", niveau
+       FROM scores_fiabilite
+      WHERE membre_id = ANY($1)
+      ORDER BY membre_id, date DESC`,
+    [membreIds],
+  );
+  return new Map(lignes.map((l) => [l.membreId, l.niveau]));
+}
+
+/** Membre inscrit aujourd'hui : pas encore de calcul de nuit. */
+function niveauDe(
+  niveaux: Map<number, NiveauScore>,
+  membreId: number,
+): NiveauScore {
+  return niveaux.get(membreId) ?? 'en_construction';
+}
+
+function listerChoixMains(maximum: number, cotisation: number) {
+  return Array.from({ length: Math.max(0, maximum) }, (_, i) => ({
+    nombreMains: i + 1,
+    versementParTour: (i + 1) * cotisation,
+  }));
 }
 
 /** Adhésions en cours, dans l'ordre d'arrivée. */
