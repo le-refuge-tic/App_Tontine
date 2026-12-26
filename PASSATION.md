@@ -4,6 +4,18 @@
 
 ---
 
+## Session du 26/12/2026 (suite 2) — notifications de l'ordre et vitesse du mobile (commité, poussé, migré sur Neon)
+
+- Demande de Pédro : prévenir les membres quand l'ordre est proposé, et le chef quand tous ont accepté ; rendre l'app plus
+  rapide. Détail : `CLAUDE.md` (« Tontine de groupe », « Bannière des notifications », « Vitesse du mobile »).
+- Vérifié : `npm test` **603 passés**, `test:integrite` **68 passés**, `eslint`, `tsc`, `lint`, bundle Android. Scénario A/B joué
+  dans un navigateur : bannière à l'ouverture, pas répétée, chef prévenu app ouverte, toucher → bon écran.
+- Mesures (navigateur, version de développement) : ouverture avec un serveur à 2 s de réponse ~4,3 s → ~2,2 s ; calcul par
+  jour touché dans Cotiser 162 → 108 ms (processeur ralenti 4 fois). **Pas mesuré sur téléphone.**
+- Soldes gardés sur le téléphone : **non pour l'instant** (Pédro, 26/12). Render à Francfort : pas décidé (`CLAUDE.md`, 5 ter).
+- Migration `1797500000000-IndexParMembre` exécutée sur Neon le 26/12.
+- **Reprise** : tests sur téléphone (bannière de l'ordre, vitesse, onglet Retirer à surveiller), puis lot 4 (groupes sur le site admin, plan à présenter).
+
 ## Session du 26/12/2026 (suite) — tontine de groupe, lot 3B : l'argent dans l'app, et 4 retouches (CODÉ, commité, poussé, migré sur Neon)
 
 - Accord de Pédro sur le plan. Détail : `CLAUDE.md`, « Tontine de groupe », lot 3B.

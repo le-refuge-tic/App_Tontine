@@ -539,6 +539,13 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   membre et `/kyc/moi` ; dépôt / retrait → `useInvaliderDonnees`) ; `useAuth` recharge le membre
   au retour au premier plan (au plus 1 fois / min) ; `useMonKyc` met à jour `membre.kyc` à
   chaque réponse **du serveur** (jamais depuis le cache). Pas de vrai push (app fermée) : lot à part.
+- **Bannière des notifications** (26/12) : 5 s, touchable (`ouvrirNotification`, `utils/ouvrirNotification.ts`). À l'ouverture de
+  l'app, montre aussi celles arrivées pendant qu'elle était fermée, une seule fois (`utils/notificationsVues.ts`).
+- **Vitesse du mobile** (26/12, commité et poussé ; soldes **pas** gardés sur le téléphone pour l'instant, Pédro) : accueil ouvert sans attendre le serveur si le téléphone sait que le membre a une
+  tontine (`utils/souscriptionConnue.ts`, effacé à la déconnexion) ; autres onglets lus en arrière-plan
+  (`usePrechargementOnglets`) ; carnet et cases mémorisés (`memo` : garder `onToggleJour` en `useCallback`) ; 5 dernières
+  écritures (`?limite=`) et 50 dernières notifications seulement. **React Compiler laissé éteint** : il figerait les dates
+  du jour lues pendant le rendu, et `babel.config.js` met le plugin Reanimated avant lui.
 - **Connexion / inscription** (22/12) : `ouvrirSession` attend le membre complet (`/auth/moi`, 8 s
   max, `DELAI_PROFIL_COMPLET_MS`) avant d'ouvrir la session ; aucun écran d'auth ne navigue
   lui-même après coup : **seul `GateNavigation` choisit l'écran suivant**.
@@ -614,6 +621,9 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
     `GET /groupes/a-faire`, `argent.aPayerPourAutrui` (chef seulement), `estAttendue` / `payablesPourAutrui`.
   - ⚠️ **Changement (26/12)** : la part du bénéficiaire dans son propre tour n'est plus demandée ni attendue : pas proposée
     au paiement, pas de rappel, et le tour se clôture le jour prévu dès que **les autres** ont payé.
+- **Notifications de l'ordre des tours (26/12, demande de Pédro) — CODÉ, commité et poussé, à tester sur téléphone** : ordre proposé → chaque membre ;
+  dernier accord → chef du groupe, une seule fois (`notifierGroupe`, `groupe/notifier-groupe.ts`, type `rappel_paiement` :
+  les APK actuelles ne connaissent pas de nouveau type).
 - ⚠️ `prettier --write "src/**/*.ts"` reformate aussi `1794929404867-Init.ts` : ne le lancer que sur les fichiers modifiés.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
@@ -658,7 +668,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
 - Dernier compte : **603 tests**, 36 suites (`npm test`, 26/12/2026, lot 3B des groupes)
-  + **67 tests d'intégrité**, 6 suites (`npm run test:integrite`, 26/12 dans le Codespace).
+  + **68 tests d'intégrité**, 6 suites (`npm run test:integrite`, 26/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -677,6 +687,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Puis `1797100000000-PenaliteRetraitCotisationZero` **exécutée sur Neon le 22/12**.
   Puis `1797200000000-TontineGroupe` **exécutée sur Neon le 24/12**.
   Puis `1797300000000-ArgentTontineGroupe` et `1797400000000-NotificationGroupe` **exécutées sur Neon le 26/12**.
+  Puis `1797500000000-IndexParMembre` (index sur `membre_id`) : **exécutée sur Neon le 26/12**.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
