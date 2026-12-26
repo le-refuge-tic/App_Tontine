@@ -155,7 +155,8 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
 
 ### Cotisation — refonte des cycles CODÉE (backend + mobile, PR #1 fusionnée dans `main` le 15/12/2026, `a1f2e62`)
 - **Cycle du jour au jour** : le membre **choisit son jour de départ**
-  (d'aujourd'hui à 30 jours plus tard ; cycle suivant : au plus tôt le
+  (d'aujourd'hui à 30 jours plus tard, ou jusqu'à 10 jours après la fin du cycle en cours
+  si c'est plus loin, 26/12 : `DELAI_APRES_FIN_CYCLE_JOURS` ; cycle suivant : au plus tôt le
   lendemain de la fin du cycle en cours, ou tout de suite s'il n'y en a plus).
   Fin = veille du même jour le mois suivant (15/01 → 14/02) ; départ le 29,
   30 ou 31 sans équivalent le mois suivant → dernier jour du mois suivant
@@ -178,7 +179,7 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   l'app dès son prélèvement** (renfloue la caisse) : `soldeCotisation` ne le contient
   plus (`recalculerPortefeuille` déduit `fonds_caisse`), `liberation_fonds` n'est plus
   écrite, `fonds-caisse.util.ts` supprimé. Le membre le **voit quand même** dans la
-  barre de répartition (« Fonds de caisse (pour l'app) », `fondsCaisseAffiche` : cycles
+  barre de répartition (« Fonds de caisse », sans « (pour l'app) » depuis le 26/12, `fondsCaisseAffiche` : cycles
   en cours ou avec de l'argent), à garder sauf décision contraire de M. Roland.
 - **Une tontine = un cycle** (décision de Pédro du 15/12/2026) : la souscription
   reste `active` après un retrait ; un cycle `a_venir` déjà lancé est conservé et
@@ -295,7 +296,7 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 8. **Score de fiabilité** des membres (règles à définir). → **CODÉ**, affichage
    seulement.
 9. **Tontine de groupe** (« mains », une personne peut en avoir plusieurs). → **Lot 1 CODÉ**
-   le 24/12, **lot 2 (argent) CODÉ** le 25/12 : section « Tontine de groupe ». **Lot 3A (mobile : former et lancer) CODÉ** le 26/12, commité et poussé. Lots 3B (mobile : argent) et 4 (site admin) **PAS CODÉS**.
+   le 24/12, **lot 2 (argent) CODÉ** le 25/12 : section « Tontine de groupe ». **Lot 3A (mobile : former et lancer) CODÉ** le 26/12, commité et poussé. **Lot 3B (mobile : argent) CODÉ** le 26/12, commité et poussé. Lot 4 (site admin) **PAS CODÉ**.
 10. **Épargne obligatoire** (détails à venir de M. Roland). → **PAS CODÉ**.
 11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
    comptes et fiche détaillée (score, transactions, groupes), historique complet des
@@ -377,7 +378,7 @@ Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
   Le mobile ne calcule rien. Écran `app/mon-score.tsx`, `CarteScoreAccueil` (sous la répartition),
   ligne dans les Paramètres ; jamais pour l'admin. Noms vus par le membre : En route, Régulier, Fiable,
   Champion (« C'est parti » sans score) ; site admin : anciens noms. Couleurs `niveau*` du thème :
-  réservées aux badges de niveau. Nouveau niveau fêté une fois (`useNouveauNiveau`, plus haut niveau vu
+  réservées aux badges de niveau ; `fond*` (26/12, demande de Pédro) : dégradé de la carte d'accueil, un par niveau. Nouveau niveau fêté une fois (`useNouveauNiveau`, plus haut niveau vu
   gardé sur le téléphone). Ne pas afficher « +1 par paiement » : le score ne bouge qu'en fin de cycle.
 
 ### Intégrité des dépôts et annulation — CODÉ (14/12/2026, commité `5741020`, migré sur Neon, déployé)
@@ -559,6 +560,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - Code : `src/groupe/` (`calcul-groupe.ts` pur, `regles-groupe.ts` = règles acceptées, brouillon :
   changer le texte = augmenter `version`). Toute modification passe par `verrouillerEnFormation`
   (verrou de la ligne `groupes`). Sortie = `quitte_le`, jamais de suppression. Un groupe = un pays.
+- Code d'invitation : unique en base, jamais réutilisé ; déjà pris → un autre est tiré (`avecCodeLibre`, 5 essais, 26/12).
 - Paramètres (copiés dans le groupe à la création) : `groupe_tailles` (2,5,10,15 ; nouvelle règle
   `liste_entiers`), `groupe_cotisation_minimale` (500), `groupe_cagnotte_maximale` (1000000, limite
   d'un payout FedaPay), `groupe_part_mains_par_personne` (50). Départ dans 60 jours au plus.
@@ -603,7 +605,16 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
     `niveauCreateur` et `choixMains` dans l'invitation.
   - Mobile : `app/groupes/`, `hooks/useGroupes.ts`, `api/groupes.ts`, `ListeGroupes`, `ReglementGroupe`, `NiveauMembre`,
     `ChoixNombre`, `CalendrierChoixJour` (extrait de `SelecteurDateDepart`). Mot affiché : « chef du groupe ».
-  - **Lot 3B à faire** : payer, payer pour un membre, retirer, carte d'accueil, notifications qui ouvrent le groupe.
+- **Lot 3B (mobile : l'argent du groupe) — CODÉ le 26/12/2026, commité et poussé, à tester sur téléphone.** Migration
+  `1797400000000-NotificationGroupe` (`notifications.groupe_id`) : **exécutée sur Neon le 26/12**.
+  - Écrans `app/groupes/[id]/payer.tsx` (`?pour=<membreId>` : le chef paie pour un membre, « Payer à sa place » dans la
+    liste des membres) et `retirer.tsx` ; `CarteGroupeAFaire` sur l'accueil (retard, tour dans 5 jours ou moins, argent à
+    retirer ; montant caché si les soldes sont masqués) ; une notification de groupe ouvre le groupe.
+  - Serveur : `POST /groupes/:id/apercu-versement` (montant, frais, total ; mêmes contrôles que le paiement),
+    `GET /groupes/a-faire`, `argent.aPayerPourAutrui` (chef seulement), `estAttendue` / `payablesPourAutrui`.
+  - ⚠️ **Changement (26/12)** : la part du bénéficiaire dans son propre tour n'est plus demandée ni attendue : pas proposée
+    au paiement, pas de rappel, et le tour se clôture le jour prévu dès que **les autres** ont payé.
+- ⚠️ `prettier --write "src/**/*.ts"` reformate aussi `1794929404867-Init.ts` : ne le lancer que sur les fichiers modifiés.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
@@ -646,8 +657,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **602 tests**, 36 suites (`npm test`, 25/12/2026, argent des groupes)
-  + **65 tests d'intégrité**, 6 suites (`npm run test:integrite`, 26/12 dans le Codespace).
+- Dernier compte : **603 tests**, 36 suites (`npm test`, 26/12/2026, lot 3B des groupes)
+  + **67 tests d'intégrité**, 6 suites (`npm run test:integrite`, 26/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -665,7 +676,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   `penalite_retrait_cotisation` revenue à **5** → remise à 0 par Pédro (22/12).
   Puis `1797100000000-PenaliteRetraitCotisationZero` **exécutée sur Neon le 22/12**.
   Puis `1797200000000-TontineGroupe` **exécutée sur Neon le 24/12**.
-  Puis `1797300000000-ArgentTontineGroupe` **exécutée sur Neon le 26/12**.
+  Puis `1797300000000-ArgentTontineGroupe` et `1797400000000-NotificationGroupe` **exécutées sur Neon le 26/12**.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le

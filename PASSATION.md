@@ -4,6 +4,23 @@
 
 ---
 
+## Session du 26/12/2026 (suite) — tontine de groupe, lot 3B : l'argent dans l'app, et 4 retouches (CODÉ, commité, poussé, migré sur Neon)
+
+- Accord de Pédro sur le plan. Détail : `CLAUDE.md`, « Tontine de groupe », lot 3B.
+- Retouches demandées : « (pour l'app) » enlevé à côté de « Fonds de caisse » ; carte du score avec une couleur de fond par
+  niveau (bleu nuit, vert, framboise, bleu, doré) ; « Garder ma mise » centré ; départ du cycle suivant possible jusqu'à
+  10 jours après la fin du cycle en cours (serveur et mobile).
+- Aussi dans le même lot : code d'invitation déjà pris → un autre est tiré.
+- Choix fait sans demander, à dire si Pédro n'est pas d'accord : la part du bénéficiaire dans son propre tour n'est plus
+  demandée (elle lui reviendrait, et il paierait des frais pour rien).
+- Vérifié : `npm test` 36 suites / **603 passés** ; `test:integrite` 6 suites / **67 passés** ; `eslint`, `tsc` serveur ;
+  `tsc`, `lint` mobile ; bundle Android. Joué dans un navigateur, base jetable et **faux FedaPay** : payer un retard et un
+  tour en avance, payer pour un membre, tout retirer, accueil, notification, nouveau cycle, 5 niveaux.
+- Pas joué à l'écran : retrait partiel, blocage par le KYC, annulation d'un versement, échec d'un paiement.
+  **Pas vu sur téléphone, aucun vrai paiement FedaPay** ; retraits toujours bloqués par l'erreur 403.
+- Migration `1797400000000-NotificationGroupe` lancée sur Neon le 26/12, puis commit et push à la demande de Pédro.
+- **Reprise** : essai de Pédro dans Expo Go (2 comptes, groupe de 2 mains). Ensuite lot 4 (site admin des groupes).
+
 ## Session du 26/12/2026 — tontine de groupe, lot 3A : les écrans pour former et lancer (CODÉ, commité, poussé)
 
 - Accord de Pédro : plan en 3A (former, lancer) et 3B (argent) ; onglet « Cagnottes » ; titres de fiabilité visibles dans
