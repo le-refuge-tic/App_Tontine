@@ -295,7 +295,7 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 8. **Score de fiabilité** des membres (règles à définir). → **CODÉ**, affichage
    seulement.
 9. **Tontine de groupe** (« mains », une personne peut en avoir plusieurs). → **Lot 1 CODÉ**
-   le 24/12, **lot 2 (argent) CODÉ** le 25/12 : section « Tontine de groupe ». Lots 3 (mobile) et 4 (site admin) **PAS CODÉS**.
+   le 24/12, **lot 2 (argent) CODÉ** le 25/12 : section « Tontine de groupe ». **Lot 3A (mobile : former et lancer) CODÉ** le 26/12, commité et poussé. Lots 3B (mobile : argent) et 4 (site admin) **PAS CODÉS**.
 10. **Épargne obligatoire** (détails à venir de M. Roland). → **PAS CODÉ**.
 11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
    comptes et fiche détaillée (score, transactions, groupes), historique complet des
@@ -591,6 +591,20 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - Compte non clôturable tant qu'il reste un retard de groupe à payer **ou à recevoir**. Règles des groupes : version 2.
 - Migration `1797300000000-ArgentTontineGroupe` : **exécutée sur Neon le 26/12** (aucun groupe en base à ce moment).
 
+- **Lot 3A (mobile : former et lancer un groupe) — CODÉ le 26/12/2026, commité et poussé, à tester sur téléphone.** Aucune migration.
+  - Onglet « Projets » renommé **« Cagnottes »** (Pédro, 26/12 ; ⚠️ changement de plan, « Épargne » refusé), avec le choix
+    « Mes projets | Mes groupes ». La route reste `/projets`. Libellés : `LIB_PROJETS`, `LIB_ONGLET_PROJETS`.
+  - Groupes ouverts **sans tontine personnelle** : lien « Je viens seulement pour un groupe » sur le choix de la mise ;
+    `GateNavigation` laisse passer `/groupes`.
+  - **Dans un groupe, on voit** les noms, les retards et le **titre** de fiabilité (⚠️ changement de plan : avant, score vu
+    par le membre et l'admin seulement) ; **jamais** les points ni le numéro. Titre = dernier calcul de nuit
+    (`lireNiveaux`, `groupe.service.ts`), donc jusqu'à un jour de retard. Règles des groupes : version 3.
+  - Serveur : `POST /groupes/apercu` (montants avant création, rien n'est gardé), `niveau` par membre,
+    `niveauCreateur` et `choixMains` dans l'invitation.
+  - Mobile : `app/groupes/`, `hooks/useGroupes.ts`, `api/groupes.ts`, `ListeGroupes`, `ReglementGroupe`, `NiveauMembre`,
+    `ChoixNombre`, `CalendrierChoixJour` (extrait de `SelecteurDateDepart`). Mot affiché : « chef du groupe ».
+  - **Lot 3B à faire** : payer, payer pour un membre, retirer, carte d'accueil, notifications qui ouvrent le groupe.
+
 ### Limites connues des cycles (15/12/2026, non corrigées)
 - La tâche horaire ne tourne pas quand **Render dort** : démarrage, clôture et
   rappels d'un cycle attendent le premier passage (hh:05) serveur réveillé.
@@ -633,7 +647,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
 - Dernier compte : **602 tests**, 36 suites (`npm test`, 25/12/2026, argent des groupes)
-  + **63 tests d'intégrité**, 6 suites (`npm run test:integrite`, 25/12 dans le Codespace).
+  + **65 tests d'intégrité**, 6 suites (`npm run test:integrite`, 26/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`

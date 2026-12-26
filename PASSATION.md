@@ -4,6 +4,17 @@
 
 ---
 
+## Session du 26/12/2026 — tontine de groupe, lot 3A : les écrans pour former et lancer (CODÉ, commité, poussé)
+
+- Accord de Pédro : plan en 3A (former, lancer) et 3B (argent) ; onglet « Cagnottes » ; titres de fiabilité visibles dans
+  un groupe. Détail : `CLAUDE.md`, section « Tontine de groupe ».
+- Vérifié : 602 tests unitaires, 65 tests d'intégrité, `tsc` et `eslint` serveur, `tsc` et `lint` mobile, bundle Android.
+  Parcours complet joué dans un navigateur, deux membres, base jetable : créer, partager, rejoindre, ordre, accepter,
+  lancer. **Pas vu sur téléphone.** Pas joué : quitter, retirer un membre, annuler, date de départ passée.
+- L'app a besoin du nouveau serveur (`/groupes/apercu`), poussé en même temps le 26/12.
+- ⚠️ Un groupe lancé avant le lot 3B ne peut pas être payé depuis l'app : pour les essais, choisir une date lointaine.
+- **Reprise** : essai de Pédro dans Expo Go avec 2 comptes et un groupe de 2 mains, puis lot 3B.
+
 ## Session des 25-26/12/2026 — tontine de groupe, lot 2 : l'argent (CODÉ, commité, poussé, migré sur Neon)
 
 - Plan et 4 points acceptés par Pédro. ⚠️ **Changement de plan** (Pédro, 25/12) : la commission porte sur la cagnotte
