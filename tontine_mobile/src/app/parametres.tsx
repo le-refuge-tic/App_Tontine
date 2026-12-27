@@ -292,13 +292,14 @@ function FormulaireNom({ nomActuel, onTermine }: { nomActuel: string; onTermine:
       return;
     }
     setErreur(null);
+    // Le nouveau nom est déjà affiché : la feuille se ferme sans attendre.
+    onTermine();
     try {
       await modifier.mutateAsync(propre);
       hapticSucces();
       afficher(LIB_NOM_MODIFIE, "succes");
-      onTermine();
     } catch (e) {
-      setErreur(e instanceof ErreurApi ? e.message : LIB_ERREUR_CHANGER_NOM);
+      afficher(e instanceof ErreurApi ? e.message : LIB_ERREUR_CHANGER_NOM, "erreur");
       hapticErreur();
     }
   };

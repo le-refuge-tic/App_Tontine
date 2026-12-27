@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native"
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
+import { AgeDonnees } from "@/components/AgeDonnees";
 import { SoldeAccueil } from "@/components/SoldeAccueil";
 import { BandeauKyc } from "@/components/BandeauKyc";
 import { BarreEtatClaire } from "@/components/BarreEtatClaire";
@@ -174,7 +175,7 @@ export default function Accueil() {
           </Carte>
         ) : null}
 
-        {estMembre && score.data ? <CarteScoreAccueil score={score.data} /> : null}
+        {membre?.role !== "admin" && score.data ? <CarteScoreAccueil score={score.data} /> : null}
 
         {cycle.isSuccess && prochainCycle.isSuccess ? (
           <CarteCycleSuivant cycle={cycle.data} prochain={prochainCycle.data} aujourdhui={aujourdhui} />
@@ -189,10 +190,11 @@ export default function Accueil() {
         ) : null}
 
         <SectionTitre titre={LIB_CARNET_DU_MOIS} />
+        <AgeDonnees requete={cycle} />
         <Animated.View entering={FadeInDown.duration(320).delay(120)}>
           {cycle.isPending ? (
             <SqueletteCarnet />
-          ) : cycle.isError ? (
+          ) : cycle.isError && !cycle.data ? (
             <Carte>
               <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
             </Carte>

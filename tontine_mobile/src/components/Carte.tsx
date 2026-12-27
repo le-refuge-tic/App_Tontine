@@ -9,6 +9,8 @@ interface Props {
   children: ReactNode;
   /** Au toucher, la carte devient un bouton (léger enfoncement + vibration). */
   onPress?: () => void;
+  /** Dès que le doigt appuie : seulement pour précharger, jamais pour agir. */
+  surAppui?: () => void;
   /** Lu par le lecteur d'écran quand la carte est cliquable. */
   accessibilityLabel?: string;
   /** Pas de padding interne (l'appelant gère). */
@@ -16,7 +18,7 @@ interface Props {
   style?: ViewStyle;
 }
 
-export function Carte({ children, onPress, accessibilityLabel, sansPadding = false, style }: Props) {
+export function Carte({ children, onPress, surAppui, accessibilityLabel, sansPadding = false, style }: Props) {
   const echelle = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: echelle.value }] }));
   const styleCarte = [
@@ -30,7 +32,10 @@ export function Carte({ children, onPress, accessibilityLabel, sansPadding = fal
   return (
     <Pressable
       onPress={() => avecHapticLeger(onPress)}
-      onPressIn={() => echelle.set(withTiming(0.98, PRESSION))}
+      onPressIn={() => {
+        echelle.set(withTiming(0.98, PRESSION));
+        surAppui?.();
+      }}
       onPressOut={() => echelle.set(withTiming(1, RELACHEMENT))}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

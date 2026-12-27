@@ -35,6 +35,7 @@ import { EtatKyc, lireEtatKyc } from '../kyc/etat-kyc.util';
 import { AdhesionGroupe } from '../groupe/entities/adhesion-groupe.entity';
 import { aDesRetardsDeGroupe } from '../groupe/argent-groupe';
 import { EcheanceGroupe } from '../groupe/entities/echeance-groupe.entity';
+import { GroupeDuMembre, lireGroupesDuMembre } from '../groupe/lecture-groupes';
 import { StatutTourGroupe } from '../groupe/entities/tour-groupe.entity';
 import { StatutGroupe } from '../groupe/entities/groupe.entity';
 import {
@@ -94,6 +95,8 @@ export interface FicheMembreAdmin {
   /** Jours payés du cycle en cours (coefficients compris, sur 31). Null sans cycle. */
   avancementCycle: { joursPayes: number; joursTotal: number } | null;
   projets: Epargne[];
+  /** Tontines de groupe dont il fait partie. */
+  groupes: GroupeDuMembre[];
   dernieresTransactions: Transaction[];
   /** Vérification d'identité : état du dossier le plus récent. */
   kyc: EtatKyc;
@@ -240,43 +243,50 @@ export class AdminService {
     const { codeRetrait, ...membreSansSecret } = membre;
 
     const manager = this.membreRepo.manager;
-    const [portefeuille, cycleEnCours, projets, dernieresTransactions, kyc] =
-      await Promise.all([
-        manager
-          .getRepository(Portefeuille)
-          .createQueryBuilder('p')
-          .where('p.membre_id = :id', { id })
-          .getOne(),
-        manager
-          .getRepository(Cycle)
-          .createQueryBuilder('c')
-          .innerJoin('c.souscription', 's')
-          .where('s.membre_id = :id', { id })
-          .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
-          .orderBy('c.date_fin', 'DESC')
-          .getOne(),
-        manager
-          .getRepository(Epargne)
-          .createQueryBuilder('e')
-          .where('e.membre_id = :id', { id })
-          .orderBy('e.id', 'DESC')
-          .getMany(),
-        joindreCycleRetrait(
-          this.txRepo
-            .createQueryBuilder('tx')
-            .leftJoin('tx.epargne', 'e')
-            .addSelect(['e.id', 'e.nom'])
-            .leftJoin('tx.groupe', 'gr')
-            .addSelect(['gr.id', 'gr.nom'])
-            .leftJoin('tx.moyenPaiement', 'mp')
-            .addSelect(['mp.id', 'mp.libelle']),
-        )
-          .where('tx.membre_id = :id', { id })
-          .orderBy('tx.dateOperation', 'DESC')
-          .take(NB_TRANSACTIONS_FICHE)
-          .getMany(),
-        lireEtatKyc(manager, id),
-      ]);
+    const [
+      portefeuille,
+      cycleEnCours,
+      projets,
+      dernieresTransactions,
+      kyc,
+      groupes,
+    ] = await Promise.all([
+      manager
+        .getRepository(Portefeuille)
+        .createQueryBuilder('p')
+        .where('p.membre_id = :id', { id })
+        .getOne(),
+      manager
+        .getRepository(Cycle)
+        .createQueryBuilder('c')
+        .innerJoin('c.souscription', 's')
+        .where('s.membre_id = :id', { id })
+        .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
+        .orderBy('c.date_fin', 'DESC')
+        .getOne(),
+      manager
+        .getRepository(Epargne)
+        .createQueryBuilder('e')
+        .where('e.membre_id = :id', { id })
+        .orderBy('e.id', 'DESC')
+        .getMany(),
+      joindreCycleRetrait(
+        this.txRepo
+          .createQueryBuilder('tx')
+          .leftJoin('tx.epargne', 'e')
+          .addSelect(['e.id', 'e.nom'])
+          .leftJoin('tx.groupe', 'gr')
+          .addSelect(['gr.id', 'gr.nom'])
+          .leftJoin('tx.moyenPaiement', 'mp')
+          .addSelect(['mp.id', 'mp.libelle']),
+      )
+        .where('tx.membre_id = :id', { id })
+        .orderBy('tx.dateOperation', 'DESC')
+        .take(NB_TRANSACTIONS_FICHE)
+        .getMany(),
+      lireEtatKyc(manager, id),
+      lireGroupesDuMembre(manager, id),
+    ]);
 
     return {
       membre: membreSansSecret as Membre,
@@ -286,6 +296,7 @@ export class AdminService {
         ? await this.avancement(manager, cycleEnCours.id)
         : null,
       projets,
+      groupes,
       dernieresTransactions,
       kyc,
       blocage: {
@@ -317,6 +328,9 @@ export class AdminService {
       .addOrderBy('tx.id', 'DESC');
     if (f.membreId) {
       qb.andWhere('tx.membre_id = :membreId', { membreId: f.membreId });
+    }
+    if (f.groupeId) {
+      qb.andWhere('tx.groupe_id = :groupeId', { groupeId: f.groupeId });
     }
     if (f.statut) qb.andWhere('tx.statut = :statut', { statut: f.statut });
     if (f.type) qb.andWhere('tx.type = :type', { type: f.type });

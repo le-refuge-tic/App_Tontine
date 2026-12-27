@@ -208,6 +208,8 @@ export interface FicheMembre {
   } | null;
   avancementCycle: { joursPayes: number; joursTotal: number } | null;
   projets: Projet[];
+  /** Absent tant que le serveur n'est pas à jour (il se déploie après le site). */
+  groupes?: GroupeDuMembre[];
   kyc: EtatKyc;
   blocage: {
     tentativesConnexionEchouees: number;
@@ -236,4 +238,91 @@ export interface ActionAdmin {
   dateAction: string;
   admin: { id: number; nom: string } | null;
   membreCible: { id: number; nom: string; phone: string } | null;
+}
+
+// ─── Tontines de groupe ─────────────────────────────────────────────────────
+
+export type StatutGroupe = "en_formation" | "lance" | "annule" | "termine";
+
+export interface GroupeDuMembre {
+  id: number;
+  nom: string;
+  statut: StatutGroupe;
+  nombreMains: number;
+  estCreateur: boolean;
+  /** Ce que le membre doit sur les tours déjà clôturés. */
+  retards: number;
+}
+
+export interface ResumeGroupe {
+  id: number;
+  nom: string;
+  statut: StatutGroupe;
+  codePays: string;
+  cotisation: number;
+  nombreMains: number;
+  mainsPrises: number;
+  nombreMembres: number;
+  createur: { id: number; nom: string };
+  toursClotures: number;
+  /** Jour « AAAA-MM-JJ » ; null avant le lancement ou à la fin. */
+  prochainTour: string | null;
+  retards: number;
+  membresEnRetard: number;
+}
+
+export interface MembreGroupe {
+  membreId: number;
+  nom: string;
+  statut: StatutMembre;
+  nombreMains: number;
+  estCreateur: boolean;
+  ordreAccepte: boolean;
+  retards: number;
+  /** Ce qu'il peut retirer du groupe. */
+  disponible: number;
+  retraitEnAttente: number;
+}
+
+export interface TourGroupe {
+  numero: number;
+  date: string;
+  membreId: number;
+  nom: string;
+  /** Null tant que le groupe n'est pas lancé. */
+  argent: {
+    statut: "ouvert" | "cloture";
+    recu: number;
+    commission: number;
+    impayes: { membreId: number; nom: string; reste: number }[];
+    /** Parts payées par le chef du groupe à la place d'un membre. */
+    payesParAutrui: { membreId: number; nom: string; payePar: string }[];
+  } | null;
+}
+
+export interface DetailGroupe {
+  id: number;
+  nom: string;
+  statut: StatutGroupe;
+  codePays: string;
+  cotisation: number;
+  nombreMains: number;
+  mainsPrises: number;
+  maxMainsParPersonne: number;
+  cagnotte: number;
+  tauxCommission: number;
+  commissionParTour: number;
+  rythme: "semaine" | "mois";
+  modeOrdre: "tirage" | "choisi";
+  dateDepart: string;
+  dateDernierTour: string;
+  createur: { id: number; nom: string };
+  creeLe: string;
+  lanceLe: string | null;
+  annuleLe: string | null;
+  termineLe: string | null;
+  retards: number;
+  membres: MembreGroupe[];
+  /** Ordre proposé ou définitif ; null s'il n'existe pas encore. */
+  tours: TourGroupe[] | null;
 }

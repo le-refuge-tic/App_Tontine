@@ -16,6 +16,7 @@ import {
   Erreur,
   Pagination,
   Pastille,
+  PastilleGroupe,
   PastilleKyc,
   PastilleMembre,
   Squelette,
@@ -33,6 +34,7 @@ import {
   formaterTelephone,
   trouverPays,
 } from "../utils/format";
+import { nombreMains } from "../utils/groupes";
 
 /** Une clé par membre : pagination et fenêtres repartent de zéro d'une fiche à l'autre. */
 export function FicheMembre() {
@@ -89,6 +91,7 @@ function Contenu({ id }: { id: number }) {
         <div>
           {estMembre && <Cycle fiche={fiche.data} pays={p} />}
           {estMembre && <Projets fiche={fiche.data} pays={p} />}
+          {estMembre && <Groupes fiche={fiche.data} pays={p} />}
           {estMembre && <TransactionsMembre id={id} codePays={membre.codePays} />}
           <Historique id={id} />
         </div>
@@ -225,6 +228,39 @@ function Projets({ fiche, pays }: { fiche: Fiche; pays?: Pays }) {
                 valeur={projet.montant}
                 maximum={projet.objectifMontant}
               />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Carte>
+  );
+}
+
+function Groupes({ fiche, pays }: { fiche: Fiche; pays?: Pays }) {
+  const groupes = fiche.groupes ?? [];
+  return (
+    <Carte titre="Tontines de groupe">
+      {groupes.length === 0 ? (
+        <p className="texte-doux">Aucun groupe.</p>
+      ) : (
+        <ul className="projets">
+          {groupes.map((g) => (
+            <li key={g.id}>
+              <div>
+                <strong>
+                  <Link to={`/groupes/${g.id}`}>{g.nom}</Link>
+                </strong>
+                <PastilleGroupe statut={g.statut} />
+              </div>
+              <span className="chiffres">
+                {nombreMains(g.nombreMains)}
+                {g.estCreateur && " · chef du groupe"}
+              </span>
+              {g.retards > 0 && (
+                <span className="retard">
+                  En retard de {formaterMontant(g.retards, pays?.symboleDevise ?? "")}
+                </span>
+              )}
             </li>
           ))}
         </ul>

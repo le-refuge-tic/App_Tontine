@@ -419,6 +419,8 @@ export const LIB_ERREUR_RESEAU = "Connexion impossible. Vérifiez votre réseau.
 export const LIB_CHARGEMENT_LONG = "Le chargement prend plus de temps que prévu. Merci de patienter…";
 /** Bandeau et écran d'attente pendant le réveil du serveur (Render). */
 export const LIB_SERVEUR_REVEIL = "Le serveur se réveille… ça peut prendre jusqu'à une minute.";
+/** Données gardées sur le téléphone, affichées en attendant le serveur. */
+export const LIB_DONNEES_DU = (date: string) => `Dernière mise à jour : ${date}`;
 /** Envoi sans réponse (délai dépassé) : jamais relancé tout seul. */
 export const LIB_ERREUR_SERVEUR_REVEIL = "Le serveur se réveille. Réessaie dans quelques secondes.";
 export const LIB_ERREUR_SERVEUR_INJOIGNABLE =

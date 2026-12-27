@@ -16,6 +16,7 @@ import {
   transactions,
 } from "@/api";
 import type {
+  EpargneVue,
   DemandeRetraitCotisation,
   DemandeRetraitEpargne,
   DossierKyc,
@@ -353,7 +354,15 @@ export function useModifierNom() {
       if (!membre) throw new Error("Membre pas encore chargé.");
       return auth.modifierNom(membre.id, nom);
     },
+    // Tout de suite à l'écran ; l'ancien nom revient si le serveur refuse.
+    onMutate: (nom) => {
+      modifierMembreLocal({ nom });
+      return { ancien: membre?.nom };
+    },
     onSuccess: (nom) => modifierMembreLocal({ nom }),
+    onError: (_erreur, _nom, contexte) => {
+      if (contexte?.ancien !== undefined) modifierMembreLocal({ nom: contexte.ancien });
+    },
   });
 }
 
@@ -393,10 +402,13 @@ export function useEpargnes() {
 
 export function useEpargne(id: number | null) {
   const { estAuthentifie } = useAuth();
+  const qc = useQueryClient();
   return useQuery({
     queryKey: clesRequetes.epargne(id ?? 0),
     queryFn: () => epargnes.obtenirEpargne(id!),
     enabled: estAuthentifie && id !== null,
+    // La liste contient déjà le projet entier : affiché tout de suite, puis relu.
+    placeholderData: () => qc.getQueryData<EpargneVue[]>(clesRequetes.epargnes)?.find((e) => e.id === id),
   });
 }
 
@@ -427,6 +439,13 @@ export function useAjouterDepotEpargne() {
 
 export function useModifierEpargne() {
   const invalider = useInvaliderDonnees();
+  const qc = useQueryClient();
+  /** Change seulement le nom affiché (liste et détail), jamais un montant. */
+  const renommer = (id: number, nom: string) => {
+    const changer = (e: EpargneVue): EpargneVue => (e.id === id ? { ...e, nom } : e);
+    qc.setQueryData<EpargneVue[]>(clesRequetes.epargnes, (liste) => liste?.map(changer));
+    qc.setQueryData<EpargneVue>(clesRequetes.epargne(id), (e) => e && changer(e));
+  };
   return useMutation({
     mutationFn: ({
       id,
@@ -435,7 +454,20 @@ export function useModifierEpargne() {
       id: number;
       params: { nom?: string; objectifMontant?: number };
     }) => epargnes.modifierEpargne(id, params),
-    onSuccess: () => invalider(),
+    onMutate: async ({ id, params }) => {
+      if (params.nom === undefined) return undefined;
+      // Une lecture déjà partie remettrait l'ancien nom.
+      await qc.cancelQueries({ queryKey: clesRequetes.epargnes });
+      const ancien =
+        qc.getQueryData<EpargneVue>(clesRequetes.epargne(id))?.nom ??
+        qc.getQueryData<EpargneVue[]>(clesRequetes.epargnes)?.find((e) => e.id === id)?.nom;
+      renommer(id, params.nom);
+      return { ancien };
+    },
+    onError: (_erreur, { id }, contexte) => {
+      if (contexte?.ancien !== undefined) renommer(id, contexte.ancien);
+    },
+    onSettled: () => invalider(),
   });
 }
 

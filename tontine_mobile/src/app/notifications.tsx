@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { BandeauRetour } from "@/components/BandeauRetour";
 import { EtatVide } from "@/components/EtatVide";
 import { EtatErreur } from "@/components/EtatErreur";
@@ -55,30 +54,31 @@ export default function NotificationsEcran() {
       </View>
       {isPending ? (
         <View style={styles.corps}><ListeSquelette nombre={5} /></View>
-      ) : isError ? (
+      ) : isError && !data ? (
         <EtatErreur message={LIB_ERREUR_NOTIFICATIONS} onReessayer={refetch} />
       ) : (
-        <ScrollView
+        <FlatList
+          data={data}
+          keyExtractor={(n) => String(n.id)}
+          renderItem={({ item }) => (
+            <TouchableOpacity activeOpacity={0.7} onPress={() => ouvrir(item)}>
+              <LigneNotification notif={item} />
+            </TouchableOpacity>
+          )}
+          ItemSeparatorComponent={Separateur}
+          ListEmptyComponent={
+            <EtatVide icone="notifications-outline" titre={LIB_AUCUNE_NOTIFICATION} message={LIB_AUCUNE_NOTIFICATION_MSG} />
+          }
           contentContainerStyle={[styles.liste, { paddingBottom: 32 + bottom }]}
           refreshControl={<RefreshControl refreshing={rafraichit} onRefresh={rafraichir} tintColor={theme.couleurs.primaire} />}
           showsVerticalScrollIndicator={false}
-        >
-          {(data ?? []).length === 0 ? (
-            <EtatVide icone="notifications-outline" titre={LIB_AUCUNE_NOTIFICATION} message={LIB_AUCUNE_NOTIFICATION_MSG} />
-          ) : (
-            (data ?? []).map((n) => (
-              <Animated.View key={n.id} entering={FadeIn.duration(200)}>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => ouvrir(n)}>
-                  <LigneNotification notif={n} />
-                </TouchableOpacity>
-              </Animated.View>
-            ))
-          )}
-        </ScrollView>
+        />
       )}
     </SafeAreaView>
   );
 }
+
+const Separateur = () => <View style={styles.separateur} />;
 
 function LigneNotification({ notif }: { notif: Notification }) {
   const { couleurs, typographie } = theme;
@@ -115,7 +115,9 @@ const styles = StyleSheet.create({
   },
   liste: {
     paddingHorizontal: theme.espacements.contenu,
-    gap: 8,
+  },
+  separateur: {
+    height: 8,
   },
   ligne: {
     flexDirection: "row",

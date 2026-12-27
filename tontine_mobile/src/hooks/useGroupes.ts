@@ -85,6 +85,13 @@ export function useGroupe(id: number) {
   });
 }
 
+/** À l'appui du doigt sur une carte : le détail se charge avant que l'écran s'ouvre. */
+export function usePrechargerGroupe() {
+  const qc = useQueryClient();
+  return (id: number) =>
+    void qc.prefetchQuery({ queryKey: clesGroupes.detail(id), queryFn: () => groupes.obtenirGroupe(id) });
+}
+
 /** Montants calculés par le serveur avant la création. */
 export function useApercuGroupe(groupe: NouveauGroupe | null) {
   return useQuery({
@@ -122,7 +129,36 @@ export const useRejoindreGroupe = () => useActionGroupe(groupes.rejoindreGroupe)
 export const useRetirerMembre = (id: number) =>
   useActionGroupe((membreId: number) => groupes.retirerMembre(id, membreId));
 export const useProposerOrdre = (id: number) => useActionGroupe((ordre: number[]) => groupes.proposerOrdre(id, ordre));
-export const useAccepterOrdre = (id: number) => useActionGroupe((ordre: number[]) => groupes.accepterOrdre(id, ordre));
+
+/** Mon accord s'affiche tout de suite ; il est retiré si le serveur refuse. */
+export function useAccepterOrdre(id: number) {
+  const qc = useQueryClient();
+  const { membre } = useAuth();
+  const marquer = (ordreAccepte: boolean) =>
+    qc.setQueryData<DetailGroupe>(clesGroupes.detail(id), (g) =>
+      g && {
+        ...g,
+        membres: g.membres.map((m) => (m.membreId === membre?.id ? { ...m, ordreAccepte } : m)),
+      },
+    );
+  return useMutation({
+    mutationFn: (ordre: number[]) => groupes.accepterOrdre(id, ordre),
+    onMutate: async () => {
+      // Une lecture déjà partie effacerait l'accord affiché.
+      await qc.cancelQueries({ queryKey: clesGroupes.detail(id) });
+      marquer(true);
+    },
+    onSuccess: (groupe) => {
+      qc.setQueryData(clesGroupes.detail(id), groupe);
+      void qc.invalidateQueries({ queryKey: clesGroupes.liste });
+    },
+    onError: () => {
+      marquer(false);
+      void qc.invalidateQueries({ queryKey: clesGroupes.tous });
+    },
+  });
+}
+
 export const useLancerGroupe = (id: number) =>
   useActionGroupe((dateDepart: string | undefined) => groupes.lancerGroupe(id, dateDepart));
 export const useAnnulerGroupe = (id: number) => useActionGroupe((_: void) => groupes.annulerGroupe(id));

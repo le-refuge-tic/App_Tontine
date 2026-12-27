@@ -5,6 +5,7 @@ import type {
   CritereScore,
   NiveauScore,
   StatutCycle,
+  StatutGroupe,
   StatutMembre,
   StatutTransaction,
   TypeAction,
@@ -37,6 +38,20 @@ export const STATUTS_CYCLE: Record<StatutCycle, string> = {
   en_cours: "en cours",
   termine: "terminé",
 };
+
+export const STATUTS_GROUPE: Record<StatutGroupe, string> = {
+  en_formation: "En formation",
+  lance: "Lancé",
+  termine: "Terminé",
+  annule: "Annulé",
+};
+
+export const RYTHMES_GROUPE = { semaine: "Chaque semaine", mois: "Chaque mois" } as const;
+
+export const ORDRES_GROUPE = {
+  tirage: "Tirage au sort",
+  choisi: "Choisi par le chef du groupe",
+} as const;
 
 export const STATUTS_PROJET = { active: "En cours", retiree: "Retiré", cloturee: "Clôturé" } as const;
 

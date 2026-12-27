@@ -18,17 +18,22 @@ import { Fenetre } from "./Fenetre";
 
 const objet = (t: Transaction) =>
   t.groupe ? `Groupe « ${t.groupe.nom} »` : t.epargne ? `Projet « ${t.epargne.nom} »` : "Cotisation";
+/** Même texte ; le nom d'un groupe ouvre sa fiche. */
+const objetAvecLien = (t: Transaction, texte = objet(t)) =>
+  t.groupe ? <Link to={`/groupes/${t.groupe.id}`}>{texte}</Link> : texte;
 /** Tableau : « Cotisation · cycle n° 2 » pour un retrait de cotisation. */
 const objetCourt = (t: Transaction) => (t.cycle ? `${objet(t)} · ${nomCycle(t.cycle)}` : objet(t));
 const estRetraitCotisation = (t: Transaction) => t.type === "retrait" && !t.epargne && !t.groupe;
 
-/** Tableau de transactions. `codePays` : fiche d'un membre (colonne « Membre » retirée). */
+/** Tableau de transactions. `codePays` : fiche d'un membre (colonne « Membre » retirée). `dansGroupe` : fiche d'un groupe (son nom n'est pas répété). */
 export function ListeTransactions({
   transactions,
   codePays,
+  dansGroupe = false,
 }: {
   transactions: Transaction[];
   codePays?: string;
+  dansGroupe?: boolean;
 }) {
   const { data: pays } = usePays();
   const [choisie, setChoisie] = useState<Transaction | null>(null);
@@ -63,7 +68,7 @@ export function ListeTransactions({
                     </span>
                     <span>
                       <strong>{TYPES_TRANSACTION[t.type]}</strong>
-                      <small>{objetCourt(t)}</small>
+                      {!dansGroupe && <small>{objetAvecLien(t, objetCourt(t))}</small>}
                     </span>
                   </span>
                 </td>
@@ -118,7 +123,7 @@ function DetailTransaction({
   const montant = (v: number) => formaterMontant(v, pays?.symboleDevise ?? "");
   const lignes: [string, React.ReactNode][] = [
     ["Statut", <PastilleTransaction key="s" statut={t.statut} />],
-    ["Concerne", objet(t)],
+    ["Concerne", objetAvecLien(t)],
     ["Date", formaterDateHeure(t.dateOperation, pays?.fuseau)],
   ];
   if (t.membre) {

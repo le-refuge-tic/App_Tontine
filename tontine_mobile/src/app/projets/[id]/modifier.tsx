@@ -96,10 +96,15 @@ function Formulaire({ epargne, idNum }: { epargne: EpargneVue; idNum: number }) 
       if (objectifModifiable) {
         params.objectifMontant = Number(objectif);
       }
-      await modifierEpargne.mutateAsync({ id: idNum, params });
+      // Seul le nom change : il est déjà affiché, on revient sans attendre. Un
+      // nouvel objectif, lui, attend l'accord du serveur.
+      const seulementNom = params.objectifMontant === undefined || params.objectifMontant === epargne.objectifMontant;
+      const envoi = modifierEpargne.mutateAsync({ id: idNum, params });
+      if (seulementNom) router.back();
+      await envoi;
       hapticSucces();
       afficher(LIB_MODIF_REUSSIE, "succes");
-      router.back();
+      if (!seulementNom) router.back();
     } catch (e) {
       // Afficher les erreurs du serveur telles quelles (409, etc.)
       const msg =

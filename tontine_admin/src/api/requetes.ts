@@ -1,7 +1,17 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { parametres, requete, requeteFichier } from "./client";
 import type {
   DetailDossierKyc,
+  DetailGroupe,
+  ResumeGroupe,
   ResumeDossierKyc,
   TypePhotoKyc,
   ActionAdmin,
@@ -38,18 +48,21 @@ export const useTableauDeBord = () =>
 export const useMembres = (filtres: Filtres) =>
   useQuery({
     queryKey: ["membres", filtres],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       requete<PageResultat<Membre>>(
         `/admin/membres${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+        { signal },
       ),
     placeholderData: keepPreviousData,
   });
 
-export const useFicheMembre = (id: number) =>
-  useQuery({
+const optionsFicheMembre = (id: number) =>
+  queryOptions({
     queryKey: ["membre", id, "fiche"],
     queryFn: () => requete<FicheMembre>(`/admin/membres/${id}`),
   });
+
+export const useFicheMembre = (id: number) => useQuery(optionsFicheMembre(id));
 
 export const useScoreMembre = (id: number) =>
   useQuery({
@@ -60,9 +73,10 @@ export const useScoreMembre = (id: number) =>
 export const useTransactions = (filtres: Filtres) =>
   useQuery({
     queryKey: ["transactions", filtres],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       requete<PageResultat<Transaction>>(
         `/admin/transactions${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+        { signal },
       ),
     placeholderData: keepPreviousData,
   });
@@ -70,9 +84,10 @@ export const useTransactions = (filtres: Filtres) =>
 export const useActions = (filtres: Filtres) =>
   useQuery({
     queryKey: ["actions", filtres],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       requete<PageResultat<ActionAdmin>>(
         `/admin/actions${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+        { signal },
       ),
     placeholderData: keepPreviousData,
   });
@@ -80,16 +95,17 @@ export const useActions = (filtres: Filtres) =>
 export const useRevenus = (periode: Filtres) =>
   useQuery({
     queryKey: ["revenus", periode],
-    queryFn: () => requete<Revenus>(`/admin/revenus${parametres(periode)}`),
+    queryFn: ({ signal }) => requete<Revenus>(`/admin/revenus${parametres(periode)}`, { signal }),
     placeholderData: keepPreviousData,
   });
 
 export const useDetailRevenus = (filtres: Filtres) =>
   useQuery({
     queryKey: ["revenus", "detail", filtres],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       requete<PageResultat<LigneRevenu>>(
         `/admin/revenus/detail${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+        { signal },
       ),
     placeholderData: keepPreviousData,
   });
@@ -162,9 +178,10 @@ export const useChangerStatut = (id: number) =>
 export const useDossiersKyc = (filtres: Filtres) =>
   useQuery({
     queryKey: ["kyc", "liste", filtres],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       requete<PageResultat<ResumeDossierKyc>>(
         `/admin/kyc${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+        { signal },
       ),
     placeholderData: keepPreviousData,
   });
@@ -222,3 +239,49 @@ export const useRefuserKyc = (id: number) =>
       body: JSON.stringify({ motif }),
     }),
   );
+
+// ─── Tontines de groupe (consultation) ──────────────────────────────────────
+
+export const useGroupes = (filtres: Filtres) =>
+  useQuery({
+    queryKey: ["groupes", "liste", filtres],
+    queryFn: ({ signal }) =>
+      requete<PageResultat<ResumeGroupe>>(
+        `/admin/groupes${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
+        { signal },
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+const optionsGroupe = (id: number) =>
+  queryOptions({
+    queryKey: ["groupes", "detail", id],
+    queryFn: () => requete<DetailGroupe>(`/admin/groupes/${id}`),
+  });
+
+export const useGroupe = (id: number) => useQuery(optionsGroupe(id));
+
+// ─── Préchargement au survol ────────────────────────────────────────────────
+
+/** Une souris qui traverse la liste ne charge pas toutes les lignes. */
+const DELAI_SURVOL_MS = 80;
+
+/** À poser sur une ligne ou un lien : la fiche se charge avant le clic. */
+function usePrechargement(charger: (cache: QueryClient, id: number) => void) {
+  const cache = useQueryClient();
+  const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(minuteur.current), []);
+  return (id: number) => ({
+    onPointerEnter: () => {
+      clearTimeout(minuteur.current);
+      minuteur.current = setTimeout(() => charger(cache, id), DELAI_SURVOL_MS);
+    },
+    onPointerLeave: () => clearTimeout(minuteur.current),
+  });
+}
+
+export const usePrechargerMembre = () =>
+  usePrechargement((cache, id) => void cache.prefetchQuery(optionsFicheMembre(id)));
+
+export const usePrechargerGroupe = () =>
+  usePrechargement((cache, id) => void cache.prefetchQuery(optionsGroupe(id)));

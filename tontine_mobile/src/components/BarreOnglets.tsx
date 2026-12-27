@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "@/theme";
 import {
@@ -26,8 +27,16 @@ const ONGLETS: Record<string, { icone: NomIcone; iconeActive: NomIcone; libelle:
   rapport: { icone: "bar-chart-outline", iconeActive: "bar-chart", libelle: LIB_ONGLET_RAPPORT },
 };
 
+/** L'appui et le lever du même doigt ne comptent qu'une fois. */
+const DELAI_MEME_APPUI_MS = 1_000;
+
 /** Barre d'onglets fixée au bas de l'écran, sur toute la largeur. */
 export function BarreOnglets({ state, navigateToTab, insets }: BarreOngletsProps) {
+  const dernierAppui = useRef({ cle: "", le: 0 });
+  const ouvrir = (cle: string) => {
+    hapticSelection();
+    navigateToTab(cle);
+  };
   return (
     <View style={[styles.barre, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {state.routes.map((route, index) => {
@@ -40,10 +49,19 @@ export function BarreOnglets({ state, navigateToTab, insets }: BarreOngletsProps
           return (
             <Pressable
               key={route.key}
-              onPress={() => {
+              // Dès l'appui, sans attendre que le doigt se lève : cette barre ne
+              // défile pas et changer d'onglet n'engage à rien. À ne pas faire
+              // sur un bouton ou une carte (défilement, paiement par erreur).
+              onPressIn={() => {
                 if (estActif) return;
-                hapticSelection();
-                navigateToTab(route.key);
+                dernierAppui.current = { cle: route.key, le: Date.now() };
+                ouvrir(route.key);
+              }}
+              // Lecteur d'écran : il n'envoie que `onPress`.
+              onPress={() => {
+                const { cle, le } = dernierAppui.current;
+                if (estActif || (cle === route.key && Date.now() - le < DELAI_MEME_APPUI_MS)) return;
+                ouvrir(route.key);
               }}
               style={[styles.onglet, estActif && styles.ongletActif]}
               accessibilityRole="button"

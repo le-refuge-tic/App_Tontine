@@ -741,10 +741,8 @@ export class GroupeService {
     return groupe;
   }
 
-  private async charger(
-    manager: EntityManager,
-    groupeId: number,
-  ): Promise<Groupe> {
+  /** Aussi utilisé par `GroupeAdminService`, comme `resumer` et `lireTours`. */
+  async charger(manager: EntityManager, groupeId: number): Promise<Groupe> {
     const groupe = await manager.getRepository(Groupe).findOne({
       where: { id: groupeId },
       relations: { createur: true, pays: true, adhesions: { membre: true } },
@@ -860,7 +858,7 @@ export class GroupeService {
 
   // ───────────── Affichage ─────────────
 
-  private async lireTours(
+  async lireTours(
     manager: EntityManager,
     groupe: Groupe,
     adhesions: AdhesionGroupe[],
@@ -941,7 +939,7 @@ export class GroupeService {
     };
   }
 
-  private resumer(groupe: Groupe): ResumeGroupe {
+  resumer(groupe: Groupe): ResumeGroupe {
     const mainsPrises = compterMains(enCours(groupe));
     const cagnotte = groupe.cotisation * groupe.nombreMains;
     return {
@@ -1027,7 +1025,7 @@ function grouperParTour(
 }
 
 /** Lancé, ou tous ses tours déjà passés. */
-function estDemarre(groupe: Groupe): boolean {
+export function estDemarre(groupe: Groupe): boolean {
   return (
     groupe.statut === StatutGroupe.LANCE ||
     groupe.statut === StatutGroupe.TERMINE
@@ -1095,7 +1093,7 @@ function listerChoixMains(maximum: number, cotisation: number) {
 }
 
 /** Adhésions en cours, dans l'ordre d'arrivée. */
-function enCours(groupe: Groupe): AdhesionGroupe[] {
+export function enCours(groupe: Groupe): AdhesionGroupe[] {
   return groupe.adhesions
     .filter((a) => a.quitteLe === null)
     .sort((a, b) => a.id - b.id);

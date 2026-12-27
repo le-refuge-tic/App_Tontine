@@ -1,8 +1,9 @@
-import { ChevronRight, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { useCallback } from "react";
 import { Link } from "react-router-dom";
-import { useMembres, usePays } from "../api/requetes";
+import { useMembres, usePays, usePrechargerMembre } from "../api/requetes";
 import type { StatutMembre } from "../api/types";
+import { ChampRecherche } from "../composants/ChampRecherche";
 import {
   Carte,
   Entete,
@@ -17,8 +18,6 @@ import {
 import { STATUTS_MEMBRE } from "../constants/libelles";
 import { formaterDate, formaterTelephone, initiales, trouverPays } from "../utils/format";
 import { choixValide, useFiltres } from "../utils/useFiltres";
-
-const DELAI_RECHERCHE_MS = 350;
 
 const OPTIONS: { valeur: StatutMembre | ""; titre: string }[] = [
   { valeur: "", titre: "Tous" },
@@ -35,31 +34,22 @@ export function Membres() {
   const { lire, page, changer } = useFiltres();
   const statut = choixValide(lire("statut"), STATUTS_MEMBRE);
   const recherche = lire("recherche");
-  const [texte, setTexte] = useState(recherche);
   const { data: pays } = usePays();
+  const auSurvol = usePrechargerMembre();
   const membres = useMembres({ page, statut, recherche: nettoyerRecherche(recherche) });
 
-  useEffect(() => {
-    if (texte === recherche) return;
-    const minuteur = setTimeout(() => changer({ recherche: texte }), DELAI_RECHERCHE_MS);
-    return () => clearTimeout(minuteur);
-  }, [texte, recherche, changer]);
+  const rechercher = useCallback((texte: string) => changer({ recherche: texte }), [changer]);
 
   return (
     <>
       <Entete titre="Membres" />
       <div className="filtres">
-        <label className="champ-recherche">
-          <Search size={18} aria-hidden />
-          <input
-            type="search"
-            placeholder="Nom ou numéro de téléphone"
-            aria-label="Rechercher un membre"
-            maxLength={100}
-            value={texte}
-            onChange={(e) => setTexte(e.target.value)}
-          />
-        </label>
+        <ChampRecherche
+          nom="Rechercher un membre"
+          indication="Nom ou numéro de téléphone"
+          valeur={recherche}
+          surRecherche={rechercher}
+        />
         <Segments
           nom="Statut du compte"
           valeur={statut}
@@ -99,7 +89,7 @@ export function Membres() {
                 {membres.data.elements.map((m) => {
                   const p = trouverPays(pays, m.codePays);
                   return (
-                    <tr key={m.id}>
+                    <tr key={m.id} {...auSurvol(m.id)}>
                       <td className="cellule-titre">
                         <span className="avec-icone">
                           <span className="avatar" aria-hidden>

@@ -27,6 +27,7 @@ import {
   RythmeGroupe,
   StatutGroupe,
 } from '../src/groupe/entities/groupe.entity';
+import { GroupeAdminService } from '../src/groupe/groupe-admin.service';
 import { GroupeService } from '../src/groupe/groupe.service';
 import { REGLES_GROUPE } from '../src/groupe/regles-groupe';
 import { RetraitGroupeService } from '../src/groupe/retrait-groupe.service';
@@ -58,6 +59,7 @@ describe('Argent des groupes (PostgreSQL)', () => {
   let transactions: TransactionService;
   let portefeuilles: PortefeuilleService;
   let admin: AdminService;
+  let groupesAdmin: GroupeAdminService;
   let revenus: RevenusService;
   let compteur = 0;
   const jwt = new JwtService({ secret: 'test' });
@@ -106,6 +108,7 @@ describe('Argent des groupes (PostgreSQL)', () => {
     const txRepo = ds.getRepository(Transaction);
     const config = { get: () => undefined } as unknown as ConfigService;
     groupes = new GroupeService(ds.getRepository(Groupe), parametres, pays);
+    groupesAdmin = new GroupeAdminService(ds.getRepository(Groupe), groupes);
     versements = new VersementGroupeService(
       txRepo,
       ds.getRepository(Membre),
@@ -639,5 +642,96 @@ describe('Argent des groupes (PostgreSQL)', () => {
       membreId: m[0],
     });
     expect(liste.elements[0].groupe).toMatchObject({ id, nom: 'Marché' });
+  });
+
+  it('site admin : liste et détail des groupes, retards, sans code d’invitation', async () => {
+    const { id, m } = await groupeLance();
+    // Tour 1 : Bio paie, les trois autres sont en retard de 10 000.
+    await payer(id, m[1], [1]);
+    await dater(id, 1, hier);
+
+    // Ouvrir le groupe clôture le tour arrivé à sa date.
+    const detail = await groupesAdmin.detail(id);
+    expect(detail).toMatchObject({
+      nom: 'Marché',
+      statut: StatutGroupe.LANCE,
+      cagnotte: 50_000,
+      retards: 30_000,
+      createur: { id: m[0], nom: 'Koffi' },
+    });
+    expect(
+      detail.membres.map((x) => [x.membreId, x.retards, x.disponible]),
+    ).toEqual([
+      [m[0], 0, 8_625],
+      [m[1], 0, 0],
+      [m[2], 10_000, 0],
+      [m[3], 10_000, 0],
+      [m[4], 10_000, 0],
+    ]);
+    expect(detail.tours![0]).toMatchObject({
+      membreId: m[0],
+      argent: { statut: 'cloture', recu: 10_000, commission: 1_375 },
+    });
+    expect(detail.tours![0].argent!.impayes.map((i) => i.membreId)).toEqual(
+      m.slice(2),
+    );
+    const [{ code }] = await ds.query<{ code: string }[]>(
+      `SELECT code_invitation AS code FROM groupes WHERE id = $1`,
+      [id],
+    );
+    expect(JSON.stringify(detail)).not.toContain(code);
+
+    const page = { page: 1, limite: 100 };
+    const liste = await groupesAdmin.lister({ ...page, retards: 'oui' });
+    const ligne = liste.elements.find((g) => g.id === id);
+    expect(ligne).toMatchObject({
+      mainsPrises: 5,
+      nombreMembres: 5,
+      toursClotures: 1,
+      retards: 30_000,
+      membresEnRetard: 3,
+    });
+    expect(ligne!.prochainTour).toBe(detail.tours![1].date);
+    expect(JSON.stringify(liste)).not.toContain(code);
+
+    // Retards payés : le groupe sort du filtre, mais reste dans la liste.
+    for (const membre of m.slice(2)) await payer(id, membre, [1]);
+    const ids = async (f: object) =>
+      (await groupesAdmin.lister({ ...page, ...f })).elements.map((g) => g.id);
+    expect(await ids({ retards: 'oui' })).not.toContain(id);
+    expect(await ids({ recherche: 'march', statut: 'lance' })).toContain(id);
+    expect(await ids({ statut: 'annule' })).not.toContain(id);
+    expect(await ids({ recherche: 'introuvable' })).toEqual([]);
+    await expect(groupesAdmin.detail(999_999)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('site admin : groupes d’un membre et transactions d’un groupe', async () => {
+    const { id, m } = await groupeLance();
+    await payer(id, m[1], [1]);
+    await dater(id, 1, hier);
+    await taches.mettreAJourGroupes();
+    expect((await admin.ficheMembre(m[2])).groupes).toEqual([
+      {
+        id,
+        nom: 'Marché',
+        statut: 'lance',
+        nombreMains: 1,
+        estCreateur: false,
+        retards: 10_000,
+      },
+    ]);
+    expect((await admin.ficheMembre(m[0])).groupes[0]).toMatchObject({
+      estCreateur: true,
+      retards: 0,
+    });
+    const { elements, total } = await admin.listerTransactions({
+      page: 1,
+      limite: 20,
+      groupeId: id,
+    });
+    expect(total).toBe(1);
+    expect(elements[0].membre).toMatchObject({ id: m[1] });
   });
 });

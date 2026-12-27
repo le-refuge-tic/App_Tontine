@@ -8,6 +8,7 @@ import {
   LIB_GROUPE_ACCUEIL_RETARD,
   LIB_GROUPE_ACCUEIL_TOUR,
 } from "@/constants/libelles";
+import { usePrechargerGroupe } from "@/hooks/useGroupes";
 import { theme } from "@/theme";
 import { formaterDateCourte } from "@/utils/dates";
 import { formaterMontant } from "@/utils/formaterMontant";
@@ -16,6 +17,7 @@ import { Icone } from "./Icone";
 
 /** Accueil : ce qu'un groupe attend de moi (retard, tour proche, argent à retirer). Ouvre le groupe. */
 export function CarteGroupeAFaire({ groupe: g, masque }: { groupe: GroupeAFaire; masque: boolean }) {
+  const precharger = usePrechargerGroupe();
   const lignes: { texte: string; couleur: string }[] = [];
   if (g.mesRetards > 0) {
     lignes.push({ texte: LIB_GROUPE_ACCUEIL_RETARD(formaterMontant(g.mesRetards)), couleur: theme.couleurs.danger });
@@ -39,6 +41,7 @@ export function CarteGroupeAFaire({ groupe: g, masque }: { groupe: GroupeAFaire;
   return (
     <Carte
       onPress={() => router.push(`/groupes/${g.groupeId}`)}
+      surAppui={() => precharger(g.groupeId)}
       accessibilityLabel={`${g.nom}. ${lignes.map((l) => l.texte).join(". ")}`}
       style={styles.carte}
     >

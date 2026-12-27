@@ -18,6 +18,7 @@ import {
   DELAI_RELANCE_MOI_MAX_MS,
 } from "@/constants/app";
 import type { Membre, Pays, VersionsAcceptees } from "@/api/types";
+import { oublierCache, restaurerCache, suivreCache } from "@/utils/cacheLocal";
 import { definirPaysCourant, restaurerPaysCourant } from "@/utils/paysCourant";
 import { enregistrerDernierPays } from "@/utils/preferencesLocales";
 import { memoriserSouscription, restaurerSouscriptionConnue } from "@/utils/souscriptionConnue";
@@ -79,13 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMembre(null);
     setEtatSession("deconnecte");
     // Vide le cache : le prochain compte connecté ne voit rien de l'ancien.
-    queryClient.clear();
+    oublierCache(queryClient);
     memoriserSouscription(false);
   }, [queryClient]);
 
   useEffect(() => {
     definirRappelSessionPerdue(perdreSession);
   }, [perdreSession]);
+
+  useEffect(() => suivreCache(queryClient), [queryClient]);
 
   // Restauration de session au montage.
   useEffect(() => {
@@ -101,9 +104,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (!refreshToken) {
         // Aucun jeton stocké : déconnecté, pas besoin de réseau.
+        oublierCache(queryClient);
         if (actif) setEtatSession("deconnecte");
         return;
       }
+
+      // Dernières données vues (sans aucun solde), avant d'afficher l'accueil.
+      await restaurerCache(queryClient);
 
       // 2. Jeton présent : on déclare l'utilisateur "connecté" immédiatement
       //    pour éviter le flash de l'écran de connexion. Le Stack s'affiche
@@ -117,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       actif = false;
     };
-  }, [appliquerMembre]);
+  }, [queryClient]);
 
   // Connecté mais membre inconnu (serveur endormi, pas de réseau au démarrage) :
   // on redemande GET /auth/moi avec un délai croissant, et tout de suite quand
@@ -248,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setMembre(null);
     setEtatSession("deconnecte");
-    queryClient.clear();
+    oublierCache(queryClient);
     memoriserSouscription(false);
   }, [queryClient]);
 

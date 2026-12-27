@@ -13,7 +13,7 @@ import {
   LIB_GROUPE_RYTHMES,
   LIB_GROUPE_STATUTS,
 } from "@/constants/libelles";
-import { useMesGroupes } from "@/hooks/useGroupes";
+import { useMesGroupes, usePrechargerGroupe } from "@/hooks/useGroupes";
 import { theme } from "@/theme";
 import { formaterMontant } from "@/utils/formaterMontant";
 import { COULEURS_STATUT_GROUPE, RANG_STATUT_GROUPE } from "@/utils/groupes";
@@ -38,7 +38,7 @@ export function ListeGroupes() {
       </>
     );
   }
-  if (groupes.isError) {
+  if (groupes.isError && !groupes.data) {
     return <EtatErreur message={LIB_GROUPE_ERREUR_LISTE} onReessayer={() => void groupes.refetch()} />;
   }
 
@@ -67,10 +67,12 @@ export function ListeGroupes() {
 }
 
 function CarteGroupe({ groupe }: { groupe: MonGroupe }) {
+  const precharger = usePrechargerGroupe();
   const inactif = groupe.statut === "annule" || groupe.statut === "termine";
   return (
     <Carte
       onPress={() => router.push(`/groupes/${groupe.id}`)}
+      surAppui={() => precharger(groupe.id)}
       accessibilityLabel={LIB_GROUPE_OUVRIR(groupe.nom)}
       style={inactif ? { ...styles.carte, ...styles.inactive } : styles.carte}
     >

@@ -7,6 +7,8 @@ import { ParametreSystemeModule } from '../parametre-systeme/parametre-systeme.m
 import { RetraitModule } from '../retrait/retrait.module';
 import { Transaction } from '../transaction/entities/transaction.entity';
 import { Groupe } from './entities/groupe.entity';
+import { GroupeAdminController } from './groupe-admin.controller';
+import { GroupeAdminService } from './groupe-admin.service';
 import { GroupeController } from './groupe.controller';
 import { GroupeService } from './groupe.service';
 import { RetraitGroupeService } from './retrait-groupe.service';
@@ -24,10 +26,11 @@ import { VersementGroupeService } from './versement-groupe.service';
   ],
   providers: [
     GroupeService,
+    GroupeAdminService,
     VersementGroupeService,
     RetraitGroupeService,
     TachesGroupeService,
   ],
-  controllers: [GroupeController],
+  controllers: [GroupeController, GroupeAdminController],
 })
 export class GroupeModule {}

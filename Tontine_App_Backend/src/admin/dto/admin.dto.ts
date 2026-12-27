@@ -53,7 +53,7 @@ export class RechercheMembresDto extends PaginationDto {
   statut?: StatutMembre;
 }
 
-/** `GET /admin/transactions` : filtres de membre, statut, type et période (AAAA-MM-JJ). */
+/** `GET /admin/transactions` : filtres de membre, groupe, statut, type et période (AAAA-MM-JJ). */
 export class RechercheTransactionsDto extends PaginationDto {
   @ApiPropertyOptional({ description: "Transactions d'un seul membre." })
   @IsOptional()
@@ -61,6 +61,13 @@ export class RechercheTransactionsDto extends PaginationDto {
   @IsInt()
   @Min(1)
   membreId?: number;
+
+  @ApiPropertyOptional({ description: "Transactions d'un seul groupe." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  groupeId?: number;
 
   @ApiPropertyOptional({ enum: StatutTransaction })
   @IsOptional()

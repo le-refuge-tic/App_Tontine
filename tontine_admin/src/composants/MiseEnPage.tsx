@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -19,7 +20,8 @@ import { Marque } from "./Marque";
 const ONGLETS = [
   { vers: "/", titre: "Tableau de bord", court: "Accueil", icone: LayoutDashboard },
   { vers: "/membres", titre: "Membres", court: "Membres", icone: Users },
-  { vers: "/transactions", titre: "Transactions", court: "Opérations", icone: ArrowLeftRight },
+  { vers: "/groupes", titre: "Groupes", court: "Groupes", icone: UsersRound },
+  { vers: "/transactions", titre: "Transactions", court: "Argent", icone: ArrowLeftRight },
   { vers: "/verifications", titre: "Vérifications", court: "KYC", icone: ShieldCheck },
   { vers: "/revenus", titre: "Revenus", court: "Revenus", icone: ChartColumn },
   { vers: "/parametres", titre: "Paramètres", court: "Réglages", icone: SlidersHorizontal },

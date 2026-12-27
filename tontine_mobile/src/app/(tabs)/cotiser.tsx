@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
+import { AgeDonnees } from "@/components/AgeDonnees";
 import { Carte } from "@/components/Carte";
 import { CarnetDuMois } from "@/components/CarnetDuMois";
 import { Bouton } from "@/components/Bouton";
@@ -208,10 +209,11 @@ export default function Cotiser() {
               )}
             </Animated.View>
 
+            <AgeDonnees requete={cycle} />
             {/* Carnet en mode sélection : jours en retard ou à venir */}
             {cycle.isPending ? (
               <SqueletteCarnet />
-            ) : cycle.isError ? (
+            ) : cycle.isError && !cycle.data ? (
               <Carte>
                 <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
               </Carte>

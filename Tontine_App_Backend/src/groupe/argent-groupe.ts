@@ -103,30 +103,61 @@ export async function lireEcheances(
   }));
 }
 
+export interface SoldeDansGroupe {
+  disponible: number;
+  retraitEnAttente: number;
+}
+
 /** Argent du membre dans ce groupe, retraits en attente déduits. */
 export async function soldeDansGroupe(
   manager: EntityManager,
   groupeId: number,
   membreId: number,
-): Promise<{ disponible: number; retraitEnAttente: number }> {
-  const [ligne] = await manager.query<{ solde: string; attente: string }[]>(
-    `SELECT
+): Promise<SoldeDansGroupe> {
+  const soldes = await soldesDansGroupe(manager, groupeId, [membreId]);
+  return soldes.get(membreId) ?? { disponible: 0, retraitEnAttente: 0 };
+}
+
+/** Même calcul pour plusieurs membres, en une seule requête. */
+export async function soldesDansGroupe(
+  manager: EntityManager,
+  groupeId: number,
+  membreIds: number[],
+): Promise<Map<number, SoldeDansGroupe>> {
+  const lignes = await manager.query<
+    { membreId: number; solde: string; attente: string }[]
+  >(
+    `SELECT m.id AS "membreId",
        (SELECT COALESCE(SUM(CASE
                  WHEN e.type IN ('cagnotte_groupe', 'trop_percu_groupe') THEN e.montant
                  WHEN e.type IN ('commission_groupe', 'dette_groupe', 'retrait_groupe') THEN -e.montant
                  ELSE 0 END), 0)
           FROM ecritures_comptables e
-         WHERE e.groupe_id = $1 AND e.membre_id = $2) AS solde,
+         WHERE e.groupe_id = $1 AND e.membre_id = m.id) AS solde,
        (SELECT COALESCE(SUM(t.montant), 0) FROM transactions t
-         WHERE t.groupe_id = $1 AND t.membre_id = $2
-           AND t.type = $3 AND t.statut = $4) AS attente`,
-    [groupeId, membreId, TypeTransaction.RETRAIT, StatutTransaction.EN_ATTENTE],
+         WHERE t.groupe_id = $1 AND t.membre_id = m.id
+           AND t.type = $3 AND t.statut = $4) AS attente
+       FROM membres m
+      WHERE m.id = ANY($2)`,
+    [
+      groupeId,
+      membreIds,
+      TypeTransaction.RETRAIT,
+      StatutTransaction.EN_ATTENTE,
+    ],
   );
-  const retraitEnAttente = Number(ligne.attente);
-  return {
-    disponible: Math.max(0, Number(ligne.solde) - retraitEnAttente),
-    retraitEnAttente,
-  };
+  return new Map(
+    lignes.map((l) => {
+      const retraitEnAttente = Number(l.attente);
+      return [
+        l.membreId,
+        {
+          disponible: Math.max(0, Number(l.solde) - retraitEnAttente),
+          retraitEnAttente,
+        },
+      ];
+    }),
+  );
 }
 
 // ───────────── Paiements confirmés par FedaPay ─────────────
