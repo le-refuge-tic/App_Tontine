@@ -4,6 +4,14 @@
 
 ---
 
+## Session du 27/12/2026 (suite 2) — navigation rapide du site admin (CODÉ, commité et poussé)
+
+- Pédro a proposé 8 idées (Linear, Notion, Gmail…) ; 4 codées : Ctrl K, retour à la liste telle qu'elle était, raccourcis dans
+  les infobulles, paramètres modifiés dans la ligne. Règles et idées écartées : `CLAUDE.md`, « Site administrateur ».
+- Site seulement : ni serveur, ni migration, ni dépendance. Vérifié : **27 tests passés**, `tsc`, `lint`, `vite build` ; joué dans
+  un navigateur (base jetable, 50 membres), grand écran, tablette et téléphone. Pas essayé : Mac (⌘ K), Safari, Firefox.
+- Corrigé au passage : le champ de recherche d'une liste suit maintenant le retour du navigateur.
+
 ## Session du 27/12/2026 (suite) — animations courtes et réussite visible (CODÉ, commité et poussé)
 
 - Fait : coche qui grandit (carnet, cases), réussite en deux temps (rond, coche ; le montant ne glisse pas, demande de Pédro), barre de progression qui avance,

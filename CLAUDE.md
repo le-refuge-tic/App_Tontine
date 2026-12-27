@@ -469,6 +469,14 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   projets) via `joindreCycleRetrait` (`admin.service.ts`). Site : « Cotisation · cycle n° 2 » dans
   le tableau, ligne « Cycle » dans le détail (`utils/cycles.ts`, `STATUTS_CYCLE`). Pas de filtre
   par cycle (non demandé).
+- **Navigation rapide — CODÉ le 27/12/2026** (accord de Pédro, commité et poussé ; site seulement) :
+  - **Ctrl K / ⌘ K** (`RechercheRapide`) : pages (`constants/navigation.ts`, aussi le menu), membres, groupes. Entrée n'ouvre
+    jamais un résultat d'une frappe précédente. **/** : champ de recherche de la liste. Pas d'autre raccourci.
+    Infobulle : attribut `data-infobulle` (pas `title`). Focus d'une `Fenetre` : `data-premier-focus` (`autoFocus` ne marche pas).
+  - Retour à une liste (fiche, menu) : filtres, page, défilement (`utils/positions.ts`, `sessionStorage`, effacé à la
+    déconnexion) ; toujours par `LienRetour`. Clic sur la page déjà ouverte = remise à zéro.
+  - Paramètres modifiés **dans la ligne**, avec Enregistrer / Annuler. **Écartés** : enregistrement automatique (valeurs pour
+    tous les membres), annulation après coup, exemples déjà remplis.
 - Manque encore : double authentification (à faire avec l'OTP).
 
 ### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), et **lot 2 (mobile) CODÉ le 21/12** (`8c6812e`) : tout est dans `main` et en ligne ; tests A, B et C OK sur téléphone (22/12), restent le test D (plafond) et le calendrier de la date de naissance
