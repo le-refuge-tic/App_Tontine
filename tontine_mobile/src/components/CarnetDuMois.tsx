@@ -5,9 +5,9 @@ import { LIB_AUJOURDHUI, LIB_LEGENDE_A_VENIR, LIB_LEGENDE_CHOISI, LIB_LEGENDE_MA
 import { useAujourdhui } from "@/hooks/useAujourdhui";
 import { formaterDateCourte, jourDuMoisISO } from "@/utils/dates";
 import { hapticSelection } from "@/utils/haptics";
+import { CocheAnimee } from "./CocheAnimee";
 import { GrilleCalendrier } from "./GrilleCalendrier";
 import { Hachures } from "./Hachures";
-import { Icone } from "./Icone";
 import type { JourCotisation } from "@/api/types";
 
 interface Props {
@@ -125,9 +125,8 @@ const Cellule = memo(function Cellule({ jour, taille, estAujourdhui, manque, mod
     >
       <View style={[styles.cellule, { backgroundColor: fond, borderColor: bordure }, aVenir && styles.celluleAVenir]}>
         {manque && !selectionne ? <Hachures taille={taille} /> : null}
-        {paye || selectionne ? (
-          <Icone nom="checkmark" taille={16} couleur={texteCouleur} />
-        ) : (
+        <CocheAnimee visible={paye || selectionne} couleur={texteCouleur} />
+        {paye || selectionne ? null : (
           <Text style={[aVenir ? theme.typographie.corps : theme.typographie.corpsMedium, { color: texteCouleur }]}>
             {jourDuMoisISO(jour.datePrevue)}
           </Text>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
@@ -22,6 +22,7 @@ import {
 import { useToast } from "@/components/Toast";
 import { SqueletteSoldeRetrait } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
+import { entreeBloc } from "@/constants/animations";
 import { DELAI_APERCU_RETRAIT_MS } from "@/constants/app";
 import {
   LIB_APERCU_COTISATION_PENALITE,
@@ -203,7 +204,7 @@ export default function Retirer() {
 
           {cycle ? (
             <>
-              <Animated.View entering={FadeInDown.duration(300).delay(60)}>
+              <Animated.View entering={entreeBloc(1)}>
                 <Carte style={styles.carteMode}>
                   <ChoixCycleRetrait cycles={cycles} cycleId={cycle.cycleId} onChange={choisirCycle} />
                   {partielPermis ? <ChoixModeRetrait mode={mode} onChange={setMode} /> : null}
@@ -226,7 +227,7 @@ export default function Retirer() {
                 </Carte>
               </Animated.View>
 
-              <Animated.View entering={FadeInDown.duration(300).delay(120)}>
+              <Animated.View entering={entreeBloc(2)}>
                 <CarteApercuRetrait
                   apercu={apercuAJour}
                   aTerme={false}

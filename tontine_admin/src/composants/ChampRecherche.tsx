@@ -1,9 +1,9 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
-const DELAI_RECHERCHE_MS = 350;
+const DELAI_RECHERCHE_MS = 150;
 
-/** Recherche lancée une fois la frappe terminée. `valeur` : recherche en cours. */
+/** Recherche lancée pendant la frappe (courte pause) ; la précédente est annulée. `valeur` : recherche en cours. */
 export function ChampRecherche({
   nom,
   indication,

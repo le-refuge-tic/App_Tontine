@@ -1,12 +1,13 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown, FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { BarreEtatClaire } from "@/components/BarreEtatClaire";
 import { Logo } from "@/components/Logo";
 import { Bouton } from "@/components/Bouton";
 import { Icone, type NomIcone } from "@/components/Icone";
 import { theme } from "@/theme";
+import { entreeBloc } from "@/constants/animations";
 import {
   LIB_ACCROCHE,
   LIB_ATOUT_SECURISE,
@@ -28,12 +29,12 @@ export default function Bienvenue() {
     <Ecran fondHaut={theme.couleurs.primaire}>
       <BarreEtatClaire />
       <View style={styles.contenu}>
-        <Animated.View entering={FadeIn.duration(500)} style={styles.haut}>
+        <Animated.View entering={FadeIn.duration(280)} style={styles.haut}>
           <Logo surFonce />
         </Animated.View>
 
         <View style={styles.bas}>
-          <Animated.View entering={FadeInDown.duration(400).delay(100)}>
+          <Animated.View entering={entreeBloc()}>
             <Text style={[theme.typographie.titre, styles.accroche]} accessibilityRole="header">
               {LIB_ACCROCHE}
             </Text>
@@ -42,7 +43,7 @@ export default function Bienvenue() {
 
           <View style={styles.atouts}>
             {ATOUTS.map((a, i) => (
-              <Animated.View key={a.texte} entering={FadeInDown.duration(400).delay(200 + i * 80)} style={styles.atout}>
+              <Animated.View key={a.texte} entering={entreeBloc(i + 1)} style={styles.atout}>
                 <View style={styles.atoutIcone}>
                   <Icone nom={a.icone} taille={18} couleur={theme.couleurs.primaire} />
                 </View>
@@ -51,7 +52,7 @@ export default function Bienvenue() {
             ))}
           </View>
 
-          <Animated.View entering={FadeInDown.duration(400).delay(480)} style={styles.boutons}>
+          <Animated.View entering={entreeBloc(4)} style={styles.boutons}>
             <Bouton
               libelle={LIB_CREER_MON_COMPTE}
               onPress={() => router.push("/inscription")}

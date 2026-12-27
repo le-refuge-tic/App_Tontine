@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, Keyframe } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Bouton } from "@/components/Bouton";
 import { Carte } from "@/components/Carte";
 import { EtatErreur } from "@/components/EtatErreur";
+import { RondReussite } from "@/components/RondReussite";
 import { Icone } from "@/components/Icone";
 import { theme } from "@/theme";
 import {
@@ -104,9 +104,7 @@ export function EcranSuccesPaiement({
 }) {
   return (
     <EcranCentre>
-      <Animated.View entering={APPARITION_SUCCES} style={styles.rondeSucces}>
-        <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
-      </Animated.View>
+      <RondReussite />
       <Text style={[theme.typographie.titre2, styles.titre]} accessibilityLiveRegion="polite">
         {titre}
       </Text>
@@ -160,16 +158,6 @@ export function EcranEchecPaiement({ message, onReessayer }: { message: string; 
   );
 }
 
-/**
- * Apparition du rond vert de succès : fondu et léger agrandissement (de 85 %
- * à 100 %), sans rebond. (Avant : ZoomIn en ressort, qui partait de zéro et
- * rebondissait, ressenti comme une pulsation trop forte.)
- */
-export const APPARITION_SUCCES = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.85 }] },
-  100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.out(Easing.cubic) },
-}).duration(350);
-
 const styles = StyleSheet.create({
   centre: {
     flex: 1,
@@ -191,14 +179,6 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     backgroundColor: theme.couleurs.primaireTresClair,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rondeSucces: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: theme.couleurs.succes,
     alignItems: "center",
     justifyContent: "center",
   },

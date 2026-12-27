@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { theme } from "@/theme";
 import { hapticSelection } from "@/utils/haptics";
-import { Icone } from "./Icone";
+import { CocheAnimee } from "./CocheAnimee";
 
 interface Props {
   coche: boolean;
@@ -37,7 +37,7 @@ export function CaseACocher({ coche, onChange, children, enErreur = false, libel
           enErreur && !coche && styles.caseErreur,
         ]}
       >
-        {coche && <Icone nom="checkmark" taille={16} couleur={theme.couleurs.texteSurDecision} />}
+        <CocheAnimee visible={coche} couleur={theme.couleurs.texteSurDecision} />
       </View>
       <View style={styles.texte}>{children}</View>
     </Pressable>

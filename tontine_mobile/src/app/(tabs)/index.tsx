@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { Carte } from "@/components/Carte";
 import { AgeDonnees } from "@/components/AgeDonnees";
@@ -24,7 +24,7 @@ import { ListeSquelette } from "@/components/Squelette";
 import { SqueletteCarnet, SqueletteEcheance, SqueletteHero } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
 import { TOTAL_JOURS_CYCLE } from "@/constants/app";
-import { REFLET_SOLDE } from "@/constants/animations";
+import { entreeBloc, REFLET_SOLDE } from "@/constants/animations";
 import {
   LIB_AUCUNE_ECHEANCE,
   LIB_AUCUNE_OPERATION,
@@ -182,7 +182,7 @@ export default function Accueil() {
         ) : null}
 
         {cycle.data ? (
-          <Animated.View entering={FadeInDown.duration(320).delay(60)}>
+          <Animated.View entering={entreeBloc(1)}>
             <CarteEcheance prochaine={prochaine} aujourdhui={aujourdhui} />
           </Animated.View>
         ) : cycle.isPending ? (
@@ -191,7 +191,7 @@ export default function Accueil() {
 
         <SectionTitre titre={LIB_CARNET_DU_MOIS} />
         <AgeDonnees requete={cycle} />
-        <Animated.View entering={FadeInDown.duration(320).delay(120)}>
+        <Animated.View entering={entreeBloc(2)}>
           {cycle.isPending ? (
             <SqueletteCarnet />
           ) : cycle.isError && !cycle.data ? (
@@ -218,7 +218,7 @@ export default function Accueil() {
           actionLabel={LIB_TOUT_VOIR}
           onAction={() => router.push("/rapport")}
         />
-        <Animated.View entering={FadeInDown.duration(320).delay(180)}>
+        <Animated.View entering={entreeBloc(3)}>
           <Carte>
             {ecritures.isPending ? (
               <ListeSquelette nombre={4} />

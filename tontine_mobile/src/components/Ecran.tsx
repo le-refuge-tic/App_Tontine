@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type RefreshControlProps, type ViewStyle } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDefilementVersChamp } from "@/hooks/useDefilementVersChamp";
 import { theme } from "@/theme";
 
@@ -26,10 +26,13 @@ interface Props {
 export function Ecran({ children, entete, defilement = true, fondHaut, style, paddingBas = 0, refreshControl }: Props) {
   // Android : l'app passe sous la barre de navigation. Sans cette marge, le bas
   // de la page (souvent un bouton) est caché ou collé au bord.
-  const { bottom } = useSafeAreaInsets();
+  //
+  // Haut : marge du hook, et non `SafeAreaView`, qui ne l'applique qu'après le
+  // premier affichage : le contenu descendait d'un coup (écran « réussi »).
+  const { top, bottom } = useSafeAreaInsets();
   const versChamp = useDefilementVersChamp();
   return (
-    <SafeAreaView style={[styles.racine, fondHaut ? { backgroundColor: fondHaut } : null]} edges={["top"]}>
+    <View style={[styles.racine, { paddingTop: top }, fondHaut ? { backgroundColor: fondHaut } : null]}>
       {defilement ? (
         // Android ne réduit plus la fenêtre à l'ouverture du clavier (bord à bord).
         <KeyboardAvoidingView behavior="padding" style={[styles.conteneur, style]}>
@@ -50,7 +53,7 @@ export function Ecran({ children, entete, defilement = true, fondHaut, style, pa
           {children}
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

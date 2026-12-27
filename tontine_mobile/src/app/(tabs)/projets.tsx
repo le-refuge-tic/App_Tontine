@@ -2,7 +2,7 @@ import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { Carte } from "@/components/Carte";
 import { Bouton } from "@/components/Bouton";
 import { EnTeteEcran } from "@/components/EnTeteEcran";
@@ -15,6 +15,7 @@ import { ControleSegmente } from "@/components/ControleSegmente";
 import { ListeGroupes } from "@/components/ListeGroupes";
 import { SqueletteProjet } from "@/components/SquelettesContenu";
 import { theme } from "@/theme";
+import { entreeBloc } from "@/constants/animations";
 import { useMesGroupes } from "@/hooks/useGroupes";
 import { useEpargnes } from "@/hooks/useRequetes";
 import { formaterMontant } from "@/utils/formaterMontant";
@@ -34,8 +35,6 @@ import {
   LIB_SUR_OBJECTIF,
 } from "@/constants/libelles";
 import type { EpargneVue } from "@/api/types";
-
-const DELAI_ENTREE_CARTE_MS = 60;
 
 const VUES = [
   { valeur: "projets", libelle: LIB_MES_PROJETS },
@@ -105,7 +104,7 @@ export default function Cagnottes() {
           </Carte>
         ) : (
           projets.map((e, i) => (
-            <Animated.View key={e.id} entering={FadeInDown.duration(320).delay(i * DELAI_ENTREE_CARTE_MS)}>
+            <Animated.View key={e.id} entering={entreeBloc(i)}>
               <CarteProjet epargne={e} />
             </Animated.View>
           ))

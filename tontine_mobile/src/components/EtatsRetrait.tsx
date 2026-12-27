@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated from "react-native-reanimated";
-import { APPARITION_SUCCES } from "@/components/EtatsPaiement";
 import { Ecran } from "@/components/Ecran";
 import { Bouton } from "@/components/Bouton";
 import { EtatErreur } from "@/components/EtatErreur";
+import { RondReussite } from "@/components/RondReussite";
 import { Icone } from "@/components/Icone";
 import { theme } from "@/theme";
 import {
@@ -66,9 +65,7 @@ export function EtatsRetrait({
   if (etat === "succes" && transaction) {
     return (
       <EcranCentre>
-        <Animated.View entering={APPARITION_SUCCES} style={[styles.ronde, styles.rondeSucces]}>
-          <Icone nom="checkmark" taille={40} couleur={theme.couleurs.blanc} />
-        </Animated.View>
+        <RondReussite />
         <Text style={[theme.typographie.titre2, styles.titre]}>{LIB_RETRAIT_INITIE}</Text>
         <Text style={[theme.typographie.montantGrand, { color: theme.couleurs.primaire }]}>
           {formaterMontant(transaction.montant)}
@@ -144,9 +141,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.couleurs.primaireTresClair,
     alignItems: "center",
     justifyContent: "center",
-  },
-  rondeSucces: {
-    backgroundColor: theme.couleurs.succes,
   },
   rondeDelai: {
     backgroundColor: theme.couleurs.avertissementClair,

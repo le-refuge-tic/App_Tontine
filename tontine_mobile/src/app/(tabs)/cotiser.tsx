@@ -2,7 +2,7 @@ import { MentionFrais } from "@/components/ElementsRetrait";
 import { useCallback, useRef, useState } from "react";
 import { router } from "expo-router";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 import { Ecran } from "@/components/Ecran";
 import { AgeDonnees } from "@/components/AgeDonnees";
 import { Carte } from "@/components/Carte";
@@ -21,6 +21,7 @@ import {
   EcranSuccesPaiement,
 } from "@/components/EtatsPaiement";
 import { theme } from "@/theme";
+import { DEPLACEMENT_BLOC, entreeBloc, SORTIE_BLOC } from "@/constants/animations";
 import {
   LIB_COMMENCER_NOUVEAU_CYCLE,
   LIB_COTISER,
@@ -218,7 +219,7 @@ export default function Cotiser() {
                 <EtatErreur message={LIB_ERREUR_CARNET} onReessayer={() => cycle.refetch()} />
               </Carte>
             ) : cycle.data && cycle.data.jours.length > 0 ? (
-              <Animated.View entering={FadeInDown.duration(300).delay(60)}>
+              <Animated.View entering={entreeBloc(1)}>
                 <Carte>
                   <Text style={[theme.typographie.corps2Medium, styles.textePrimaire, styles.dates]}>
                     {LIB_DU_AU(formaterDateCourte(cycle.data.dateDebut), formaterDateCourte(cycle.data.dateFin))}
@@ -246,24 +247,27 @@ export default function Cotiser() {
             ) : null}
 
             {/* Récapitulatif des jours sélectionnés */}
-            {joursSelectionnes.length > 0 ? (
-              <Animated.View entering={FadeInDown.duration(220)}>
-                <Carte style={styles.recap}>
-                  <View style={styles.recapLigne}>
-                    <Text style={[theme.typographie.corps2Medium, styles.texteSecondaire]}>{LIB_JOURS_SELECTIONNES}</Text>
-                    <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{joursSelectionnes.length}</Text>
-                  </View>
-                  <View style={styles.recapLigne}>
-                    <Text style={[theme.typographie.corpsMedium, styles.textePrimaire]}>
-                      {LIB_TOTAL_SELECTION}
-                    </Text>
-                    <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
-                      {formaterMontant(totalSelectionne)}
-                    </Text>
-                  </View>
-                </Carte>
-              </Animated.View>
-            ) : null}
+            {/* skipExiting : pas de sortie quand tout l'écran laisse la place au paiement. */}
+            <LayoutAnimationConfig skipExiting>
+              {joursSelectionnes.length > 0 ? (
+                <Animated.View entering={entreeBloc()} exiting={SORTIE_BLOC}>
+                  <Carte style={styles.recap}>
+                    <View style={styles.recapLigne}>
+                      <Text style={[theme.typographie.corps2Medium, styles.texteSecondaire]}>{LIB_JOURS_SELECTIONNES}</Text>
+                      <Text style={[theme.typographie.corps2Medium, styles.textePrimaire]}>{joursSelectionnes.length}</Text>
+                    </View>
+                    <View style={styles.recapLigne}>
+                      <Text style={[theme.typographie.corpsMedium, styles.textePrimaire]}>
+                        {LIB_TOTAL_SELECTION}
+                      </Text>
+                      <Text style={[theme.typographie.montantMoyen, { color: theme.couleurs.primaire }]}>
+                        {formaterMontant(totalSelectionne)}
+                      </Text>
+                    </View>
+                  </Carte>
+                </Animated.View>
+              ) : null}
+            </LayoutAnimationConfig>
 
             {estBoucle ? (
               <Carte style={styles.recap}>
@@ -275,7 +279,7 @@ export default function Cotiser() {
                 </View>
               </Carte>
             ) : (
-              <>
+              <Animated.View layout={DEPLACEMENT_BLOC} style={styles.paiement}>
                 <FormulairePaiement paiement={paiement} />
                 <Bouton
                   libelle={montantAPayer > 0 ? LIB_PAYER_MONTANT(formaterMontant(montantAPayer)) : LIB_PAYER}
@@ -284,7 +288,7 @@ export default function Cotiser() {
                   iconeGauche="card-outline"
                 />
                 <MentionFrais />
-              </>
+              </Animated.View>
             )}
           </>
         )}
@@ -294,6 +298,9 @@ export default function Cotiser() {
 }
 
 const styles = StyleSheet.create({
+  paiement: {
+    gap: theme.espacements.interBloc,
+  },
   contenu: {
     paddingHorizontal: theme.espacements.contenu,
     paddingTop: 12,

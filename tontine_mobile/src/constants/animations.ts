@@ -1,4 +1,4 @@
-import { Easing, Keyframe, LinearTransition } from "react-native-reanimated";
+import { Easing, FadeInDown, FadeOut, Keyframe, LinearTransition } from "react-native-reanimated";
 
 /**
  * Animations communes : courtes, décélérées, SANS rebond.
@@ -6,6 +6,38 @@ import { Easing, Keyframe, LinearTransition } from "react-native-reanimated";
  * raideur (900) par défaut de Reanimated 4 font alors osciller l'élément.
  */
 const DOUCE = Easing.out(Easing.cubic);
+
+/**
+ * Entrée d'un bloc de page : il glisse à sa place, chaque bloc juste après le
+ * précédent (`rang` 0, 1, 2…). Écran complet en 400 ms au plus, même avec une
+ * longue liste.
+ */
+export const entreeBloc = (rang = 0) => FadeInDown.duration(240).delay(Math.min(rang, 4) * 40);
+/** Bloc qui s'en va (récapitulatif de Cotiser vidé). */
+export const SORTIE_BLOC = FadeOut.duration(140);
+/** Les blocs du dessous glissent à leur nouvelle place au lieu de sauter. */
+export const DEPLACEMENT_BLOC = LinearTransition.duration(200).easing(DOUCE);
+
+/** Coche d'un jour ou d'une case : elle grandit. */
+export const ENTREE_COCHE = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.4 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: DOUCE },
+}).duration(150);
+
+/** Barre de progression : avance jusqu'à sa nouvelle valeur. */
+export const AVANCEE_BARRE = { duration: 300, easing: DOUCE };
+
+/** Opération réussie : le rond, puis la coche. Le montant, lui, ne bouge pas (Pédro, 27/12). */
+export const APPARITION_SUCCES = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.85 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: DOUCE },
+}).duration(260);
+export const COCHE_SUCCES = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.4 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: DOUCE },
+})
+  .duration(200)
+  .delay(140);
 
 /** Petit message en haut de l'écran : fondu et court glissement vers le bas. */
 export const ENTREE_MESSAGE = new Keyframe({
