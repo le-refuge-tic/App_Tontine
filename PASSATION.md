@@ -4,6 +4,19 @@
 
 ---
 
+## Session du 27/12/2026 (suite) — animations courtes et réussite visible (CODÉ, commité et poussé)
+
+- Fait : coche qui grandit (carnet, cases), réussite en deux temps (rond, coche ; le montant ne glisse pas, demande de Pédro), barre de progression qui avance,
+  sortie du récapitulatif de Cotiser, entrées de page en 400 ms au plus (bienvenue compris), recherche du site admin lancée
+  150 ms après la frappe (avant : 350). Règles : `CLAUDE.md`, section 3. Aucune migration ni dépendance.
+- **Écarté par Pédro** : envoi des photos KYC avant le bouton final (reste comme avant). Reflet et étoiles : gardés tels quels.
+- Vérifié : mobile `tsc`, `lint`, bundle Android ; site admin **23 passés**, `lint`, `tsc`. Joué dans un navigateur (version
+  web, base jetable, réussite du paiement simulée). Pas joué : écran de réussite d'un retrait, recherche du site.
+- Contenu qui descendait juste après l'affichage (écran « Dépôt réussi », vu par Pédro) : marge du haut appliquée trop tard
+  par `SafeAreaView` ; `Ecran` utilise maintenant le hook. Validé par Pédro le 27/12.
+- **À voir sur téléphone** : cocher et décocher des jours, « Sélectionner tout le reste du cycle » (30 coches d'un coup,
+  fluide ?), un paiement réussi, un dépôt sur un projet puis retour (la barre avance).
+
 ## Session du 27/12/2026 — vitesse du mobile (étape 2) et groupes sur le site admin, lot 4 (CODÉ, commité et poussé)
 
 - Pédro a proposé 10 idées de vitesse. Gardées : cache d'abord, préchargement, affichage immédiat, listes, annulation des
@@ -23,7 +36,8 @@
   4. changer son nom, renommer un projet ; accepter l'ordre d'un groupe ;
   5. passer d'un onglet à l'autre ; faire défiler les notifications ;
   6. toujours à faire aussi : lots 3A et 3B des groupes (2 comptes, groupe de 2 mains), bannière de l'ordre, KYC test D.
-- **Reprise** : prochaine étape à choisir avec Pédro (`CLAUDE.md`, section 6).
+- **OTP en pause** (Pédro, 27/12) : l'équipe de M. Roland étudie comment le gérer ; à reprendre peut-être le 29 ou le 30/12.
+- **Reprise** : prochaine étape à choisir avec Pédro (`CLAUDE.md`, section 6), hors OTP.
 
 ## Session du 26/12/2026 (suite 2) — notifications de l'ordre et vitesse du mobile (commité, poussé, migré sur Neon)
 

@@ -110,6 +110,10 @@ Ne contient aucun secret : ne jamais y en ajouter.
   ajouter de vibration dans le `onPress` d'un `Bouton`, il vibre déjà).
 - Animations : **sans rebond** ; réglages communs dans `constants/animations.ts`
   (pas de `withSpring` / `springify`).
+  **Courtes** (27/12, demande de Pédro) : 300 ms au plus pour les gestes courants. Entrée d'un bloc : toujours
+  `entreeBloc(rang)` ; coche : `CocheAnimee` (rester montée, passer `visible`) ; réussite : `RondReussite`
+  (le montant ne bouge pas, Pédro) ; `BarreProgression` avance seule, une fois l'écran visible. Pas de flou entre deux icônes.
+  **Garder le reflet et les étoiles de l'accueil tels quels** (Pédro, 27/12), même répétés.
   **Reflet de verre** (accueil seulement, 16/12/2026) : `RefletVerre` + `useHorlogeReflet`,
   zone du solde → Cotiser → Retirer → pause (1,5 s) ; toujours derrière le texte.
   **Étoiles filantes** (24/12/2026) : `CielEtoile`, carte du score de l'accueil seulement, même horloge arrêtée hors écran.
@@ -118,6 +122,8 @@ Ne contient aucun secret : ne jamais y en ajouter.
 - **Clavier** (23/12/2026) : géré par `Ecran` pour toutes les pages qui défilent
   (`KeyboardAvoidingView` + `hooks/useDefilementVersChamp.ts`, qui amène le champ choisi au-dessus
   du clavier). Ne rien ajouter dans les écrans. Pas fait dans `FeuilleBasse` (Paramètres).
+- Haut d'écran : `Ecran` prend la marge de `useSafeAreaInsets().top`, **pas** `SafeAreaView` (27/12) : celui-ci l'applique
+  après le premier affichage et le contenu descend d'un coup (vu par Pédro sur « Dépôt réussi »).
 - Bas d'écran : `Ecran` ajoute toujours la barre de navigation du téléphone
   (`paddingBas` vient en plus). Page avec son propre `ScrollView` : ajouter
   `useSafeAreaInsets().bottom` à la marge basse.
@@ -277,7 +283,9 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
    commencer avec le numéro de test de Meta. **M. Roland (21/12)** : prendre le
    **moins cher** (SMS = 12 F chez son fournisseur ; WhatsApp ≈ 2,4 F, à confirmer
    sur la grille de Meta) ; le coût est **payé par l'app, sur le fonds de caisse**,
-   jamais prélevé en plus au membre. **21/12 : feu vert de Pédro** → plan à présenter.
+   jamais prélevé en plus au membre. **21/12 : feu vert de Pédro**.
+   ⚠️ **27/12 : en pause**, l'équipe de M. Roland étudie comment gérer l'OTP ; réponse attendue
+   peut-être le 29 ou le 30/12. Ne pas présenter de plan avant.
    → **PAS CODÉ** (étude seulement).
 4. **Mise de départ ≥ 500 F** (avant : `mise_minimale` = 200 dans
    `ParametreSysteme` : changer la valeur, pas le code). → **CODÉ** (vaut 500).
@@ -753,7 +761,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
    « Annuler le dépôt » → **CODÉ le 14/12 (commité, migré, déployé ; à tester
    sur téléphone)** ; (2) étude OTP → **FAITE** (`ETUDE_OTP.md`) ;
    (2 bis) code de retrait à l'inscription + page Paramètres → **commité**
-   (`f97c498`) ; (2 ter) OTP par WhatsApp : plan à présenter ;
+   (`f97c498`) ; (2 ter) OTP : **en pause** (27/12), étude de l'équipe de M. Roland en cours ;
    (3) refonte des cycles → **en ligne** (PR #1, 15/12), pas encore testée sur
    téléphone : **tests dans Expo Go d'abord** ; retrait par cycle **en ligne le 18/12**
    (à tester dans Expo Go ; `penalite_retrait_cotisation` mise à 0 le 21/12), puis nouvelle APK ; correction du retrait total → **commitée**
