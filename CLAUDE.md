@@ -296,13 +296,13 @@ Analyse et questions détaillées : `PASSATION.md`, session du 12/12/2026.
 8. **Score de fiabilité** des membres (règles à définir). → **CODÉ**, affichage
    seulement.
 9. **Tontine de groupe** (« mains », une personne peut en avoir plusieurs). → **Lot 1 CODÉ**
-   le 24/12, **lot 2 (argent) CODÉ** le 25/12 : section « Tontine de groupe ». **Lot 3A (mobile : former et lancer) CODÉ** le 26/12, commité et poussé. **Lot 3B (mobile : argent) CODÉ** le 26/12, commité et poussé. Lot 4 (site admin) **PAS CODÉ**.
+   le 24/12, **lot 2 (argent) CODÉ** le 25/12 : section « Tontine de groupe ». **Lot 3A (mobile : former et lancer) CODÉ** le 26/12, commité et poussé. **Lot 3B (mobile : argent) CODÉ** le 26/12, commité et poussé. **Lot 4 (site admin) CODÉ** le 27/12, commité et poussé.
 10. **Épargne obligatoire** (détails à venir de M. Roland). → **PAS CODÉ**.
 11. **Interface administrateur web**, en parallèle de l'app (reçue le 15/12/2026) :
    comptes et fiche détaillée (score, transactions, groupes), historique complet des
    transactions, alerte **avant** les gros décaissements (≥ 500 000 F « par exemple »,
-   à décider). → **Lot 1 CODÉ** (16/12, voir « Site administrateur ») ; groupes (lot 3)
-   **PAS CODÉS**. ⚠️ **Changement de plan (21/12)** : plus d'alerte sur les gros
+   à décider). → **Lot 1 CODÉ** (16/12, voir « Site administrateur ») ; groupes
+   **CODÉS** le 27/12 (lot 4 de la tontine de groupe). ⚠️ **Changement de plan (21/12)** : plus d'alerte sur les gros
    retraits, remplacée par le **KYC** (section « KYC » ci-dessous).
 Les points 5, 6, 7 et le plan « fin de cycle » : **codés le 14/12/2026**
 (backend + mobile, voir « Cotisation » plus haut).
@@ -546,6 +546,15 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   (`usePrechargementOnglets`) ; carnet et cases mémorisés (`memo` : garder `onToggleJour` en `useCallback`) ; 5 dernières
   écritures (`?limite=`) et 50 dernières notifications seulement. **React Compiler laissé éteint** : il figerait les dates
   du jour lues pendant le rendu, et `babel.config.js` met le plugin Reanimated avant lui.
+- **Vitesse du mobile, étape 2** (27/12, commité et poussé, tests sur téléphone remis à plus tard) :
+  - **Dernières données vues** gardées sur le téléphone (`utils/cacheLocal.ts`, `fichierCache.ts`) : cycle, tontine, score,
+    liste et règles des groupes. **Jamais de solde** (Pédro, 26/12), ni projets, opérations, notifications, détail d'un groupe,
+    KYC : ne rien ajouter à `CLES_GARDEES` sans son accord. 7 jours au plus, effacé à la déconnexion (`oublierCache`).
+    `AgeDonnees` dit de quand elles datent si le serveur ne répond pas. Forme d'une donnée changée → augmenter `VERSION`.
+  - **Affiché avant la réponse du serveur** : son nom, le nom d'un projet, l'accord sur l'ordre d'un groupe (annulé si refus).
+    **Jamais pour l'argent.**
+  - Détail d'un projet pris dans la liste ; groupe préchargé à l'appui (`surAppui` de `Carte` : précharger seulement).
+    Onglets ouverts dès l'appui ; **jamais** un bouton ni une carte (défilement, paiement par erreur).
 - **Connexion / inscription** (22/12) : `ouvrirSession` attend le membre complet (`/auth/moi`, 8 s
   max, `DELAI_PROFIL_COMPLET_MS`) avant d'ouvrir la session ; aucun écran d'auth ne navigue
   lui-même après coup : **seul `GateNavigation` choisit l'écran suivant**.
@@ -624,6 +633,13 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - **Notifications de l'ordre des tours (26/12, demande de Pédro) — CODÉ, commité et poussé, à tester sur téléphone** : ordre proposé → chaque membre ;
   dernier accord → chef du groupe, une seule fois (`notifierGroupe`, `groupe/notifier-groupe.ts`, type `rappel_paiement` :
   les APK actuelles ne connaissent pas de nouveau type).
+- **Lot 4 (groupes sur le site admin) — CODÉ le 27/12/2026, commité et poussé.** Aucune migration. **Consultation seulement** ; le code
+  d'invitation n'est jamais renvoyé à l'admin ; ouvrir un groupe clôture un tour arrivé à sa date (accord de Pédro).
+  - Serveur : `GET /admin/groupes` (`recherche`, `statut`, `retards=oui`), `GET /admin/groupes/:id` (`groupe-admin.service.ts`),
+    `groupeId` sur `GET /admin/transactions`, `groupes` dans la fiche membre (`lecture-groupes.ts`, retards en SQL : même règle
+    que `dettesDe`).
+  - Site : pages `Groupes.tsx` et `FicheGroupe.tsx`, carte « Tontines de groupe » sur la fiche membre, lien depuis les
+    transactions. Aussi : fiches préchargées au survol, ancienne recherche annulée (`signal`), `ChampRecherche` partagé.
 - ⚠️ `prettier --write "src/**/*.ts"` reformate aussi `1794929404867-Init.ts` : ne le lancer que sur les fichiers modifiés.
 
 ### Limites connues des cycles (15/12/2026, non corrigées)
@@ -667,8 +683,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **603 tests**, 36 suites (`npm test`, 26/12/2026, lot 3B des groupes)
-  + **68 tests d'intégrité**, 6 suites (`npm run test:integrite`, 26/12 dans le Codespace).
+- Dernier compte : **603 tests**, 36 suites (`npm test`, 27/12/2026, lot 4 des groupes)
+  + **70 tests d'intégrité**, 6 suites (`npm run test:integrite`, 27/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`

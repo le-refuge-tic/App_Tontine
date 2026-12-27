@@ -4,6 +4,27 @@
 
 ---
 
+## Session du 27/12/2026 — vitesse du mobile (étape 2) et groupes sur le site admin, lot 4 (CODÉ, commité et poussé)
+
+- Pédro a proposé 10 idées de vitesse. Gardées : cache d'abord, préchargement, affichage immédiat, listes, annulation des
+  recherches, onglets dès l'appui. Déjà faits : squelettes, polices. Inutiles ici : images (aucune ne vient d'internet).
+  Règles : `CLAUDE.md` (« Vitesse du mobile, étape 2 » et « Lot 4 »). Aucune migration, aucune dépendance ajoutée.
+- **Soldes toujours pas gardés sur le téléphone** (Pédro). Le carnet gardé contient la mise et les jours payés.
+- Vérifié : serveur `npm test` **603 passés**, `test:integrite` **70 passés**, `eslint`, `tsc` ; mobile `tsc`, `lint`, bundle
+  Android ; site admin **23 passés**, `lint`, `tsc`, `vite build`. Joué dans un navigateur, base jetable et faux FedaPay.
+- Mesuré (navigateur, version web) : carnet affiché en ~0,8 s avec un serveur à 6 s de réponse ; sans cache ~3,9 s avec
+  un serveur à 3 s. **Pas mesuré sur téléphone** ; l'écriture réelle du fichier n'a pas été essayée (absente du web).
+- Pas joué : changement de son nom, bouton de déconnexion (l'effacement est vérifié avec une session expirée).
+- La liste des groupes du site peut avoir jusqu'à 1 h de retard sur les clôtures (tâche horaire) ; la fiche est à jour.
+- **Tests sur téléphone remis à plus tard** (Pédro, 27/12), à faire avant la prochaine APK :
+  1. ouvrir l'app, attendre l'accueil, la fermer complètement, la rouvrir : le carnet apparaît tout de suite ;
+  2. la rouvrir en mode avion : « Dernière mise à jour : … » au-dessus du carnet, aucun solde affiché ;
+  3. se déconnecter, se connecter avec un autre compte : rien de l'ancien membre ne reste ;
+  4. changer son nom, renommer un projet ; accepter l'ordre d'un groupe ;
+  5. passer d'un onglet à l'autre ; faire défiler les notifications ;
+  6. toujours à faire aussi : lots 3A et 3B des groupes (2 comptes, groupe de 2 mains), bannière de l'ordre, KYC test D.
+- **Reprise** : prochaine étape à choisir avec Pédro (`CLAUDE.md`, section 6).
+
 ## Session du 26/12/2026 (suite 2) — notifications de l'ordre et vitesse du mobile (commité, poussé, migré sur Neon)
 
 - Demande de Pédro : prévenir les membres quand l'ordre est proposé, et le chef quand tous ont accepté ; rendre l'app plus
