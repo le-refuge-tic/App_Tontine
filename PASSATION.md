@@ -35,7 +35,13 @@
   3. se déconnecter, se connecter avec un autre compte : rien de l'ancien membre ne reste ;
   4. changer son nom, renommer un projet ; accepter l'ordre d'un groupe ;
   5. passer d'un onglet à l'autre ; faire défiler les notifications ;
-  6. toujours à faire aussi : lots 3A et 3B des groupes (2 comptes, groupe de 2 mains), bannière de l'ordre, KYC test D.
+  6. groupes (lots 3A et 3B) : **parcours principal testé par Pédro, OK** (27/12, 2 comptes) : invitation, entrée, ordre proposé
+     et accepté, lancement, paiement, paiement en avance gardé jusqu'à la date du tour, cagnotte annoncée comme retirable au bon
+     moment pour chacun. **Pas encore essayé** : aller au bout d'un retrait de cagnotte, un retard, « Payer à sa place » ;
+  7. toujours à faire aussi : bannière de l'ordre, KYC test D.
+- **Retraits bloqués côté FedaPay** (Pédro, 27/12) : aucun retrait mené au bout pour l'instant (cotisation, projet, groupe).
+  Message exact de FedaPay pas encore relevé. Pistes : payouts à activer par e-mail à support@fedapay.com ;
+  `npm run essai:retrait` pour voir la réponse sans passer par l'app.
 - **OTP en pause** (Pédro, 27/12) : l'équipe de M. Roland étudie comment le gérer ; à reprendre peut-être le 29 ou le 30/12.
 - **Reprise** : prochaine étape à choisir avec Pédro (`CLAUDE.md`, section 6), hors OTP.
 

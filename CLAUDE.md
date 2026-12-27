@@ -617,7 +617,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 - Compte non clôturable tant qu'il reste un retard de groupe à payer **ou à recevoir**. Règles des groupes : version 2.
 - Migration `1797300000000-ArgentTontineGroupe` : **exécutée sur Neon le 26/12** (aucun groupe en base à ce moment).
 
-- **Lot 3A (mobile : former et lancer un groupe) — CODÉ le 26/12/2026, commité et poussé, à tester sur téléphone.** Aucune migration.
+- **Lot 3A (mobile : former et lancer un groupe) — CODÉ le 26/12/2026, commité et poussé, testé par Pédro (27/12).** Aucune migration.
   - Onglet « Projets » renommé **« Cagnottes »** (Pédro, 26/12 ; ⚠️ changement de plan, « Épargne » refusé), avec le choix
     « Mes projets | Mes groupes ». La route reste `/projets`. Libellés : `LIB_PROJETS`, `LIB_ONGLET_PROJETS`.
   - Groupes ouverts **sans tontine personnelle** : lien « Je viens seulement pour un groupe » sur le choix de la mise ;
@@ -629,7 +629,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
     `niveauCreateur` et `choixMains` dans l'invitation.
   - Mobile : `app/groupes/`, `hooks/useGroupes.ts`, `api/groupes.ts`, `ListeGroupes`, `ReglementGroupe`, `NiveauMembre`,
     `ChoixNombre`, `CalendrierChoixJour` (extrait de `SelecteurDateDepart`). Mot affiché : « chef du groupe ».
-- **Lot 3B (mobile : l'argent du groupe) — CODÉ le 26/12/2026, commité et poussé, à tester sur téléphone.** Migration
+- **Lot 3B (mobile : l'argent du groupe) — CODÉ le 26/12/2026, commité et poussé ; paiement et avance testés par Pédro (27/12), restent retrait mené au bout, retard et « Payer à sa place ».** Migration
   `1797400000000-NotificationGroupe` (`notifications.groupe_id`) : **exécutée sur Neon le 26/12**.
   - Écrans `app/groupes/[id]/payer.tsx` (`?pour=<membreId>` : le chef paie pour un membre, « Payer à sa place » dans la
     liste des membres) et `retirer.tsx` ; `CarteGroupeAFaire` sur l'accueil (retard, tour dans 5 jours ou moins, argent à
@@ -816,7 +816,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   64000001 ou 66000001 = réussite. Code : `src/fedapay/paiement-direct.ts`.
   Mobile : `FormulairePaiement` + `usePaiementDepot` dans les 3 écrans de dépôt.
   Reste : nouvelle APK. Détail : `PASSATION.md`.
-- **Retraits (payouts) — CODÉ le 23/12/2026, pas encore essayé chez FedaPay (commité et poussé)** :
+- **Retraits (payouts) — CODÉ le 23/12/2026 (commité et poussé) ; ⚠️ ne marchent pas encore, à cause de FedaPay (Pédro, 27/12), message exact à relever** :
   - En **sandbox**, chaque retrait part vers `FEDAPAY_SANDBOX_NUMERO_RETRAIT` (défaut 64000001)
     avec le mode `FEDAPAY_SANDBOX_MODE_RETRAIT` (défaut `momo_test` ; `auto` = aucun mode).
     Variables facultatives, ignorées en live : là, toujours le numéro du membre et le moyen choisi.
