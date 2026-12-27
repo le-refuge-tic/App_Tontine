@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { parametres, requete, requeteFichier } from "./client";
+import { nettoyerRecherche } from "../utils/recherche";
 import type {
   DetailDossierKyc,
   DetailGroupe,
@@ -260,6 +261,35 @@ const optionsGroupe = (id: number) =>
   });
 
 export const useGroupe = (id: number) => useQuery(optionsGroupe(id));
+
+// ─── Recherche rapide (Ctrl K) ──────────────────────────────────────────────
+
+const LIMITE_RAPIDE = 5;
+
+/** Premiers membres et groupes qui correspondent. Anciens résultats gardés pendant la frappe. */
+export function useRechercheRapide(texte: string, active: boolean) {
+  const membres = useQuery({
+    queryKey: ["membres", "rapide", texte],
+    queryFn: ({ signal }) =>
+      requete<PageResultat<Membre>>(
+        `/admin/membres${parametres({ limite: LIMITE_RAPIDE, recherche: nettoyerRecherche(texte) })}`,
+        { signal },
+      ),
+    enabled: active,
+    placeholderData: keepPreviousData,
+  });
+  const groupes = useQuery({
+    queryKey: ["groupes", "liste", "rapide", texte],
+    queryFn: ({ signal }) =>
+      requete<PageResultat<ResumeGroupe>>(
+        `/admin/groupes${parametres({ limite: LIMITE_RAPIDE, recherche: texte })}`,
+        { signal },
+      ),
+    enabled: active,
+    placeholderData: keepPreviousData,
+  });
+  return { membres, groupes };
+}
 
 // ─── Préchargement au survol ────────────────────────────────────────────────
 

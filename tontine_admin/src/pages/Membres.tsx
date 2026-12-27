@@ -17,6 +17,7 @@ import {
 } from "../composants/Elements";
 import { STATUTS_MEMBRE } from "../constants/libelles";
 import { formaterDate, formaterTelephone, initiales, trouverPays } from "../utils/format";
+import { nettoyerRecherche } from "../utils/recherche";
 import { choixValide, useFiltres } from "../utils/useFiltres";
 
 const OPTIONS: { valeur: StatutMembre | ""; titre: string }[] = [
@@ -25,10 +26,6 @@ const OPTIONS: { valeur: StatutMembre | ""; titre: string }[] = [
   { valeur: "suspendu", titre: "Suspendus" },
   { valeur: "cloture", titre: "Clôturés" },
 ];
-
-/** Recherche par nom, ou par numéro tapé avec des espaces ou « +229 ». */
-const nettoyerRecherche = (texte: string) =>
-  /^[\d\s+.-]+$/.test(texte) ? texte.replace(/\D/g, "") : texte.trim();
 
 export function Membres() {
   const { lire, page, changer } = useFiltres();

@@ -20,6 +20,8 @@ export function Fenetre({
   useEffect(() => {
     const fenetre = ref.current;
     if (fenetre && !fenetre.open) fenetre.showModal();
+    // `showModal` met le curseur sur la croix, même avec `autoFocus` sur un champ.
+    fenetre?.querySelector<HTMLElement>("[data-premier-focus]")?.focus();
     return () => fenetre?.close();
   }, []);
 

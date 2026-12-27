@@ -8,6 +8,7 @@ import {
   requetePublique,
 } from "../api/client";
 import type { Membre } from "../api/types";
+import { oublierPositions } from "../utils/positions";
 import { ContexteSession, type EtatSession, type Session } from "./contexte";
 
 /** Reprend la session grâce au cookie httpOnly (rechargement de la page). */
@@ -28,6 +29,7 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
     ecouterSessionPerdue(() => {
       definirJetonAcces(null);
       cache.clear();
+      oublierPositions();
       setEtat({ etape: "deconnecte", message: "Votre session est terminée. Reconnectez-vous." });
     });
     let actif = true;
@@ -54,6 +56,7 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
     await requetePublique("/admin/auth/deconnexion", { method: "POST" });
     definirJetonAcces(null);
     cache.clear();
+    oublierPositions();
     setEtat({ etape: "deconnecte" });
   }, [cache]);
 

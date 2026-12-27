@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -22,6 +21,7 @@ import {
   Squelette,
   Vide,
 } from "../composants/Elements";
+import { LienRetour } from "../composants/LienRetour";
 import { GestionCompte } from "../composants/GestionCompte";
 import { GraphiqueScore } from "../composants/GraphiqueScore";
 import { ListeActions } from "../composants/ListeActions";
@@ -46,11 +46,7 @@ function Contenu({ id }: { id: number }) {
   const fiche = useFicheMembre(id);
   const { data: pays } = usePays();
 
-  const retour = (
-    <Link to="/membres" className="retour">
-      <ArrowLeft size={18} aria-hidden /> Membres
-    </Link>
-  );
+  const retour = <LienRetour vers="/membres" titre="Membres" />;
 
   if (!fiche.data) {
     return (

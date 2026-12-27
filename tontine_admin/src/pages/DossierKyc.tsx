@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, X, ZoomIn } from "lucide-react";
+import { Check, X, ZoomIn } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -20,6 +20,7 @@ import {
   PastilleKyc,
   Squelette,
 } from "../composants/Elements";
+import { LienRetour } from "../composants/LienRetour";
 import { PHOTOS_KYC, TYPES_PIECE } from "../constants/libelles";
 import { formaterDate, formaterDateHeure, trouverPays } from "../utils/format";
 
@@ -37,11 +38,7 @@ function Contenu({ id }: { id: number }) {
   const { data: pays } = usePays();
   const [action, setAction] = useState<"valider" | "refuser" | null>(null);
 
-  const retour = (
-    <Link to="/verifications" className="retour">
-      <ArrowLeft size={18} aria-hidden /> Vérifications
-    </Link>
-  );
+  const retour = <LienRetour vers="/verifications" titre="Vérifications" />;
 
   if (!detail.data) {
     return (

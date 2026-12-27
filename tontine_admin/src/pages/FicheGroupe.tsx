@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useGroupe, usePays, useTransactions } from "../api/requetes";
@@ -15,6 +14,7 @@ import {
   Squelette,
   Vide,
 } from "../composants/Elements";
+import { LienRetour } from "../composants/LienRetour";
 import { ListeTransactions } from "../composants/ListeTransactions";
 import { ORDRES_GROUPE, RYTHMES_GROUPE } from "../constants/libelles";
 import { formaterDate, formaterMontant, trouverPays } from "../utils/format";
@@ -35,11 +35,7 @@ function Contenu({ id }: { id: number }) {
   const detail = useGroupe(id);
   const { data: pays } = usePays();
 
-  const retour = (
-    <Link to="/groupes" className="retour">
-      <ArrowLeft size={18} aria-hidden /> Groupes
-    </Link>
-  );
+  const retour = <LienRetour vers="/groupes" titre="Groupes" />;
 
   if (!detail.data) {
     return (

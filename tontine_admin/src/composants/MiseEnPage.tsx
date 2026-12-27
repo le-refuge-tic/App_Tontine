@@ -1,44 +1,41 @@
 import { useMutation } from "@tanstack/react-query";
-import {
-  ArrowLeftRight,
-  ChartColumn,
-  LayoutDashboard,
-  LogOut,
-  ScrollText,
-  ShieldCheck,
-  SlidersHorizontal,
-  Users,
-  UsersRound,
-} from "lucide-react";
-import { useEffect } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { LogOut, Search } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { Membre } from "../api/types";
+import { ONGLETS } from "../constants/navigation";
 import { useSession } from "../session/contexte";
 import { initiales } from "../utils/format";
+import { adresseListe } from "../utils/positions";
+import { fenetreOuverte, RACCOURCI_RECHERCHE } from "../utils/raccourcis";
+import { usePositionListe } from "../utils/usePositionListe";
 import { Marque } from "./Marque";
-
-const ONGLETS = [
-  { vers: "/", titre: "Tableau de bord", court: "Accueil", icone: LayoutDashboard },
-  { vers: "/membres", titre: "Membres", court: "Membres", icone: Users },
-  { vers: "/groupes", titre: "Groupes", court: "Groupes", icone: UsersRound },
-  { vers: "/transactions", titre: "Transactions", court: "Argent", icone: ArrowLeftRight },
-  { vers: "/verifications", titre: "Vérifications", court: "KYC", icone: ShieldCheck },
-  { vers: "/revenus", titre: "Revenus", court: "Revenus", icone: ChartColumn },
-  { vers: "/parametres", titre: "Paramètres", court: "Réglages", icone: SlidersHorizontal },
-  { vers: "/journal", titre: "Journal", court: "Journal", icone: ScrollText },
-];
+import { RechercheRapide } from "./RechercheRapide";
 
 /** Menu à gauche sur grand écran, barre en bas sur téléphone. */
 export function MiseEnPage({ admin }: { admin: Membre }) {
   const { deconnecter } = useSession();
-  const sortie = useMutation({ mutationFn: deconnecter });
+  const naviguer = useNavigate();
+  // L'adresse peut contenir un nom ou un numéro cherché : effacée en sortant.
+  const sortie = useMutation({
+    mutationFn: deconnecter,
+    onSuccess: () => naviguer("/", { replace: true }),
+  });
   const { pathname } = useLocation();
 
-  // Accolades nécessaires : `scrollTo` renvoie une promesse dans les navigateurs
-  // récents, que React prendrait pour une fonction de nettoyage.
+  const [recherche, setRecherche] = useState(false);
+  const fermerRecherche = useCallback(() => setRecherche(false), []);
+  usePositionListe();
+
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    const auClavier = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      setRecherche((ouverte) => !ouverte && !fenetreOuverte());
+    };
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, []);
 
   return (
     <div className="coque">
@@ -47,9 +44,29 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
       </a>
       <aside className="menu">
         <Marque />
+        <button
+          type="button"
+          className="menu-recherche"
+          onClick={() => setRecherche(true)}
+          aria-label="Rechercher"
+          aria-keyshortcuts="Control+K Meta+K"
+          data-infobulle={`Rechercher : ${RACCOURCI_RECHERCHE}`}
+        >
+          <Search size={19} aria-hidden />
+          <span>Rechercher</span>
+          <kbd>{RACCOURCI_RECHERCHE}</kbd>
+        </button>
         <nav aria-label="Menu principal">
           {ONGLETS.map(({ vers, titre, court, icone: Icone }) => (
-            <NavLink key={vers} to={vers} end={vers === "/"}>
+            // Page déjà ouverte : un clic la remet à zéro (sans filtre, en haut).
+            <NavLink
+              key={vers}
+              to={pathname === vers ? vers : adresseListe(vers)}
+              end={vers === "/"}
+              onClick={() => {
+                if (pathname === vers) window.scrollTo(0, 0);
+              }}
+            >
               <Icone size={20} aria-hidden />
               <span className="long">{titre}</span>
               <span className="court">{court}</span>
@@ -67,7 +84,7 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
             onClick={() => sortie.mutate()}
             disabled={sortie.isPending}
             aria-label="Se déconnecter"
-            title="Se déconnecter"
+            data-infobulle="Se déconnecter"
           >
             <LogOut size={19} aria-hidden />
           </button>
@@ -81,6 +98,7 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
       <main id="contenu" className="contenu" tabIndex={-1}>
         <Outlet />
       </main>
+      {recherche && <RechercheRapide surFermer={fermerRecherche} />}
     </div>
   );
 }
