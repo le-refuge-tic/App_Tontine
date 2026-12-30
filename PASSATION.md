@@ -4,6 +4,23 @@
 
 ---
 
+## Session du 30/12/2026 — site admin, lot B : PLAN présenté, RIEN DE CODÉ
+
+- Lot A mis en ligne le 30/12 (migration Neon, push, Render et Vercel déployés). L'affichage avec les vraies données reste à voir par Pédro.
+- **Reprise : demander à Pédro son accord sur ce plan et sur les 2 choix ci-dessous, avant de coder.** Aucune migration ni dépendance prévue.
+- **B1, transactions** : recherche (nom, téléphone, référence, n° FedaPay) ; totaux de toute la sélection, par devise (dépôts réussis,
+  retraits réussis, en attente) ; filtre « en attente depuis plus d'1 h » (`RETRAIT_LENT_MS`), utilisé par le lien « Retraits bloqués » de
+  l'accueil ; filtre de dates au fuseau du pays du membre (aujourd'hui : celui de la base, vu en lisant le code, pas testé).
+- **B2, membres** : colonnes solde total (cotisation + projets + groupes) et KYC ; filtre KYC (dossier le plus récent, même règle que
+  `lireEtatKyc`) ; tri par date, nom ou solde.
+- **B3, export CSV** (transactions et membres) : filtres en cours, lisible par Excel en français, valeurs commençant par `=`, `+`, `-`, `@`
+  neutralisées, 10 000 lignes au plus, noté dans `actions_admin` (qui, quand, filtres, nombre de lignes).
+- **B4** : tableaux moins hauts sur ordinateur, téléphone inchangé.
+- Routes prévues : `GET /admin/transactions/totaux`, `POST /admin/transactions/export`, `POST /admin/membres/export` (`export.service.ts`).
+- **2 choix à valider** : téléphones masqués dans l'export, 4 derniers chiffres visibles (conseillé) ; soldes inclus dans l'export des
+  membres (conseillé).
+- Ordre : B1 et B2, puis B3 et B4 ; montrer le résultat à Pédro avant tout commit. Ensuite lot C.
+
 ## Session du 29/12/2026 — site admin, lot A : pilotage et vitesse (CODÉ, commité et poussé, migré sur Neon le 30/12)
 
 - Demande de Pédro : site « plus administration » et plus optimisé. Analyse, plan en 3 lots (A, B, C), accord. Détail : `CLAUDE.md`,
@@ -14,7 +31,7 @@
   site **29 passés**, `lint`, `tsc`, `vite build`. Joué dans un navigateur (base jetable) : ordinateur, tablette, téléphone.
 - Pas joué à l'écran : groupe en retard (compteur à 0), déblocage puis compteur qui baisse.
 - « Retraits bloqués » ouvre **tous** les retraits en attente, y compris ceux de moins d'1 h.
-- **Reprise** : Pédro regarde le site en ligne, puis lot B (son accord avant de coder).
+- **Reprise** : voir la session du 30/12 (plan du lot B).
 
 ## Session du 27/12/2026 (suite 2) — navigation rapide du site admin (CODÉ, commité et poussé)
 

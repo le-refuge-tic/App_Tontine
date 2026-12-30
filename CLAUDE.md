@@ -485,7 +485,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   - `useATraiter` : **pas de relecture par minuterie**, elle garderait la session ouverte sans fin (8 h sans activité).
   - Pages chargées à la demande (`pages/pages.ts` : y ajouter toute nouvelle page) ; page introuvable → `ErreurPage`.
   - Couleurs des graphiques à deux séries : `--serie-1`, `--serie-2` (vérifiées pour les daltoniens), jamais l'orange.
-  - **À faire, accord de Pédro** : lot B (recherche et totaux des transactions, solde / KYC / tri des membres, export CSV **noté dans le
+  - **À faire** (découpage accepté par Pédro ; **plan détaillé du lot B dans `PASSATION.md`, 30/12, accord à demander avant de coder**) : lot B (recherche et totaux des transactions, solde / KYC / tri des membres, export CSV **noté dans le
     journal**, tableaux compacts), lot C (page « Pays et paiements », menu en 3 groupes).
 - Manque encore : double authentification (à faire avec l'OTP).
 
