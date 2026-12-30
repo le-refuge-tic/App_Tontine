@@ -2,6 +2,8 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePays, useTableauDeBord, useTransactions } from "../api/requetes";
 import type { StatutMembre } from "../api/types";
+import { Activite } from "../composants/Activite";
+import { ATraiter } from "../composants/ATraiter";
 import { Carte, Entete, Erreur, Squelette, Vide } from "../composants/Elements";
 import { ListeTransactions } from "../composants/ListeTransactions";
 import { SOURCES_CAISSE } from "../constants/libelles";
@@ -30,6 +32,7 @@ export function TableauDeBord() {
   return (
     <>
       <Entete titre="Tableau de bord" />
+      <ATraiter montant={montant} />
       {tableau.isError && (
         <Carte>
           <Erreur erreur={tableau.error} surReessayer={() => void tableau.refetch()} />
@@ -67,6 +70,8 @@ export function TableauDeBord() {
               ` Groupes : ${montant(d.soldes.groupeEnCours)} attendent la date de leur tour.`}
             {d.soldes.bloque > 0 && ` Dont ${montant(d.soldes.bloque)} bloqués en garantie.`}
           </p>
+
+          <Activite montant={montant} />
 
           <div className="grille-3">
             <Carte titre="Membres">

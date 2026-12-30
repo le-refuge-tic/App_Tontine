@@ -2,17 +2,19 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Attente } from "./composants/Attente";
 import { MiseEnPage } from "./composants/MiseEnPage";
 import { Connexion } from "./pages/Connexion";
-import { FicheMembre } from "./pages/FicheMembre";
-import { FicheGroupe } from "./pages/FicheGroupe";
-import { Groupes } from "./pages/Groupes";
-import { Journal } from "./pages/Journal";
-import { Membres } from "./pages/Membres";
-import { Parametres } from "./pages/Parametres";
-import { Revenus } from "./pages/Revenus";
-import { TableauDeBord } from "./pages/TableauDeBord";
-import { Transactions } from "./pages/Transactions";
-import { DossierKyc } from "./pages/DossierKyc";
-import { Verifications } from "./pages/Verifications";
+import {
+  DossierKyc,
+  FicheGroupe,
+  FicheMembre,
+  Groupes,
+  Journal,
+  Membres,
+  Parametres,
+  Revenus,
+  TableauDeBord,
+  Transactions,
+  Verifications,
+} from "./pages/pages";
 import { useSession } from "./session/contexte";
 
 export function App() {

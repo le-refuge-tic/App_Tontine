@@ -1,16 +1,22 @@
 import { useMutation } from "@tanstack/react-query";
 import { LogOut, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useATraiter } from "../api/requetes";
 import type { Membre } from "../api/types";
 import { ONGLETS } from "../constants/navigation";
+import { prechargerPages } from "../pages/pages";
 import { useSession } from "../session/contexte";
 import { initiales } from "../utils/format";
 import { adresseListe } from "../utils/positions";
 import { fenetreOuverte, RACCOURCI_RECHERCHE } from "../utils/raccourcis";
 import { usePositionListe } from "../utils/usePositionListe";
+import { Carte, Squelette } from "./Elements";
+import { ErreurPage } from "./ErreurPage";
 import { Marque } from "./Marque";
 import { RechercheRapide } from "./RechercheRapide";
+
+const DELAI_PRECHARGEMENT_MS = 1500;
 
 /** Menu à gauche sur grand écran, barre en bas sur téléphone. */
 export function MiseEnPage({ admin }: { admin: Membre }) {
@@ -26,6 +32,13 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
   const [recherche, setRecherche] = useState(false);
   const fermerRecherche = useCallback(() => setRecherche(false), []);
   usePositionListe();
+  const kycAVerifier = useATraiter().data?.kyc ?? 0;
+
+  // La page ouverte d'abord, les autres ensuite.
+  useEffect(() => {
+    const minuteur = setTimeout(prechargerPages, DELAI_PRECHARGEMENT_MS);
+    return () => clearTimeout(minuteur);
+  }, []);
 
   useEffect(() => {
     const auClavier = (e: KeyboardEvent) => {
@@ -70,6 +83,12 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
               <Icone size={20} aria-hidden />
               <span className="long">{titre}</span>
               <span className="court">{court}</span>
+              {vers === "/verifications" && kycAVerifier > 0 && (
+                <span className="compteur">
+                  {kycAVerifier > 99 ? "99+" : kycAVerifier}
+                  <span className="invisible"> à vérifier</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -96,7 +115,17 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
         )}
       </aside>
       <main id="contenu" className="contenu" tabIndex={-1}>
-        <Outlet />
+        <ErreurPage key={pathname}>
+          <Suspense
+            fallback={
+              <Carte>
+                <Squelette lignes={8} />
+              </Carte>
+            }
+          >
+            <Outlet />
+          </Suspense>
+        </ErreurPage>
       </main>
       {recherche && <RechercheRapide surFermer={fermerRecherche} />}
     </div>

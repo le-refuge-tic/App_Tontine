@@ -1,22 +1,14 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useState, type PointerEvent } from "react";
 import { formaterDate } from "../utils/format";
+import { useLargeur } from "../utils/useLargeur";
 
 const HAUTEUR = 150;
 const MARGE = { haut: 12, droite: 10, bas: 22, gauche: 30 };
 
 /** Évolution du score (0 à 100). Une seule courbe : le titre de la carte la nomme. */
 export function GraphiqueScore({ points }: { points: { date: string; score: number }[] }) {
-  const cadre = useRef<HTMLDivElement>(null);
-  const [largeur, setLargeur] = useState(0);
+  const { cadre, largeur } = useLargeur();
   const [survol, setSurvol] = useState<number | null>(null);
-
-  useEffect(() => {
-    const element = cadre.current;
-    if (!element) return;
-    const observateur = new ResizeObserver(([e]) => setLargeur(e?.contentRect.width ?? 0));
-    observateur.observe(element);
-    return () => observateur.disconnect();
-  }, []);
 
   const temps = points.map((p) => Date.parse(p.date));
   const debut = temps[0] ?? 0;

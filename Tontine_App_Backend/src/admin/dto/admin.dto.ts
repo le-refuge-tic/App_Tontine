@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -51,6 +52,14 @@ export class RechercheMembresDto extends PaginationDto {
   @IsOptional()
   @IsEnum(StatutMembre)
   statut?: StatutMembre;
+
+  @ApiPropertyOptional({
+    enum: ['oui'],
+    description: 'Seulement les comptes bloqués après trop d’essais ratés.',
+  })
+  @IsOptional()
+  @IsIn(['oui'])
+  bloque?: 'oui';
 }
 
 /** `GET /admin/transactions` : filtres de membre, groupe, statut, type et période (AAAA-MM-JJ). */

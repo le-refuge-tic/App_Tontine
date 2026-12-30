@@ -10,6 +10,8 @@ import { useEffect, useRef } from "react";
 import { parametres, requete, requeteFichier } from "./client";
 import { nettoyerRecherche } from "../utils/recherche";
 import type {
+  Activite,
+  ATraiter,
   DetailDossierKyc,
   DetailGroupe,
   ResumeGroupe,
@@ -44,6 +46,19 @@ export const useTableauDeBord = () =>
   useQuery({
     queryKey: ["tableau-de-bord"],
     queryFn: () => requete<TableauDeBord>("/admin/tableau-de-bord"),
+  });
+
+/** Aussi pour la pastille du menu. Pas de relecture par minuterie : elle garderait la session ouverte sans fin. */
+export const useATraiter = () =>
+  useQuery({
+    queryKey: ["a-traiter"],
+    queryFn: () => requete<ATraiter>("/admin/a-traiter"),
+  });
+
+export const useActivite = () =>
+  useQuery({
+    queryKey: ["activite"],
+    queryFn: () => requete<Activite>("/admin/activite"),
   });
 
 export const useMembres = (filtres: Filtres) =>
@@ -140,7 +155,7 @@ function useActionMembre<V, R>(action: (valeur: V) => Promise<R>) {
     mutationFn: action,
     // Les écrans se mettent à jour en arrière-plan : la fenêtre n'attend pas.
     onSuccess: () => {
-      for (const cle of ["membre", "membres", "actions", "tableau-de-bord"]) {
+      for (const cle of ["membre", "membres", "actions", "tableau-de-bord", "a-traiter"]) {
         void cache.invalidateQueries({ queryKey: [cle] });
       }
     },
@@ -221,7 +236,7 @@ function useDecisionKyc<V>(action: (valeur: V) => Promise<DetailDossierKyc>) {
   return useMutation({
     mutationFn: action,
     onSuccess: () => {
-      for (const cle of ["kyc", "membre", "actions"]) {
+      for (const cle of ["kyc", "membre", "actions", "a-traiter"]) {
         void cache.invalidateQueries({ queryKey: [cle] });
       }
     },

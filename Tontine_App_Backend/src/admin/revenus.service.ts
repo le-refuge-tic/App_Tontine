@@ -59,17 +59,19 @@ export class RevenusService {
   ) {}
 
   async resume(periode: PeriodeRevenusDto): Promise<RevenusAdmin> {
-    const parType = await this.requete(periode)
-      .select('e.type', 'type')
-      .addSelect('SUM(c.montant)', 'total')
-      .groupBy('e.type')
-      .getRawMany<{ type: TypeRevenu; total: string }>();
-    const parMois = await this.requete(periode)
-      .select(`to_char(c.date, 'YYYY-MM')`, 'mois')
-      .addSelect('SUM(c.montant)', 'total')
-      .groupBy('mois')
-      .orderBy('mois', 'ASC')
-      .getRawMany<{ mois: string; total: string }>();
+    const [parType, parMois] = await Promise.all([
+      this.requete(periode)
+        .select('e.type', 'type')
+        .addSelect('SUM(c.montant)', 'total')
+        .groupBy('e.type')
+        .getRawMany<{ type: TypeRevenu; total: string }>(),
+      this.requete(periode)
+        .select(`to_char(c.date, 'YYYY-MM')`, 'mois')
+        .addSelect('SUM(c.montant)', 'total')
+        .groupBy('mois')
+        .orderBy('mois', 'ASC')
+        .getRawMany<{ mois: string; total: string }>(),
+    ]);
     return {
       total: parType.reduce((somme, l) => somme + Number(l.total), 0),
       parType: Object.fromEntries(

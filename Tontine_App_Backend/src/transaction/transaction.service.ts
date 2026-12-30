@@ -64,7 +64,7 @@ const STATUT_FEDAPAY_EXPIRE = 'expired';
 const STATUT_PAYOUT_ENVOYE = 'sent';
 const STATUT_PAYOUT_ECHOUE = 'failed';
 /** Retrait encore en attente après ce délai : signalé dans les logs. */
-const RETRAIT_LENT_MS = 60 * 60 * 1000;
+export const RETRAIT_LENT_MS = 60 * 60 * 1000;
 
 /** Dépôts non crédités : un paiement peut encore arriver dessus. */
 const STATUTS_DEPOT_FERMES = [

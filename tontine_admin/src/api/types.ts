@@ -143,6 +143,28 @@ export interface TableauDeBord {
   transactionsEnAttente: { nombre: number; montant: number };
 }
 
+/** Compteurs du bloc « À traiter ». */
+export interface ATraiter {
+  kyc: number;
+  /** En attente depuis plus d'une heure. */
+  retraitsLents: { nombre: number; montant: number };
+  comptesBloques: number;
+  groupesEnRetard: { nombre: number; montant: number };
+}
+
+interface TotauxActivite {
+  depots: number;
+  retraits: number;
+  inscriptions: number;
+}
+
+/** 30 derniers jours, du plus ancien au plus récent. `precedent` : les 30 d'avant. */
+export interface Activite {
+  jours: (TotauxActivite & { jour: string })[];
+  total: TotauxActivite;
+  precedent: TotauxActivite;
+}
+
 export type TypeRevenu =
   | "fonds_caisse"
   | "penalite_cotisation"

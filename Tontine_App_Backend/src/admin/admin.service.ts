@@ -38,6 +38,7 @@ import { EcheanceGroupe } from '../groupe/entities/echeance-groupe.entity';
 import { GroupeDuMembre, lireGroupesDuMembre } from '../groupe/lecture-groupes';
 import { StatutTourGroupe } from '../groupe/entities/tour-groupe.entity';
 import { StatutGroupe } from '../groupe/entities/groupe.entity';
+import { COMPTE_BLOQUE } from './pilotage.service';
 import {
   ChangerStatutMembreDto,
   PageResultat,
@@ -65,8 +66,6 @@ export function joindreCycleRetrait<T extends ObjectLiteral>(
     ]);
 }
 
-/** Nombre de transactions récentes dans la fiche d'un membre. */
-const NB_TRANSACTIONS_FICHE = 20;
 /** Longueur du mot de passe temporaire. */
 const LONGUEUR_MOT_DE_PASSE_TEMPORAIRE = 10;
 /** Caractères sans ambiguïté de lecture (pas de 0/O, 1/l/I). */
@@ -97,7 +96,6 @@ export interface FicheMembreAdmin {
   projets: Epargne[];
   /** Tontines de groupe dont il fait partie. */
   groupes: GroupeDuMembre[];
-  dernieresTransactions: Transaction[];
   /** Vérification d'identité : état du dossier le plus récent. */
   kyc: EtatKyc;
   blocage: {
@@ -149,51 +147,52 @@ export class AdminService {
   async tableauDeBord(): Promise<TableauDeBordAdmin> {
     const manager = this.membreRepo.manager;
 
-    const parStatut = await manager
-      .getRepository(Membre)
-      .createQueryBuilder('m')
-      .select('m.statut', 'statut')
-      .addSelect('COUNT(*)', 'nombre')
-      .where('m.role = :role', { role: Role.MEMBRE })
-      .groupBy('m.statut')
-      .getRawMany<{ statut: string; nombre: string }>();
-
-    const soldes = await manager
-      .getRepository(Portefeuille)
-      .createQueryBuilder('p')
-      .select('COALESCE(SUM(p.soldeCotisation), 0)', 'cotisation')
-      .addSelect('COALESCE(SUM(p.soldeEpargne), 0)', 'epargne')
-      .addSelect('COALESCE(SUM(p.soldeBloque), 0)', 'bloque')
-      .addSelect('COALESCE(SUM(p.soldeGroupe), 0)', 'groupe')
-      .getRawOne<{
-        cotisation: string;
-        epargne: string;
-        bloque: string;
-        groupe: string;
-      }>();
-
-    const groupeEnCours = await manager
-      .getRepository(EcheanceGroupe)
-      .createQueryBuilder('eg')
-      .innerJoin('eg.tour', 't')
-      .select('COALESCE(SUM(eg.montantPaye), 0)', 'total')
-      .where('t.statut = :ouvert', { ouvert: StatutTourGroupe.OUVERT })
-      .getRawOne<{ total: string }>();
-
-    const caisse = await manager
-      .getRepository(CaisseApplication)
-      .createQueryBuilder('c')
-      .select('c.source', 'source')
-      .addSelect('COALESCE(SUM(c.montant), 0)', 'total')
-      .groupBy('c.source')
-      .getRawMany<{ source: string; total: string }>();
-
-    const enAttente = await this.txRepo
-      .createQueryBuilder('tx')
-      .select('COUNT(*)', 'nombre')
-      .addSelect('COALESCE(SUM(tx.montant), 0)', 'montant')
-      .where('tx.statut = :statut', { statut: StatutTransaction.EN_ATTENTE })
-      .getRawOne<{ nombre: string; montant: string }>();
+    const [parStatut, soldes, groupeEnCours, caisse, enAttente] =
+      await Promise.all([
+        manager
+          .getRepository(Membre)
+          .createQueryBuilder('m')
+          .select('m.statut', 'statut')
+          .addSelect('COUNT(*)', 'nombre')
+          .where('m.role = :role', { role: Role.MEMBRE })
+          .groupBy('m.statut')
+          .getRawMany<{ statut: string; nombre: string }>(),
+        manager
+          .getRepository(Portefeuille)
+          .createQueryBuilder('p')
+          .select('COALESCE(SUM(p.soldeCotisation), 0)', 'cotisation')
+          .addSelect('COALESCE(SUM(p.soldeEpargne), 0)', 'epargne')
+          .addSelect('COALESCE(SUM(p.soldeBloque), 0)', 'bloque')
+          .addSelect('COALESCE(SUM(p.soldeGroupe), 0)', 'groupe')
+          .getRawOne<{
+            cotisation: string;
+            epargne: string;
+            bloque: string;
+            groupe: string;
+          }>(),
+        manager
+          .getRepository(EcheanceGroupe)
+          .createQueryBuilder('eg')
+          .innerJoin('eg.tour', 't')
+          .select('COALESCE(SUM(eg.montantPaye), 0)', 'total')
+          .where('t.statut = :ouvert', { ouvert: StatutTourGroupe.OUVERT })
+          .getRawOne<{ total: string }>(),
+        manager
+          .getRepository(CaisseApplication)
+          .createQueryBuilder('c')
+          .select('c.source', 'source')
+          .addSelect('COALESCE(SUM(c.montant), 0)', 'total')
+          .groupBy('c.source')
+          .getRawMany<{ source: string; total: string }>(),
+        this.txRepo
+          .createQueryBuilder('tx')
+          .select('COUNT(*)', 'nombre')
+          .addSelect('COALESCE(SUM(tx.montant), 0)', 'montant')
+          .where('tx.statut = :statut', {
+            statut: StatutTransaction.EN_ATTENTE,
+          })
+          .getRawOne<{ nombre: string; montant: string }>(),
+      ]);
 
     return {
       membres: Object.fromEntries(
@@ -226,6 +225,12 @@ export class AdminService {
       });
     }
     if (f.statut) qb.andWhere('m.statut = :statut', { statut: f.statut });
+    // Même règle que le compteur « À traiter » : un compte clôturé n'est plus à débloquer.
+    if (f.bloque) {
+      qb.andWhere(COMPTE_BLOQUE).andWhere('m.statut <> :cloture', {
+        cloture: StatutMembre.CLOTURE,
+      });
+    }
     const [elements, total] = await qb
       .skip((f.page - 1) * f.limite)
       .take(f.limite)
@@ -243,14 +248,7 @@ export class AdminService {
     const { codeRetrait, ...membreSansSecret } = membre;
 
     const manager = this.membreRepo.manager;
-    const [
-      portefeuille,
-      cycleEnCours,
-      projets,
-      dernieresTransactions,
-      kyc,
-      groupes,
-    ] = await Promise.all([
+    const [portefeuille, enCours, projets, kyc, groupes] = await Promise.all([
       manager
         .getRepository(Portefeuille)
         .createQueryBuilder('p')
@@ -263,26 +261,16 @@ export class AdminService {
         .where('s.membre_id = :id', { id })
         .andWhere('c.statut = :statut', { statut: StatutCycle.EN_COURS })
         .orderBy('c.date_fin', 'DESC')
-        .getOne(),
+        .getOne()
+        .then(async (cycle) => ({
+          cycle,
+          avancement: cycle ? await this.avancement(manager, cycle.id) : null,
+        })),
       manager
         .getRepository(Epargne)
         .createQueryBuilder('e')
         .where('e.membre_id = :id', { id })
         .orderBy('e.id', 'DESC')
-        .getMany(),
-      joindreCycleRetrait(
-        this.txRepo
-          .createQueryBuilder('tx')
-          .leftJoin('tx.epargne', 'e')
-          .addSelect(['e.id', 'e.nom'])
-          .leftJoin('tx.groupe', 'gr')
-          .addSelect(['gr.id', 'gr.nom'])
-          .leftJoin('tx.moyenPaiement', 'mp')
-          .addSelect(['mp.id', 'mp.libelle']),
-      )
-        .where('tx.membre_id = :id', { id })
-        .orderBy('tx.dateOperation', 'DESC')
-        .take(NB_TRANSACTIONS_FICHE)
         .getMany(),
       lireEtatKyc(manager, id),
       lireGroupesDuMembre(manager, id),
@@ -291,13 +279,10 @@ export class AdminService {
     return {
       membre: membreSansSecret as Membre,
       portefeuille,
-      cycleEnCours,
-      avancementCycle: cycleEnCours
-        ? await this.avancement(manager, cycleEnCours.id)
-        : null,
+      cycleEnCours: enCours.cycle,
+      avancementCycle: enCours.avancement,
       projets,
       groupes,
-      dernieresTransactions,
       kyc,
       blocage: {
         tentativesConnexionEchouees: membre.tentativesConnexionEchouees,

@@ -17,6 +17,7 @@ import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.dec
 import { Role } from '../common/enums/role.enum';
 import { Membre } from '../membre/entities/membre.entity';
 import { AdminService } from './admin.service';
+import { PilotageService } from './pilotage.service';
 import { RevenusService } from './revenus.service';
 import { PeriodeRevenusDto, RechercheRevenusDto } from './dto/revenus.dto';
 import { SuppressionsAdminService } from './suppressions-admin.service';
@@ -39,6 +40,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly revenus: RevenusService,
+    private readonly pilotage: PilotageService,
     private readonly suppressions: SuppressionsAdminService,
   ) {}
 
@@ -53,7 +55,25 @@ export class AdminController {
 
   @ApiOperation({
     summary:
-      'Liste paginée des membres (recherche nom / téléphone, filtre statut).',
+      'À traiter : dossiers KYC, retraits en attente depuis plus d’une heure, comptes bloqués, groupes en retard.',
+  })
+  @Get('a-traiter')
+  aTraiter() {
+    return this.pilotage.aTraiter();
+  }
+
+  @ApiOperation({
+    summary:
+      'Dépôts, retraits et inscriptions des 30 derniers jours, comparés aux 30 jours d’avant.',
+  })
+  @Get('activite')
+  activite() {
+    return this.pilotage.activite();
+  }
+
+  @ApiOperation({
+    summary:
+      'Liste paginée des membres (recherche nom / téléphone, filtres statut et compte bloqué).',
   })
   @Get('membres')
   listerMembres(@Query() filtres: RechercheMembresDto) {
@@ -62,7 +82,7 @@ export class AdminController {
 
   @ApiOperation({
     summary:
-      'Fiche d’un membre : portefeuille, cycle en cours, projets, dernières transactions, blocage.',
+      'Fiche d’un membre : portefeuille, cycle en cours, projets, groupes, identité, blocage.',
   })
   @Get('membres/:id')
   ficheMembre(@Param('id', ParseIntPipe) id: number) {

@@ -31,9 +31,10 @@ export function Membres() {
   const { lire, page, changer } = useFiltres();
   const statut = choixValide(lire("statut"), STATUTS_MEMBRE);
   const recherche = lire("recherche");
+  const bloque = lire("bloque") === "oui" ? "oui" : "";
   const { data: pays } = usePays();
   const auSurvol = usePrechargerMembre();
-  const membres = useMembres({ page, statut, recherche: nettoyerRecherche(recherche) });
+  const membres = useMembres({ page, statut, bloque, recherche: nettoyerRecherche(recherche) });
 
   const rechercher = useCallback((texte: string) => changer({ recherche: texte }), [changer]);
 
@@ -53,6 +54,15 @@ export function Membres() {
           options={OPTIONS}
           surChoix={(v) => changer({ statut: v })}
         />
+        <Segments
+          nom="Comptes bloqués"
+          valeur={bloque}
+          options={[
+            { valeur: "", titre: "Bloqués ou non" },
+            { valeur: "oui", titre: "Bloqués" },
+          ]}
+          surChoix={(v) => changer({ bloque: v })}
+        />
       </div>
       <Carte>
         {membres.isPending ? (
@@ -62,7 +72,7 @@ export function Membres() {
         ) : membres.data.elements.length === 0 ? (
           <Vide
             texte={
-              recherche || statut
+              recherche || statut || bloque
                 ? "Aucun membre ne correspond à cette recherche."
                 : "Aucun membre pour l'instant."
             }
