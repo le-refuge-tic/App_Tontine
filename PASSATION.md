@@ -4,6 +4,18 @@
 
 ---
 
+## Session du 29/12/2026 — site admin, lot A : pilotage et vitesse (CODÉ, commité et poussé, migré sur Neon le 30/12)
+
+- Demande de Pédro : site « plus administration » et plus optimisé. Analyse, plan en 3 lots (A, B, C), accord. Détail : `CLAUDE.md`,
+  « Site administrateur », « Pilotage ».
+- Vitesse : tableau de bord, revenus et fiche lisent la base en parallèle ; premier fichier du site 120 → 107 Ko compressés (gain modeste).
+  Temps gagné en ligne **pas mesuré**.
+- Vérifié : serveur `npm test` **603 passés**, `test:integrite` **73 passés** (nouveau : `pilotage.integrite-spec.ts`), `eslint`, `tsc` ;
+  site **29 passés**, `lint`, `tsc`, `vite build`. Joué dans un navigateur (base jetable) : ordinateur, tablette, téléphone.
+- Pas joué à l'écran : groupe en retard (compteur à 0), déblocage puis compteur qui baisse.
+- « Retraits bloqués » ouvre **tous** les retraits en attente, y compris ceux de moins d'1 h.
+- **Reprise** : Pédro regarde le site en ligne, puis lot B (son accord avant de coder).
+
 ## Session du 27/12/2026 (suite 2) — navigation rapide du site admin (CODÉ, commité et poussé)
 
 - Pédro a proposé 8 idées (Linear, Notion, Gmail…) ; 4 codées : Ctrl K, retour à la liste telle qu'elle était, raccourcis dans

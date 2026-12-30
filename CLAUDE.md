@@ -477,6 +477,16 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
     déconnexion) ; toujours par `LienRetour`. Clic sur la page déjà ouverte = remise à zéro.
   - Paramètres modifiés **dans la ligne**, avec Enregistrer / Annuler. **Écartés** : enregistrement automatique (valeurs pour
     tous les membres), annulation après coup, exemples déjà remplis.
+- **Pilotage, lot A — CODÉ le 29/12/2026** (accord de Pédro, commité et poussé, migré sur Neon le 30/12) :
+  - Accueil : bloc « À traiter » (KYC, retraits en attente depuis plus d'1 h, comptes bloqués, groupes en retard ; chaque ligne ouvre
+    la liste filtrée) et activité des 30 derniers jours. Pastille du nombre de KYC dans le menu.
+  - Serveur : `GET /admin/a-traiter`, `GET /admin/activite` (`pilotage.service.ts`), filtre `bloque=oui` sur `GET /admin/membres` ;
+    `dernieresTransactions` retiré de la fiche (non affiché). Migration `1797600000000-IndexTransactionsAdmin` (index seulement).
+  - `useATraiter` : **pas de relecture par minuterie**, elle garderait la session ouverte sans fin (8 h sans activité).
+  - Pages chargées à la demande (`pages/pages.ts` : y ajouter toute nouvelle page) ; page introuvable → `ErreurPage`.
+  - Couleurs des graphiques à deux séries : `--serie-1`, `--serie-2` (vérifiées pour les daltoniens), jamais l'orange.
+  - **À faire, accord de Pédro** : lot B (recherche et totaux des transactions, solde / KYC / tri des membres, export CSV **noté dans le
+    journal**, tableaux compacts), lot C (page « Pays et paiements », menu en 3 groupes).
 - Manque encore : double authentification (à faire avec l'OTP).
 
 ### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), et **lot 2 (mobile) CODÉ le 21/12** (`8c6812e`) : tout est dans `main` et en ligne ; tests A, B et C OK sur téléphone (22/12), restent le test D (plafond) et le calendrier de la date de naissance
@@ -699,8 +709,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **603 tests**, 36 suites (`npm test`, 27/12/2026, lot 4 des groupes)
-  + **70 tests d'intégrité**, 6 suites (`npm run test:integrite`, 27/12 dans le Codespace).
+- Dernier compte : **603 tests**, 36 suites (`npm test`, 29/12/2026)
+  + **73 tests d'intégrité**, 7 suites (`npm run test:integrite`, 29/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -720,6 +730,7 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Puis `1797200000000-TontineGroupe` **exécutée sur Neon le 24/12**.
   Puis `1797300000000-ArgentTontineGroupe` et `1797400000000-NotificationGroupe` **exécutées sur Neon le 26/12**.
   Puis `1797500000000-IndexParMembre` (index sur `membre_id`) : **exécutée sur Neon le 26/12**.
+  Puis `1797600000000-IndexTransactionsAdmin` (index seulement) : **exécutée sur Neon le 30/12**.
   ⚠️ **Render se déploie tout seul à chaque push sur `main`** : lancer les
   migrations sur Neon **avant** de pousser
   (elles ne se lancent pas seules sur Render : les lancer depuis le
