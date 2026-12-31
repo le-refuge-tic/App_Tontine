@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { ActionAdmin } from "../api/types";
-import { ACTIONS, STATUTS_MEMBRE } from "../constants/libelles";
+import { ACTIONS, REGLAGES_MOYEN, STATUTS_MEMBRE } from "../constants/libelles";
 import { formaterDateHeure } from "../utils/format";
 
 const estObjet = (v: unknown): v is Record<string, unknown> =>
@@ -17,7 +17,7 @@ const statutEnClair = (v: unknown) =>
   STATUTS_MEMBRE[v as keyof typeof STATUTS_MEMBRE] ?? enTexte(v);
 
 /** Détails du journal en phrases courtes (statut, avant → après, ou copie supprimée). */
-function detailsEnClair({ action, details }: ActionAdmin): string[] {
+function detailsEnClair({ action, entite, details }: ActionAdmin): string[] {
   if (!details) return [];
   if (action === "changer_statut") {
     const lignes = [`${statutEnClair(details.ancien)} → ${statutEnClair(details.nouveau)}`];
@@ -35,14 +35,26 @@ function detailsEnClair({ action, details }: ActionAdmin): string[] {
   }
   if (estObjet(details.apres)) {
     const avant = estObjet(details.avant) ? details.avant : null;
+    const nom = (cle: string) =>
+      action !== "modifier_pays"
+        ? cle
+        : entite === "pays"
+          ? "Ouvert"
+          : (REGLAGES_MOYEN[cle as keyof typeof REGLAGES_MOYEN] ?? cle);
     return Object.entries(details.apres)
       .filter(([cle, valeur]) => enTexte(avant?.[cle]) !== enTexte(valeur))
       .map(([cle, valeur]) =>
-        avant ? `${cle} : ${enTexte(avant[cle])} → ${enTexte(valeur)}` : `${cle} : ${enTexte(valeur)}`,
+        avant ? `${nom(cle)} : ${enTexte(avant[cle])} → ${enTexte(valeur)}` : `${cle} : ${enTexte(valeur)}`,
       );
   }
   return Object.entries(details).map(([cle, valeur]) => `${cle} : ${enTexte(valeur)}`);
 }
+
+/** « MTN Mobile Money (Bénin) » si le journal garde le nom, sinon « cycle 12 ». */
+const cible = ({ action, entite, entiteId, details }: ActionAdmin) =>
+  action === "modifier_pays" && details?.nom
+    ? enTexte(details.nom)
+    : [entite?.replaceAll("_", " "), entiteId].filter(Boolean).join(" ");
 
 export function ListeActions({
   actions,
@@ -66,7 +78,7 @@ export function ListeActions({
             {a.entite && (
               <span className="texte-doux">
                 {" "}
-                ({[a.entite.replaceAll("_", " "), a.entiteId].filter(Boolean).join(" ")})
+                ({cible(a)})
               </span>
             )}
             {detailsEnClair(a).map((ligne) => (

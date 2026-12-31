@@ -49,7 +49,7 @@ export const paysServiceFaux: Partial<PaysService> = {
   async listerTous(): Promise<Pays[]> {
     return [PAYS_TEST];
   },
-  async listerActifs(): Promise<Pays[]> {
+  async listerPublics(): Promise<Pays[]> {
     return [PAYS_TEST];
   },
   async trouver(): Promise<Pays> {

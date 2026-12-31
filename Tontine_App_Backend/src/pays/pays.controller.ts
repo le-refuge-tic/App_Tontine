@@ -12,7 +12,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.decorator';
 import { Role } from '../common/enums/role.enum';
 import { Membre } from '../membre/entities/membre.entity';
-import { PaysService } from './pays.service';
+import { type PaysAdmin, PaysService } from './pays.service';
 import { Pays } from './entities/pays.entity';
 import { MoyenPaiement } from './entities/moyen-paiement.entity';
 import {
@@ -29,10 +29,11 @@ export class PaysController {
   @Public()
   @Get()
   @ApiOperation({
-    summary: 'Pays ouverts, avec indicatif, devise et moyens de paiement',
+    summary:
+      'Pays ouverts, et pays fermés qui ont encore des membres (connexion), avec indicatif, devise et moyens de paiement',
   })
   lister(): Promise<Pays[]> {
-    return this.pays.listerActifs();
+    return this.pays.listerPublics();
   }
 }
 
@@ -45,9 +46,12 @@ export class PaysAdminController {
   constructor(private readonly pays: PaysService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Tous les pays, actifs ou non, avec leurs moyens' })
-  listerTous(): Promise<Pays[]> {
-    return this.pays.listerTous();
+  @ApiOperation({
+    summary:
+      'Tous les pays, actifs ou non, avec leurs moyens et leur nombre de membres',
+  })
+  listerTous(): Promise<PaysAdmin[]> {
+    return this.pays.listerPourAdmin();
   }
 
   @Patch('moyens-paiement/:id')

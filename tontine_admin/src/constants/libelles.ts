@@ -210,6 +210,9 @@ export const ACTIONS: Record<TypeAction, string> = {
   exporter: "Liste exportée",
 };
 
+/** Réglages d'un moyen de paiement (`collecte` : dépôts). */
+export const REGLAGES_MOYEN = { actif: "Actif", collecte: "Dépôts", retrait: "Retraits" } as const;
+
 export const STATUTS_KYC: Record<StatutKycMembre, string> = {
   a_faire: "Pas faite",
   en_attente: "À vérifier",

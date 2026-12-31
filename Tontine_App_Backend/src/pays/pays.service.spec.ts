@@ -52,7 +52,7 @@ describe('PaysService', () => {
   let service: PaysService;
 
   const paysRepo = {
-    find: jest.fn(),
+    findOne: jest.fn(),
     findOneBy: jest.fn(),
     save: jest.fn((p: unknown) => p),
     manager: { transaction: jest.fn() },
@@ -63,7 +63,7 @@ describe('PaysService', () => {
     save: jest.fn((m: unknown) => m),
     manager: { transaction: jest.fn() },
   };
-  const membreRepo = { findOne: jest.fn() };
+  const membreRepo = { findOne: jest.fn(), existsBy: jest.fn() };
   const actionRepo = {
     create: jest.fn((v: unknown) => v),
     save: jest.fn((v: unknown) => v),
@@ -73,6 +73,7 @@ describe('PaysService', () => {
       if (entite === Pays) return paysRepo;
       if (entite === MoyenPaiement) return moyenRepo;
       if (entite === ActionAdmin) return actionRepo;
+      if (entite === Membre) return membreRepo;
       return {};
     }),
   };
@@ -95,24 +96,6 @@ describe('PaysService', () => {
       ],
     }).compile();
     service = module.get(PaysService);
-  });
-
-  it('listerActifs : garde seulement les moyens actifs, triés par ordre', async () => {
-    paysRepo.find.mockResolvedValue([
-      {
-        ...PAYS_TEST,
-        moyensPaiement: [
-          { ...MOYEN_RETRAIT_TEST, id: 3, ordre: 3 },
-          { ...MOYEN_RETRAIT_TEST, id: 2, ordre: 2, actif: false },
-          { ...MOYEN_RETRAIT_TEST, id: 1, ordre: 1 },
-        ],
-      },
-    ]);
-    const [pays] = await service.listerActifs();
-    expect(pays.moyensPaiement?.map((m) => m.id)).toEqual([1, 3]);
-    expect(paysRepo.find).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { actif: true } }),
-    );
   });
 
   it("trouverActif : pays fermé ou inconnu → 400 (pas d'inscription)", async () => {
@@ -166,7 +149,7 @@ describe('PaysService', () => {
   });
 
   it('modifierPays : activation refusée sans moyen de retrait', async () => {
-    paysRepo.findOneBy.mockResolvedValue({ ...PAYS_TEST, actif: false });
+    paysRepo.findOne.mockResolvedValue({ ...PAYS_TEST, actif: false });
     moyenRepo.count.mockResolvedValue(0);
     await expect(
       service.modifierPays(1, 'SN', { actif: true }),
@@ -175,7 +158,7 @@ describe('PaysService', () => {
   });
 
   it('modifierPays : activation acceptée et journalisée', async () => {
-    paysRepo.findOneBy.mockResolvedValue({ ...PAYS_TEST, actif: false });
+    paysRepo.findOne.mockResolvedValue({ ...PAYS_TEST, actif: false });
     moyenRepo.count.mockResolvedValue(1);
     const pays = await service.modifierPays(1, 'BJ', { actif: true });
     expect(pays.actif).toBe(true);
@@ -190,7 +173,7 @@ describe('PaysService', () => {
 
   it("modifierMoyenPaiement : refuse de retirer le dernier moyen de retrait d'un pays actif", async () => {
     moyenRepo.findOneBy.mockResolvedValue({ ...MOYEN_RETRAIT_TEST });
-    paysRepo.findOneBy.mockResolvedValue(PAYS_TEST);
+    paysRepo.findOne.mockResolvedValue(PAYS_TEST);
     moyenRepo.count.mockResolvedValue(1);
     await expect(
       service.modifierMoyenPaiement(1, 1, { retrait: false }),
@@ -200,12 +183,39 @@ describe('PaysService', () => {
 
   it("modifierMoyenPaiement : accepte s'il reste un autre moyen de retrait", async () => {
     moyenRepo.findOneBy.mockResolvedValue({ ...MOYEN_RETRAIT_TEST });
-    paysRepo.findOneBy.mockResolvedValue(PAYS_TEST);
+    paysRepo.findOne.mockResolvedValue(PAYS_TEST);
     moyenRepo.count.mockResolvedValue(2);
     const moyen = await service.modifierMoyenPaiement(1, 1, { actif: false });
     expect(moyen.actif).toBe(false);
     expect(actionRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({ entite: 'moyen_paiement', entiteId: '1' }),
     );
+  });
+
+  it.each([
+    [true, 'refusé'],
+    [false, 'accepté'],
+  ])(
+    'modifierMoyenPaiement : dernier retrait d’un pays fermé, avec des comptes = %s → %s',
+    async (comptes) => {
+      moyenRepo.findOneBy.mockResolvedValue({ ...MOYEN_RETRAIT_TEST });
+      paysRepo.findOne.mockResolvedValue({ ...PAYS_TEST, actif: false });
+      moyenRepo.count.mockResolvedValue(1);
+      membreRepo.existsBy.mockResolvedValue(comptes);
+      const essai = service.modifierMoyenPaiement(1, 1, { retrait: false });
+      if (comptes) {
+        await expect(essai).rejects.toBeInstanceOf(BadRequestException);
+      } else {
+        expect((await essai).retrait).toBe(false);
+      }
+    },
+  );
+
+  it('aucun changement : rien au journal', async () => {
+    moyenRepo.findOneBy.mockResolvedValue({ ...MOYEN_RETRAIT_TEST });
+    paysRepo.findOne.mockResolvedValue({ ...PAYS_TEST });
+    await service.modifierMoyenPaiement(1, 1, { actif: true });
+    await service.modifierPays(1, 'BJ', { actif: true });
+    expect(actionRepo.save).not.toHaveBeenCalled();
   });
 });

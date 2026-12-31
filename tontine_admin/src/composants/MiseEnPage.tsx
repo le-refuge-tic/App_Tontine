@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
-import { LogOut, Search } from "lucide-react";
+import { Ellipsis, LogOut, Search } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useATraiter } from "../api/requetes";
 import type { Membre } from "../api/types";
-import { ONGLETS } from "../constants/navigation";
+import { GROUPES_MENU, ONGLETS, type Onglet } from "../constants/navigation";
 import { prechargerPages } from "../pages/pages";
 import { useSession } from "../session/contexte";
 import { initiales } from "../utils/format";
@@ -13,10 +13,40 @@ import { fenetreOuverte, RACCOURCI_RECHERCHE } from "../utils/raccourcis";
 import { usePositionListe } from "../utils/usePositionListe";
 import { Carte, Squelette } from "./Elements";
 import { ErreurPage } from "./ErreurPage";
+import { Fenetre } from "./Fenetre";
 import { Marque } from "./Marque";
 import { RechercheRapide } from "./RechercheRapide";
 
 const DELAI_PRECHARGEMENT_MS = 1500;
+
+/** Pages sous « Plus », sur téléphone. */
+const HORS_BARRE = ONGLETS.filter((o) => !o.barre);
+
+function LienMenu({ onglet, aVerifier }: { onglet: Onglet; aVerifier: number }) {
+  const { vers, titre, court, icone: Icone, barre } = onglet;
+  const { pathname } = useLocation();
+  return (
+    // Page déjà ouverte : un clic la remet à zéro (sans filtre, en haut).
+    <NavLink
+      to={pathname === vers ? vers : adresseListe(vers)}
+      end={vers === "/"}
+      className={({ isActive }) => `${isActive ? "active" : ""} ${barre ? "" : "hors-barre"}`}
+      onClick={() => {
+        if (pathname === vers) window.scrollTo(0, 0);
+      }}
+    >
+      <Icone size={20} aria-hidden />
+      <span className="long">{titre}</span>
+      <span className="court">{court}</span>
+      {vers === "/verifications" && aVerifier > 0 && (
+        <span className="compteur">
+          {aVerifier > 99 ? "99+" : aVerifier}
+          <span className="invisible"> à vérifier</span>
+        </span>
+      )}
+    </NavLink>
+  );
+}
 
 /** Menu à gauche sur grand écran, barre en bas sur téléphone. */
 export function MiseEnPage({ admin }: { admin: Membre }) {
@@ -31,6 +61,8 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
 
   const [recherche, setRecherche] = useState(false);
   const fermerRecherche = useCallback(() => setRecherche(false), []);
+  const [plus, setPlus] = useState(false);
+  const fermerPlus = useCallback(() => setPlus(false), []);
   usePositionListe();
   const kycAVerifier = useATraiter().data?.kyc ?? 0;
 
@@ -70,27 +102,23 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
           <kbd>{RACCOURCI_RECHERCHE}</kbd>
         </button>
         <nav aria-label="Menu principal">
-          {ONGLETS.map(({ vers, titre, court, icone: Icone }) => (
-            // Page déjà ouverte : un clic la remet à zéro (sans filtre, en haut).
-            <NavLink
-              key={vers}
-              to={pathname === vers ? vers : adresseListe(vers)}
-              end={vers === "/"}
-              onClick={() => {
-                if (pathname === vers) window.scrollTo(0, 0);
-              }}
-            >
-              <Icone size={20} aria-hidden />
-              <span className="long">{titre}</span>
-              <span className="court">{court}</span>
-              {vers === "/verifications" && kycAVerifier > 0 && (
-                <span className="compteur">
-                  {kycAVerifier > 99 ? "99+" : kycAVerifier}
-                  <span className="invisible"> à vérifier</span>
-                </span>
-              )}
-            </NavLink>
+          {GROUPES_MENU.map((groupe) => (
+            <div key={groupe.titre} className="menu-groupe" role="group" aria-label={groupe.titre}>
+              <p aria-hidden>{groupe.titre}</p>
+              {groupe.onglets.map((o) => (
+                <LienMenu key={o.vers} onglet={o} aVerifier={kycAVerifier} />
+              ))}
+            </div>
           ))}
+          <button
+            type="button"
+            className={`menu-plus ${HORS_BARRE.some((o) => pathname.startsWith(o.vers)) ? "active" : ""}`}
+            aria-haspopup="dialog"
+            onClick={() => setPlus(true)}
+          >
+            <Ellipsis size={20} aria-hidden />
+            Plus
+          </button>
         </nav>
         <div className="menu-compte">
           <span className="avatar avatar-fonce" aria-hidden>
@@ -127,6 +155,20 @@ export function MiseEnPage({ admin }: { admin: Membre }) {
           </Suspense>
         </ErreurPage>
       </main>
+      {plus && (
+        <Fenetre titre="Autres pages" surFermer={fermerPlus}>
+          <ul className="liste-liens liste-plus">
+            {HORS_BARRE.map(({ vers, titre, icone: Icone }) => (
+              <li key={vers}>
+                <Link to={pathname === vers ? vers : adresseListe(vers)} onClick={fermerPlus}>
+                  <Icone size={20} aria-hidden />
+                  <span>{titre}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Fenetre>
+      )}
       {recherche && <RechercheRapide surFermer={fermerRecherche} />}
     </div>
   );

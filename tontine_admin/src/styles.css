@@ -69,9 +69,14 @@ code { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap:
 }
 .menu-recherche:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
 .menu-recherche kbd { margin-left: auto; border-color: rgb(255 255 255 / 0.3); color: inherit; }
-.menu nav { display: grid; gap: 4px; margin-top: 16px; }
+.menu nav { flex: 0 1 auto; min-height: 0; margin: 12px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent; }
+.menu-groupe { display: grid; gap: 2px; }
+.menu-groupe + .menu-groupe { margin-top: 12px; }
+.menu-groupe p { padding: 0 12px 2px; color: rgb(255 255 255 / 0.65); font-size: 0.8125rem; font-weight: 600; }
+.menu nav :focus-visible { outline-offset: -3px; }
+.menu-plus { display: none; }
 .menu nav a {
-  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px;
+  display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px;
   border-radius: var(--rayon-petit); color: rgb(255 255 255 / 0.78);
   text-decoration: none; font-weight: 600; font-size: 0.9375rem;
 }
@@ -277,6 +282,23 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
 .journal-date small { display: block; color: var(--texte-doux); font-size: 0.8125rem; }
 .bloc { display: block; }
 
+/* Pays et moyens de paiement */
+.carte-pays .carte-tete { align-items: center; margin-bottom: 4px; }
+.pays-etat { display: flex; align-items: center; gap: 12px; }
+.moyens { margin-top: 12px; }
+.moyens li { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); align-items: center; gap: 4px 20px; padding: 8px 0; border-top: 1px solid var(--bordure); }
+.moyen-nom small { display: block; color: var(--texte-doux); }
+.moyen-nom code { font-size: 0.8125rem; }
+.interrupteur { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 6px; border: 0; border-radius: var(--rayon-petit); background: none; font-weight: 600; font-size: 0.9375rem; }
+.interrupteur > span { position: relative; flex: none; width: 38px; height: 22px; border-radius: 99px; background: #7a889c; transition: background 150ms ease-out; }
+.interrupteur > span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: translate 150ms ease-out; }
+.interrupteur[aria-checked="true"] > span { background: var(--succes); }
+.interrupteur[aria-checked="true"] > span::after { translate: 16px 0; }
+.interrupteur:hover { background: var(--bleu-clair); }
+.interrupteur.sans-effet { opacity: 0.5; }
+.consequence + .consequence { margin-top: 10px; }
+.liste-plus a { min-height: 52px; gap: 14px; font-weight: 600; }
+
 /* Photos d'un dossier KYC */
 .photos-kyc { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 14px; }
 .photo-kyc { margin: 0; }
@@ -414,7 +436,9 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
   .menu-recherche { justify-content: center; padding: 0; }
   .menu-recherche > * + * { display: none; }
   .menu-recherche[data-infobulle]::after, .menu-compte [data-infobulle]::after { left: calc(100% + 10px); bottom: 50%; translate: 0 50%; }
-  .menu nav a { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 0 2px; font-size: 0.6875rem; }
+  .menu-groupe p { display: none; }
+  .menu-groupe + .menu-groupe { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 0.18); }
+  .menu nav a { flex-direction: column; justify-content: center; gap: 4px; min-height: 54px; padding: 0 2px; font-size: 0.6875rem; }
   .menu-compte { justify-content: center; }
 }
 @media (max-width: 1000px) {
@@ -427,10 +451,14 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
   .coque { display: block; }
   .menu { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 12px 16px; }
   .menu nav {
-    position: fixed; inset: auto 0 0; z-index: 5; margin: 0; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0;
+    position: fixed; inset: auto 0 0; z-index: 5; margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible;
     padding: 6px 2px calc(6px + env(safe-area-inset-bottom)); background: var(--nuit);
   }
-  .menu nav a { flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 0; font-size: 0.625rem; letter-spacing: -0.02em; }
+  .menu-groupe { display: contents; }
+  .menu-groupe p, .menu nav .hors-barre { display: none; }
+  .menu nav a, .menu-plus { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 0; font-size: 0.75rem; }
+  .menu-plus { border: 0; border-radius: var(--rayon-petit); background: none; color: rgb(255 255 255 / 0.78); font-weight: 600; }
+  .menu-plus.active { background: var(--nuit-doux); color: #fff; }
   .menu .long, .menu-nom { display: none; }
   .menu .court { display: inline; }
   .menu-recherche { width: 44px; justify-content: center; margin: 0 4px 0 auto; padding: 0; border: 0; color: #fff; }
@@ -470,6 +498,9 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
   .lien-detail span { display: inline; }
   .tableau .date small { display: inline; margin-left: 8px; }
   .tableau td.fleche { display: none; }
+  .moyens li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; padding: 12px 0; }
+  .moyen-nom { flex-basis: 100%; }
+  .interrupteur { gap: 7px; padding: 0 2px; font-size: 0.875rem; }
   .journal li { flex-direction: column; gap: 6px; }
   .journal-date { text-align: left; }
   .fenetre-boutons .bouton { flex: 1 1 auto; }

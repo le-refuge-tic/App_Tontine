@@ -10,6 +10,7 @@ import {
   Journal,
   Membres,
   Parametres,
+  Pays,
   Revenus,
   TableauDeBord,
   Transactions,
@@ -37,6 +38,7 @@ export function App() {
         <Route path="verifications/:id" element={<DossierKyc />} />
         <Route path="revenus" element={<Revenus />} />
         <Route path="parametres" element={<Parametres />} />
+        <Route path="pays" element={<Pays />} />
         <Route path="journal" element={<Journal />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

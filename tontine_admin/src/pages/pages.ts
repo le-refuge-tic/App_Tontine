@@ -12,6 +12,7 @@ const chargeurs = {
   DossierKyc: () => import("./DossierKyc").then((m) => m.DossierKyc),
   Revenus: () => import("./Revenus").then((m) => m.Revenus),
   Parametres: () => import("./Parametres").then((m) => m.Parametres),
+  Pays: () => import("./Pays").then((m) => m.Pays),
   Journal: () => import("./Journal").then((m) => m.Journal),
 };
 
@@ -28,6 +29,7 @@ export const Verifications = page(chargeurs.Verifications);
 export const DossierKyc = page(chargeurs.DossierKyc);
 export const Revenus = page(chargeurs.Revenus);
 export const Parametres = page(chargeurs.Parametres);
+export const Pays = page(chargeurs.Pays);
 export const Journal = page(chargeurs.Journal);
 
 /** Une fois connecté : les autres pages arrivent en arrière-plan, le menu répond tout de suite. */

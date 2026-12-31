@@ -101,6 +101,22 @@ export interface Pays {
   longueurNumero: number;
   fuseau: string;
   symboleDevise: string;
+  /** Ouvert aux inscriptions. */
+  actif: boolean;
+  moyensPaiement?: MoyenPaiement[];
+  /** Hors comptes clôturés. Absent tant que le serveur n'est pas à jour. */
+  nombreMembres?: number;
+}
+
+export interface MoyenPaiement {
+  id: number;
+  /** Code chez FedaPay (« mtn_open »). */
+  code: string;
+  libelle: string;
+  /** Utilisable pour les dépôts. */
+  collecte: boolean;
+  /** Utilisable pour les retraits. */
+  retrait: boolean;
   actif: boolean;
 }
 

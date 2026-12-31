@@ -153,6 +153,29 @@ export const useDetailRevenus = (filtres: Filtres) =>
     placeholderData: keepPreviousData,
   });
 
+/** Le pays est relu avant de fermer la fenêtre : la page montre déjà le nouvel état. */
+function useModificationPays<V>(chemin: string) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (corps: V) =>
+      requete<unknown>(chemin, { method: "PATCH", body: JSON.stringify(corps) }),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["actions"] });
+      // La liste de l'écran de connexion suit aussi.
+      void cache.invalidateQueries({ queryKey: ["pays-publics"] });
+      return cache.invalidateQueries({ queryKey: ["pays"] });
+    },
+  });
+}
+
+export const useModifierPays = (code: string) =>
+  useModificationPays<{ actif: boolean }>(`/admin/pays/${code}`);
+
+export const useModifierMoyen = (id: number) =>
+  useModificationPays<Partial<Record<"actif" | "collecte" | "retrait", boolean>>>(
+    `/admin/pays/moyens-paiement/${id}`,
+  );
+
 export const useParametres = () =>
   useQuery({
     queryKey: ["parametres"],

@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Not, Repository } from 'typeorm';
+import { Role, StatutMembre } from '../common/enums';
 import { Membre } from '../membre/entities/membre.entity';
 import {
   ActionAdmin,
@@ -23,6 +24,9 @@ import {
  */
 export const CODE_PAYS_PAR_DEFAUT = 'BJ';
 
+/** Pays vu par le site admin. */
+export type PaysAdmin = Pays & { nombreMembres: number };
+
 /**
  * Accès aux pays et à leurs moyens de paiement. Point unique pour connaître le
  * fuseau, l'indicatif ou la devise d'un membre.
@@ -38,18 +42,53 @@ export class PaysService {
     private readonly membreRepo: Repository<Membre>,
   ) {}
 
-  /** Pays ouverts aux inscriptions, avec leurs moyens de paiement actifs. */
-  async listerActifs(): Promise<Pays[]> {
-    const pays = await this.paysRepo.find({
-      where: { actif: true },
-      relations: { moyensPaiement: true },
-      order: { nom: 'ASC' },
-    });
+  /**
+   * Pays proposés à l'inscription et à la connexion, avec leurs moyens actifs :
+   * les pays ouverts, puis les pays fermés qui ont encore des comptes. Sans ces
+   * derniers, leurs membres ne pourraient plus choisir leur pays pour se
+   * connecter. L'inscription y reste refusée par `trouverActif`.
+   */
+  async listerPublics(): Promise<Pays[]> {
+    const pays = await this.paysRepo
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.moyensPaiement', 'mp')
+      .where(
+        `(p.actif OR EXISTS (SELECT 1 FROM membres m WHERE m.code_pays = p.code AND m.statut <> :cloture))`,
+        { cloture: StatutMembre.CLOTURE },
+      )
+      .orderBy('p.actif', 'DESC')
+      .addOrderBy('p.nom', 'ASC')
+      .getMany();
     return pays.map((p) => ({
       ...p,
       moyensPaiement: (p.moyensPaiement ?? [])
         .filter((m) => m.actif)
         .sort((a, b) => a.ordre - b.ordre),
+    }));
+  }
+
+  /** Tous les pays pour le site admin : moyens triés et nombre de membres (hors comptes clôturés). */
+  async listerPourAdmin(): Promise<PaysAdmin[]> {
+    const [tous, comptes] = await Promise.all([
+      this.listerTous(),
+      this.membreRepo
+        .createQueryBuilder('m')
+        .select('m.codePays', 'code')
+        .addSelect('COUNT(*)', 'nombre')
+        .where('m.role = :role AND m.statut <> :cloture', {
+          role: Role.MEMBRE,
+          cloture: StatutMembre.CLOTURE,
+        })
+        .groupBy('m.codePays')
+        .getRawMany<{ code: string; nombre: string }>(),
+    ]);
+    const nombres = new Map(comptes.map((c) => [c.code, Number(c.nombre)]));
+    return tous.map((p) => ({
+      ...p,
+      moyensPaiement: [...(p.moyensPaiement ?? [])].sort(
+        (a, b) => a.ordre - b.ordre,
+      ),
+      nombreMembres: nombres.get(p.code) ?? 0,
     }));
   }
 
@@ -150,27 +189,31 @@ export class PaysService {
   // ─────────────────────────────────────────────
 
   /**
-   * Active ou désactive un pays. Un pays ne peut être activé que s'il a au
-   * moins un moyen de paiement actif qui permet le retrait : sinon ses
-   * membres pourraient déposer sans jamais pouvoir retirer.
+   * Ouvre ou ferme un pays aux inscriptions. Ses membres actuels continuent de
+   * se connecter, déposer et retirer (décision du 31/12/2026). Un pays ne peut
+   * être ouvert que s'il a au moins un moyen de paiement actif qui permet le
+   * retrait : sinon ses membres pourraient déposer sans jamais pouvoir retirer.
    */
-  async modifierPays(
+  modifierPays(
     adminId: number,
     code: string,
     dto: ModifierPaysDto,
   ): Promise<Pays> {
-    const pays = await this.trouver(code);
-    if (dto.actif === true) {
-      await this.verifierMoyenDeRetrait(pays.code);
-    }
-    const avant = { actif: pays.actif };
     return this.paysRepo.manager.transaction(async (manager) => {
-      if (dto.actif !== undefined) pays.actif = dto.actif;
+      const pays = await this.verrouiller(manager, code);
+      if (dto.actif === undefined || dto.actif === pays.actif) return pays;
+      if (dto.actif && (await this.compterRetraits(manager, pays.code)) === 0) {
+        throw new BadRequestException(
+          "Impossible d'ouvrir ce pays : il n'a aucun moyen de paiement actif qui permet le retrait.",
+        );
+      }
+      const avant = { actif: pays.actif };
+      pays.actif = dto.actif;
       const enregistre = await manager.getRepository(Pays).save(pays);
       await this.journaliser(manager.getRepository(ActionAdmin), adminId, {
         entite: 'pays',
         entiteId: pays.code,
-        details: { avant, apres: { actif: enregistre.actif } },
+        details: { nom: pays.nom, avant, apres: { actif: enregistre.actif } },
       });
       return enregistre;
     });
@@ -178,69 +221,98 @@ export class PaysService {
 
   /**
    * Modifie un moyen de paiement (actif, collecte, retrait). Refusé si cela
-   * laisse un pays actif sans aucun moyen de retrait.
+   * laisse sans aucun moyen de retrait un pays ouvert, ou fermé mais qui a
+   * encore des membres : leur argent serait bloqué.
    */
   async modifierMoyenPaiement(
     adminId: number,
     id: number,
     dto: ModifierMoyenPaiementDto,
   ): Promise<MoyenPaiement> {
-    const moyen = await this.moyenRepo.findOneBy({ id });
-    if (!moyen) {
-      throw new NotFoundException(`Moyen de paiement introuvable : ${id}.`);
-    }
-    const avant = {
-      actif: moyen.actif,
-      collecte: moyen.collecte,
-      retrait: moyen.retrait,
-    };
-    if (dto.actif !== undefined) moyen.actif = dto.actif;
-    if (dto.collecte !== undefined) moyen.collecte = dto.collecte;
-    if (dto.retrait !== undefined) moyen.retrait = dto.retrait;
-
-    const perdRetrait =
-      avant.actif && avant.retrait && !(moyen.actif && moyen.retrait);
-    if (perdRetrait) {
-      const pays = await this.trouver(moyen.codePays);
-      if (pays.actif) {
-        const autres = await this.moyenRepo.count({
-          where: { codePays: pays.code, actif: true, retrait: true },
-        });
-        if (autres <= 1) {
-          throw new BadRequestException(
-            `Impossible : ${pays.nom} n'aurait plus aucun moyen de retrait. Désactivez d'abord le pays.`,
-          );
-        }
-      }
-    }
+    const introuvable = () =>
+      new NotFoundException(`Moyen de paiement introuvable : ${id}.`);
+    const lu = await this.moyenRepo.findOneBy({ id });
+    if (!lu) throw introuvable();
 
     return this.moyenRepo.manager.transaction(async (manager) => {
+      const pays = await this.verrouiller(manager, lu.codePays);
+      // Relu sous le verrou : un autre admin a pu le changer entre-temps.
+      const moyen = await manager
+        .getRepository(MoyenPaiement)
+        .findOneBy({ id });
+      if (!moyen) throw introuvable();
+      const etat = (m: MoyenPaiement) => ({
+        actif: m.actif,
+        collecte: m.collecte,
+        retrait: m.retrait,
+      });
+      const avant = etat(moyen);
+      moyen.actif = dto.actif ?? moyen.actif;
+      moyen.collecte = dto.collecte ?? moyen.collecte;
+      moyen.retrait = dto.retrait ?? moyen.retrait;
+      const apres = etat(moyen);
+      if (
+        avant.actif === apres.actif &&
+        avant.collecte === apres.collecte &&
+        avant.retrait === apres.retrait
+      ) {
+        return moyen;
+      }
+
+      const perdRetrait =
+        avant.actif && avant.retrait && !(apres.actif && apres.retrait);
+      if (
+        perdRetrait &&
+        (await this.compterRetraits(manager, pays.code)) <= 1 &&
+        (pays.actif || (await this.aDesComptes(manager, pays.code)))
+      ) {
+        throw new BadRequestException(
+          `Impossible : c'est le dernier moyen de retrait (${pays.nom}). Les membres ne pourraient plus retirer leur argent.`,
+        );
+      }
+
       const enregistre = await manager.getRepository(MoyenPaiement).save(moyen);
       await this.journaliser(manager.getRepository(ActionAdmin), adminId, {
         entite: 'moyen_paiement',
         entiteId: String(moyen.id),
-        details: {
-          avant,
-          apres: {
-            actif: enregistre.actif,
-            collecte: enregistre.collecte,
-            retrait: enregistre.retrait,
-          },
-        },
+        details: { nom: `${moyen.libelle} (${pays.nom})`, avant, apres },
       });
       return enregistre;
     });
   }
 
-  private async verifierMoyenDeRetrait(codePays: string): Promise<void> {
-    const nombre = await this.moyenRepo.count({
-      where: { codePays, actif: true, retrait: true },
+  /**
+   * Verrou du pays : un seul changement à la fois sur un pays et ses moyens.
+   * Sinon deux admins pourraient couper chacun un des deux derniers moyens.
+   */
+  private async verrouiller(
+    manager: EntityManager,
+    code: string,
+  ): Promise<Pays> {
+    const pays = await manager.getRepository(Pays).findOne({
+      where: { code: code.toUpperCase() },
+      lock: { mode: 'pessimistic_write' },
     });
-    if (nombre === 0) {
-      throw new BadRequestException(
-        "Impossible d'activer ce pays : il n'a aucun moyen de paiement actif qui permet le retrait.",
-      );
-    }
+    if (!pays) throw new NotFoundException(`Pays introuvable : « ${code} ».`);
+    return pays;
+  }
+
+  private compterRetraits(
+    manager: EntityManager,
+    codePays: string,
+  ): Promise<number> {
+    return manager
+      .getRepository(MoyenPaiement)
+      .count({ where: { codePays, actif: true, retrait: true } });
+  }
+
+  private aDesComptes(
+    manager: EntityManager,
+    codePays: string,
+  ): Promise<boolean> {
+    return manager
+      .getRepository(Membre)
+      .existsBy({ codePays, statut: Not(StatutMembre.CLOTURE) });
   }
 
   private async journaliser(
