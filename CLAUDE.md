@@ -1,4 +1,4 @@
-# CONTEXTE DU PROJET TONTINE (état au 23/12/2026)
+# CONTEXTE DU PROJET TONTINE (état au 31/12/2026)
 
 Ce fichier donne à Claude Code tout le contexte pour continuer le travail.
 Ne contient aucun secret : ne jamais y en ajouter.
@@ -485,8 +485,18 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   - `useATraiter` : **pas de relecture par minuterie**, elle garderait la session ouverte sans fin (8 h sans activité).
   - Pages chargées à la demande (`pages/pages.ts` : y ajouter toute nouvelle page) ; page introuvable → `ErreurPage`.
   - Couleurs des graphiques à deux séries : `--serie-1`, `--serie-2` (vérifiées pour les daltoniens), jamais l'orange.
-  - **À faire** (découpage accepté par Pédro ; **plan détaillé du lot B dans `PASSATION.md`, 30/12, accord à demander avant de coder**) : lot B (recherche et totaux des transactions, solde / KYC / tri des membres, export CSV **noté dans le
-    journal**, tableaux compacts), lot C (page « Pays et paiements », menu en 3 groupes).
+  - **À faire** (découpage accepté par Pédro) : lot C (page « Pays et paiements », menu en 3 groupes), plan à présenter d'abord.
+- **Pilotage, lot B — CODÉ le 31/12/2026** (accord de Pédro, commité et poussé). Aucune migration ni dépendance.
+  - **Mêmes filtres pour la liste, les totaux et l'export** : `filtrerTransactions` / `filtrerMembres` (`admin/filtres-admin.ts`).
+    Tout nouveau filtre s'ajoute là, jamais dans une seule route. Dates : minuit au fuseau du pays du membre.
+  - Transactions : `recherche` (nom, téléphone, référence ; n° FedaPay **exact**), `lent=oui` (en attente depuis plus d'1 h ;
+    `statut=lent` dans l'adresse du site), `GET /admin/transactions/totaux` (par devise, toute la sélection).
+  - Membres : `solde` (cotisation + projets + groupes) et `kyc` dans la liste, filtre `kyc`, `tri` (`date`, `nom`, `solde`).
+    `STATUT_KYC_MEMBRE` = la règle de `lireEtatKyc` en SQL : changer les deux ensemble.
+  - Export CSV : `POST /admin/transactions/export`, `POST /admin/membres/export` (`export.service.ts`, `csv.util.ts`). **Téléphones
+    masqués** (4 derniers chiffres), soldes inclus (Pédro, 30/12), formules neutralisées, journalisé `exporter`. Plus de
+    10 000 lignes : **refusé** (422), jamais coupé en silence.
+  - Tableaux plus serrés à partir de 1001 px ; colonnes secondaires masquées sur tablette (`colonne-large`, `colonne-telephone`).
 - Manque encore : double authentification (à faire avec l'OTP).
 
 ### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), et **lot 2 (mobile) CODÉ le 21/12** (`8c6812e`) : tout est dans `main` et en ligne ; tests A, B et C OK sur téléphone (22/12), restent le test D (plafond) et le calendrier de la date de naissance
@@ -709,8 +719,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **603 tests**, 36 suites (`npm test`, 29/12/2026)
-  + **73 tests d'intégrité**, 7 suites (`npm run test:integrite`, 29/12 dans le Codespace).
+- Dernier compte : **613 tests**, 37 suites (`npm test`, 31/12/2026)
+  + **80 tests d'intégrité**, 8 suites (`npm run test:integrite`, 31/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`

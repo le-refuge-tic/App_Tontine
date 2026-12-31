@@ -4,10 +4,23 @@
 
 ---
 
-## Session du 30/12/2026 — site admin, lot B : PLAN présenté, RIEN DE CODÉ
+## Session du 31/12/2026 — site admin, lot B : recherche, totaux, tri, export (CODÉ, commité et poussé)
+
+- Accord de Pédro sur le plan du 30/12 : téléphones masqués et soldes inclus dans l'export. Règles et code : `CLAUDE.md`, « Pilotage, lot B ».
+- Précisions par rapport au plan : « en attente » séparé en dépôts et retraits ; plus de 10 000 lignes = export refusé avec un message
+  (pas coupé) ; n° FedaPay cherché en entier ; pas de total ni d'identité affichés pour un compte admin.
+- Vérifié : serveur `npm test` **613 passés**, `test:integrite` **80 passés** (nouveau : `listes-admin.integrite-spec.ts`), `eslint`, `tsc` ;
+  site **30 passés**, `lint`, `build`. Joué dans Chromium (base jetable, 45 membres, 300 transactions), avec la CSP de Vercel :
+  recherche, totaux, lien « Retraits bloqués », tri, filtre KYC, 2 exports, journal ; largeurs de 390 à 1366 px sans débordement.
+- Pas vérifié : ouverture du CSV dans un vrai Excel, vraies données, Safari et Firefox. Revenus et journal gardent leurs filtres de dates d'avant.
+- Mise en ligne : aucune migration. Si Vercel finit avant Render, les pages Membres et Transactions peuvent montrer une erreur
+  quelques minutes avec les nouveaux filtres.
+- **Reprise** : Pédro vérifie le site en ligne et ouvre un export dans Excel. Ensuite lot C (plan d'abord).
+
+## Session du 30/12/2026 — site admin, lot B : PLAN présenté (codé le 31/12, voir plus haut)
 
 - Lot A mis en ligne le 30/12 (migration Neon, push, Render et Vercel déployés). L'affichage avec les vraies données reste à voir par Pédro.
-- **Reprise : demander à Pédro son accord sur ce plan et sur les 2 choix ci-dessous, avant de coder.** Aucune migration ni dépendance prévue.
+- Accord donné par Pédro. Aucune migration ni dépendance prévue.
 - **B1, transactions** : recherche (nom, téléphone, référence, n° FedaPay) ; totaux de toute la sélection, par devise (dépôts réussis,
   retraits réussis, en attente) ; filtre « en attente depuis plus d'1 h » (`RETRAIT_LENT_MS`), utilisé par le lien « Retraits bloqués » de
   l'accueil ; filtre de dates au fuseau du pays du membre (aujourd'hui : celui de la base, vu en lisant le code, pas testé).
