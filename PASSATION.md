@@ -4,6 +4,22 @@
 
 ---
 
+## Session du 31/12/2026 (suite) — site admin, lot C : pays, paiements et menu (CODÉ, commité et poussé)
+
+- Accord de Pédro sur le plan et les 2 choix (fermeture = inscriptions seulement ; « Plus » sur téléphone). Règles : `CLAUDE.md`,
+  « Pilotage, lot C ». Lot B en ligne (`52e44ba`).
+- **Défaut corrigé** : fermer un pays aurait empêché ses membres, et l'admin, de se connecter (pays absent de la liste).
+  **Tant que ce lot n'est pas en ligne, ne fermer aucun pays qui a des membres.**
+- Vérifié : serveur `npm test` **615 passés**, `test:integrite` **84 passés** (nouveau : `pays.integrite-spec.ts`), `eslint`, `tsc` ;
+  site **34 passés**, `lint`, `build`. Joué dans Chromium (base jetable) : coupures, refus du dernier retrait, fermeture du Bénin puis
+  reconnexion de l'admin béninois, journal, menu et « Plus », de 320 à 1366 px.
+- Pas vérifié : l'app mobile avec un pays fermé (lu dans le code seulement), Safari et Firefox.
+- ⚠️ **Erreur pendant les essais** : dossier temporaire vidé, donc `migration:run`, `seed` et un serveur local lancés ~1 min sur **Neon**.
+  Contrôlé table par table, en lecture seule : aucune migration, donnée ni paramètre modifiés. Le serveur a voulu relire 3 transactions
+  chez FedaPay : refus 401 (clé du `.env` du Codespace refusée), rien changé. Règle ajoutée : `CLAUDE.md`, section 8.
+- À regarder sur le site : ces 3 transactions (n° 7, 12 et 15), relues au démarrage (leur statut exact n'a pas été contrôlé).
+- **Reprise** : Pédro vérifie le site en ligne. Les 3 lots du site admin sont terminés ; prochaine étape à choisir (`CLAUDE.md`, section 6).
+
 ## Session du 31/12/2026 — site admin, lot B : recherche, totaux, tri, export (CODÉ, commité et poussé)
 
 - Accord de Pédro sur le plan du 30/12 : téléphones masqués et soldes inclus dans l'export. Règles et code : `CLAUDE.md`, « Pilotage, lot B ».

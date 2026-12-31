@@ -443,7 +443,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
 ### Site administrateur, lot 1 — CODÉ (16/12/2026, commité, **en ligne sur Vercel**)
 - Pages : connexion, tableau de bord, membres, fiche (soldes, cycle, projets, score,
   transactions, actions du support), transactions, **revenus**, **paramètres**, journal.
-  Suppressions et pays restent dans Swagger.
+  Suppressions : dans Swagger seulement.
 - **Session** : `POST /admin/auth/connexion`, `/rafraichir`, `/deconnexion`
   (`auth-admin.controller.ts`). Jeton de rafraîchissement **uniquement** dans un cookie
   `HttpOnly; Secure; SameSite=Strict` (8 h sans activité), jeton d'accès en mémoire.
@@ -485,8 +485,7 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
   - `useATraiter` : **pas de relecture par minuterie**, elle garderait la session ouverte sans fin (8 h sans activité).
   - Pages chargées à la demande (`pages/pages.ts` : y ajouter toute nouvelle page) ; page introuvable → `ErreurPage`.
   - Couleurs des graphiques à deux séries : `--serie-1`, `--serie-2` (vérifiées pour les daltoniens), jamais l'orange.
-  - **À faire** (découpage accepté par Pédro) : lot C (page « Pays et paiements », menu en 3 groupes), plan à présenter d'abord.
-- **Pilotage, lot B — CODÉ le 31/12/2026** (accord de Pédro, commité et poussé). Aucune migration ni dépendance.
+- **Pilotage, lot B — CODÉ le 31/12/2026** (accord de Pédro, commité et poussé, en ligne). Aucune migration ni dépendance.
   - **Mêmes filtres pour la liste, les totaux et l'export** : `filtrerTransactions` / `filtrerMembres` (`admin/filtres-admin.ts`).
     Tout nouveau filtre s'ajoute là, jamais dans une seule route. Dates : minuit au fuseau du pays du membre.
   - Transactions : `recherche` (nom, téléphone, référence ; n° FedaPay **exact**), `lent=oui` (en attente depuis plus d'1 h ;
@@ -497,6 +496,16 @@ Pédro a laissé Claude trancher les points ouverts. Détail : `PASSATION.md`.
     masqués** (4 derniers chiffres), soldes inclus (Pédro, 30/12), formules neutralisées, journalisé `exporter`. Plus de
     10 000 lignes : **refusé** (422), jamais coupé en silence.
   - Tableaux plus serrés à partir de 1001 px ; colonnes secondaires masquées sur tablette (`colonne-large`, `colonne-telephone`).
+- **Pilotage, lot C — CODÉ le 31/12/2026** (accord de Pédro, commité et poussé). Ni migration, ni dépendance, ni nouvelle APK.
+  - **Fermer un pays = bloquer les inscriptions seulement** (Pédro, 31/12) : ses membres se connectent, déposent et retirent.
+    `GET /pays` (`listerPublics`) renvoie donc aussi les pays fermés qui ont un compte non clôturé, après les pays ouverts :
+    **ne pas le réduire aux pays ouverts**, leurs membres (et l'admin) ne pourraient plus se connecter.
+  - Dernier moyen de retrait impossible à couper dans un pays ouvert, ou fermé avec des comptes. Contrôle sous le verrou de la ligne
+    `pays` (`verrouiller`) : garder tout changement de pays ou de moyen derrière lui.
+  - `GET /admin/pays` : `nombreMembres` (hors clôturés). Journal : `details.nom` (« MTN Mobile Money (Bénin) »).
+  - Site : page `Pays.tsx` (`/pays`), confirmation avant **chaque** changement (`utils/pays.ts`). Ni création de pays ni renommage.
+    Couper tous les dépôts d'un pays ne les arrête pas : l'app ouvre alors la page FedaPay.
+  - Menu : `GROUPES_MENU` (Suivi, Argent, Réglages). Téléphone : 4 pages (`barre: true`) et « Plus ». Toute nouvelle page s'ajoute là.
 - Manque encore : double authentification (à faire avec l'OTP).
 
 ### KYC (vérification d'identité) — LOT 1 CODÉ le 21/12/2026 (serveur + site admin), et **lot 2 (mobile) CODÉ le 21/12** (`8c6812e`) : tout est dans `main` et en ligne ; tests A, B et C OK sur téléphone (22/12), restent le test D (plafond) et le calendrier de la date de naissance
@@ -719,8 +728,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   Connexion inactive gardée 4 min (`DELAI_CONNEXION_INACTIVE_MS`, rester < 5 min : veille de Neon).
   Paramètres système en mémoire 60 s, vidés à chaque changement par l'admin
   (`ParametreSystemeService`) : ne jamais les modifier en base sans passer par ce service.
-- Dernier compte : **613 tests**, 37 suites (`npm test`, 31/12/2026)
-  + **80 tests d'intégrité**, 8 suites (`npm run test:integrite`, 31/12 dans le Codespace).
+- Dernier compte : **615 tests**, 37 suites (`npm test`, 31/12/2026)
+  + **84 tests d'intégrité**, 9 suites (`npm run test:integrite`, 31/12 dans le Codespace).
 - Dernières migrations : `1796400000000-AnnulationDepot` et
   `1796500000000-CleIdempotenceDepot`, **exécutées sur Neon** (vérifié le 14/12) ;
   puis `1796600000000-CyclesJourAuJour` et `1796700000000-ScoreFiabilite`
@@ -876,6 +885,9 @@ Plus tard : épargne obligatoire (détails) et prêts.
 
 ## 8. Règles de sécurité et d'hygiène
 
+- ⚠️ **Le `.env` du Codespace pointe sur Neon.** Toute commande de test (seed, migrations, serveur) vers une base jetable doit
+  d'abord vérifier `DB_HOST=127.0.0.1` et **s'arrêter** sinon (`set -e`). Oublié le 31/12 : seed et serveur lancés sur Neon ~1 min,
+  sans effet sur les données (vérifié).
 - Ne jamais lire à voix haute, afficher ou commiter le contenu du `.env`.
   Pour utiliser un identifiant du `.env` dans une commande, le lire sans l'afficher.
 - Ne jamais écrire de clé FedaPay, de secret JWT ou de mot de passe dans un
