@@ -266,8 +266,9 @@ Un **projet** = l'épargne existante. Les noms techniques (`/epargnes`, enums)
   constante Bénin (`PREFIXE_TELEPHONE`, `OFFSET_BENIN_MINUTES`, `MOYEN_PAIEMENT`
   supprimées). Composant générique `ChoixDansListe` (feuille basse).
 - Autres fournisseurs que FedaPay : étude dans `ETUDE_PAIEMENTS_AFRIQUE.md`
-  (piste principale : pawaPay). **Décision : on reste sur FedaPay** le temps que
-  Pédro en parle avec M. Roland.
+  (piste principale : pawaPay). ⚠️ **Changement de plan (31/12/2026)** : l'équipe a décidé de passer à
+  **FeexPay**, car les retraits FedaPay ne marchent pas. Étude : `ETUDE_FEEXPAY.md`. Dépôts **et** retraits chez FeexPay,
+  FedaPay gardé mais désactivé. **Rien de codé** : plan F1 à F3 présenté, accord de Pédro à obtenir (`PASSATION.md`, en haut).
 
 ### Nouvelles demandes de l'équipe de M. Roland (reçues le 12/12/2026) — état au 15/12/2026
 **Codés : 1, 2, 4, 5, 6, 7, 8 et le lot 1 du 11. Pas codés : 3, 9, 10, reste du 11.**
@@ -789,6 +790,8 @@ Plus tard : épargne obligatoire (détails) et prêts.
   l'erreur).
 
 ## 6. À FAIRE (dans cet ordre conseillé)
+
+**Priorité au 31/12/2026 : passage à FeexPay** (plan et étapes en haut de `PASSATION.md`).
 
 0. **Nouvelles demandes du 12/12/2026** (section 4), dans l'ordre validé :
    (1) mise ≥ 500 + CGU/PC → **fait et commité** (`2d03837`), migration

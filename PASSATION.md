@@ -4,6 +4,49 @@
 
 ---
 
+## Session du 31/12/2026 (fin) — passage à FeexPay : étude et plan faits, RIEN DE CODÉ
+
+**À LIRE EN PREMIER pour reprendre.** Détail technique (adresses, tarifs, numéros de test) : `ETUDE_FEEXPAY.md`.
+
+### Où on en est
+- L'équipe a décidé d'utiliser **FeexPay**, car les retraits FedaPay bloquent (message exact de FedaPay jamais relevé).
+- Pédro ne veut **pas écrire au support** : on code et on teste en mode test. L'équipe a déjà créé un compte (sûrement réel) ; le mode
+  test demande un compte **à part**.
+- Le plan ci-dessous est présenté. **Pédro n'a pas encore dit oui** : il a fait une pause. Lui redemander avant de coder F1.
+
+### Le plan
+FeexPay pour les dépôts **et** les retraits : avec deux fournisseurs, l'argent serait dans deux caisses séparées et les retraits seraient
+refusés. FedaPay reste dans le code, ses moyens désactivés.
+- **F1** : `src/feexpay/` (client, faux client pour les tests) et une commande d'essai : un dépôt, puis un retrait. Ni base ni app.
+  **On ne passe à F2 que si ce retrait réussit.**
+- **F2** : cotisations, projets et groupes. Aiguillage selon `moyens_paiement.fournisseur` (existe déjà), nouvelle colonne
+  `transactions.fournisseur` (anciennes lignes = `fedapay`, relues chez FedaPay), moyens FeexPay ajoutés : une migration. En test, retraits
+  envoyés vers un numéro de test. Clé `Idempotency-Key` sur chaque envoi. Normalement pas de nouvelle APK.
+- **F3** : webhook signé, réseaux à page (Wave, Orange, Moov en Côte d'Ivoire), taux de frais par moyen (aujourd'hui un seul taux pour
+  tous ; décider qui paie), passage en réel (adresse IP du serveur, activation des retraits : par l'équipe).
+
+### Ce que Pédro doit faire
+1. S'inscrire sur `https://sandbox-app.feexpay.me`, choisir un mot de passe.
+2. Copier la clé privée (`test_key_…`) et l'identifiant de la boutique dans `Tontine_App_Backend/.env` du poste où l'essai sera lancé :
+   `FEEXPAY_ENV=sandbox`, `FEEXPAY_API_KEY=`, `FEEXPAY_SHOP_ID=`. **Jamais dans le chat ni dans Git.** Plus tard (F2) : aussi sur Render.
+3. Dire « c'est fait ». F1 peut être codé sans attendre la clé ; l'essai, non.
+
+### À ne pas oublier pendant les tests
+- Numéros de test seulement : `0197000000` réussit, `0197000001` échoue, `0197000005` attend ~20 s puis réussit.
+- Faire un dépôt avant chaque retrait, **sur le même réseau**, assez grand pour couvrir aussi les frais. Les soldes déjà dans l'app viennent
+  de FedaPay : FeexPay ne les connaît pas.
+
+### Le reste du projet, par priorité (point fait avec Pédro le 31/12)
+1. Avant l'ouverture au public : retraits (FeexPay), relecture des CGU et de la confidentialité par un juriste, paiements en réel.
+2. Tests sur téléphone : retraits (cotisation, projet, cagnotte), groupes (retard, « Payer à sa place »), KYC test D et calendrier, vitesse
+   (réouverture, mode avion, changement de compte) ; puis nouvelle APK.
+3. Réponses de M. Roland : OTP (attendu le 29 ou le 30/12), compte oublié, dépôt au-delà de l'objectif, épargne obligatoire.
+4. À coder ensuite : notifications push (Firebase à créer par Pédro), OTP puis double authentification du site, épargne obligatoire, prêts
+   (FeexPay les interdit sans agrément), remboursement automatique du chef de groupe.
+5. À décider : Render qui s'endort (UptimeRobot ou offre payante), déplacement à Francfort.
+- Site admin sur téléphone : adapté (Membres, Transactions, Pays vérifiés à 390 px) ; pas vu sur un vrai appareil.
+- Transactions n° 7, 12 et 15 : leur état est à regarder sur le site.
+
 ## Session du 31/12/2026 (suite) — site admin, lot C : pays, paiements et menu (CODÉ, commité et poussé)
 
 - Accord de Pédro sur le plan et les 2 choix (fermeture = inscriptions seulement ; « Plus » sur téléphone). Règles : `CLAUDE.md`,
