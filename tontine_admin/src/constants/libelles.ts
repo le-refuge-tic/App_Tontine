@@ -28,6 +28,18 @@ export const STATUTS_TRANSACTION: Record<StatutTransaction, string> = {
   annule: "Annulée",
 };
 
+/** Choix du filtre : « lent » n'est pas un statut, mais un cas de « en attente ». */
+export const FILTRES_STATUT_TRANSACTION = {
+  ...STATUTS_TRANSACTION,
+  lent: "En attente depuis plus d'1 h",
+};
+
+export const TRIS_MEMBRES = {
+  date: "Plus récents d'abord",
+  nom: "Nom, de A à Z",
+  solde: "Plus gros solde d'abord",
+};
+
 export const TYPES_TRANSACTION: Record<TypeTransaction, string> = {
   depot: "Dépôt",
   retrait: "Retrait",
@@ -195,6 +207,7 @@ export const ACTIONS: Record<TypeAction, string> = {
   valider_kyc: "Identité validée",
   refuser_kyc: "Identité refusée",
   consulter_photo_kyc: "Photo d'identité consultée",
+  exporter: "Liste exportée",
 };
 
 export const STATUTS_KYC: Record<StatutKycMembre, string> = {

@@ -22,6 +22,8 @@ export enum TypeActionAdmin {
   REFUSER_KYC = 'refuser_kyc',
   /** Lecture d'une photo d'identité (donnée sensible : on garde qui l'a vue). */
   CONSULTER_PHOTO_KYC = 'consulter_photo_kyc',
+  /** Liste téléchargée en CSV (filtres et nombre de lignes dans `details`). */
+  EXPORTER = 'exporter',
 }
 
 /**

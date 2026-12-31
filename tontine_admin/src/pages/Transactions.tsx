@@ -1,24 +1,46 @@
+import { useCallback } from "react";
 import { useTransactions } from "../api/requetes";
 import { Bouton } from "../composants/Bouton";
+import { BoutonExport } from "../composants/BoutonExport";
+import { ChampRecherche } from "../composants/ChampRecherche";
 import { Carte, Entete, Erreur, Pagination, Segments, Squelette, Vide } from "../composants/Elements";
 import { FiltreDates } from "../composants/FiltreDates";
 import { ListeTransactions } from "../composants/ListeTransactions";
-import { STATUTS_TRANSACTION, TYPES_TRANSACTION } from "../constants/libelles";
+import { TotauxTransactions } from "../composants/TotauxTransactions";
+import { FILTRES_STATUT_TRANSACTION, TYPES_TRANSACTION } from "../constants/libelles";
+import { nettoyerRecherche } from "../utils/recherche";
 import { choixValide, useFiltres } from "../utils/useFiltres";
 
 export function Transactions() {
   const { lire, page, changer, effacer } = useFiltres();
   const type = choixValide(lire("type"), TYPES_TRANSACTION);
-  const statut = choixValide(lire("statut"), STATUTS_TRANSACTION);
+  const statut = choixValide(lire("statut"), FILTRES_STATUT_TRANSACTION);
   const du = lire("du");
   const au = lire("au");
-  const transactions = useTransactions({ page, type, statut, du, au });
-  const filtre = Boolean(type || statut || du || au);
+  const recherche = lire("recherche");
+  const filtres = {
+    type,
+    ...(statut === "lent" ? { lent: "oui" } : { statut }),
+    du,
+    au,
+    recherche: nettoyerRecherche(recherche),
+  };
+  const transactions = useTransactions({ page, ...filtres });
+  const filtre = Boolean(type || statut || du || au || recherche);
+  const rechercher = useCallback((texte: string) => changer({ recherche: texte }), [changer]);
 
   return (
     <>
-      <Entete titre="Transactions" />
+      <Entete titre="Transactions">
+        <BoutonExport liste="transactions" filtres={filtres} total={transactions.data?.total} />
+      </Entete>
       <div className="filtres">
+        <ChampRecherche
+          nom="Rechercher une transaction"
+          indication="Nom, téléphone, référence, n° FedaPay"
+          valeur={recherche}
+          surRecherche={rechercher}
+        />
         <Segments
           nom="Type d'opération"
           valeur={type}
@@ -33,7 +55,7 @@ export function Transactions() {
           Statut
           <select value={statut} onChange={(e) => changer({ statut: e.target.value })}>
             <option value="">Tous</option>
-            {Object.entries(STATUTS_TRANSACTION).map(([valeur, titre]) => (
+            {Object.entries(FILTRES_STATUT_TRANSACTION).map(([valeur, titre]) => (
               <option key={valeur} value={valeur}>
                 {titre}
               </option>
@@ -62,6 +84,7 @@ export function Transactions() {
           />
         ) : (
           <div className={transactions.isPlaceholderData ? "en-attente" : undefined}>
+            <TotauxTransactions filtres={filtres} />
             <ListeTransactions transactions={transactions.data.elements} />
             <Pagination
               page={page}

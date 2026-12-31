@@ -106,9 +106,9 @@ export async function requete<T>(chemin: string, init?: RequestInit): Promise<T>
   return lire<T>(await appelerConnecte(chemin, init));
 }
 
-/** Requête authentifiée, réponse en fichier (photo d'identité). Rien n'est écrit dans le navigateur. */
-export async function requeteFichier(chemin: string): Promise<Blob> {
-  const reponse = await appelerConnecte(chemin);
+/** Requête authentifiée, réponse en fichier (photo d'identité, export). Rien n'est écrit dans le navigateur. */
+export async function requeteFichier(chemin: string, init?: RequestInit): Promise<Blob> {
+  const reponse = await appelerConnecte(chemin, init);
   if (!reponse.ok) throw await lireErreur(reponse);
   return reponse.blob();
 }

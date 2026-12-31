@@ -29,18 +29,30 @@ import {
   StatutJourCotisation,
   StatutMembre,
   StatutTransaction,
+  TypeTransaction,
 } from '../common/enums';
 import { ActionAdmin, TypeActionAdmin } from './entities/action-admin.entity';
-import { EtatKyc, lireEtatKyc } from '../kyc/etat-kyc.util';
+import {
+  EtatKyc,
+  lireEtatKyc,
+  STATUT_KYC_MEMBRE,
+  StatutKycMembre,
+} from '../kyc/etat-kyc.util';
 import { AdhesionGroupe } from '../groupe/entities/adhesion-groupe.entity';
 import { aDesRetardsDeGroupe } from '../groupe/argent-groupe';
 import { EcheanceGroupe } from '../groupe/entities/echeance-groupe.entity';
 import { GroupeDuMembre, lireGroupesDuMembre } from '../groupe/lecture-groupes';
 import { StatutTourGroupe } from '../groupe/entities/tour-groupe.entity';
 import { StatutGroupe } from '../groupe/entities/groupe.entity';
-import { COMPTE_BLOQUE } from './pilotage.service';
+import { Pays } from '../pays/entities/pays.entity';
+import {
+  filtrerMembres,
+  filtrerTransactions,
+  SOLDE_TOTAL,
+} from './filtres-admin';
 import {
   ChangerStatutMembreDto,
+  FiltresTransactionsDto,
   PageResultat,
   RechercheActionsDto,
   RechercheMembresDto,
@@ -71,6 +83,30 @@ const LONGUEUR_MOT_DE_PASSE_TEMPORAIRE = 10;
 /** Caractères sans ambiguïté de lecture (pas de 0/O, 1/l/I). */
 const LETTRES = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
 const CHIFFRES = '23456789';
+
+/** Membre d'une liste. `solde` : cotisation, projets et groupes. */
+export type MembreListe = Membre & { solde: number; kyc: StatutKycMembre };
+
+interface Total {
+  nombre: number;
+  montant: number;
+}
+
+export interface TotauxDevise {
+  /** Code ISO (« XOF »). */
+  devise: string;
+  symbole: string;
+  depots: { reussis: Total; enAttente: Total };
+  retraits: { reussis: Total; enAttente: Total };
+}
+
+const totauxVides = (devise: string, symbole: string): TotauxDevise => {
+  const rien = () => ({
+    reussis: { nombre: 0, montant: 0 },
+    enAttente: { nombre: 0, montant: 0 },
+  });
+  return { devise, symbole, depots: rien(), retraits: rien() };
+};
 
 export interface TableauDeBordAdmin {
   membres: Record<string, number>;
@@ -215,26 +251,29 @@ export class AdminService {
     };
   }
 
-  async listerMembres(f: RechercheMembresDto): Promise<PageResultat<Membre>> {
-    const qb = this.membreRepo
-      .createQueryBuilder('m')
-      .orderBy('m.dateInscription', 'DESC');
-    if (f.recherche) {
-      qb.andWhere('(m.nom ILIKE :r OR m.phone LIKE :r)', {
-        r: `%${f.recherche.trim()}%`,
-      });
-    }
-    if (f.statut) qb.andWhere('m.statut = :statut', { statut: f.statut });
-    // Même règle que le compteur « À traiter » : un compte clôturé n'est plus à débloquer.
-    if (f.bloque) {
-      qb.andWhere(COMPTE_BLOQUE).andWhere('m.statut <> :cloture', {
-        cloture: StatutMembre.CLOTURE,
-      });
-    }
-    const [elements, total] = await qb
-      .skip((f.page - 1) * f.limite)
-      .take(f.limite)
-      .getManyAndCount();
+  /** Membres avec leur argent (cotisation, projets, groupes) et l'état de leur identité. */
+  async listerMembres(
+    f: RechercheMembresDto,
+  ): Promise<PageResultat<MembreListe>> {
+    const qb = filtrerMembres(
+      this.membreRepo.createQueryBuilder('m').leftJoin('m.portefeuille', 'pf'),
+      f,
+    );
+    // `limit` et non `take` : une seule ligne par membre, et les valeurs
+    // calculées restent alignées sur les membres.
+    const [{ entities, raw }, total] = await Promise.all([
+      qb
+        .clone()
+        .addSelect(SOLDE_TOTAL, 'solde')
+        .addSelect(STATUT_KYC_MEMBRE, 'kyc')
+        .offset((f.page - 1) * f.limite)
+        .limit(f.limite)
+        .getRawAndEntities<{ solde: number; kyc: StatutKycMembre }>(),
+      qb.getCount(),
+    ]);
+    const elements = entities.map((m, i) =>
+      Object.assign(m, { solde: Number(raw[i].solde), kyc: raw[i].kyc }),
+    );
     return { elements, total, page: f.page, limite: f.limite };
   }
 
@@ -311,25 +350,50 @@ export class AdminService {
     )
       .orderBy('tx.dateOperation', 'DESC')
       .addOrderBy('tx.id', 'DESC');
-    if (f.membreId) {
-      qb.andWhere('tx.membre_id = :membreId', { membreId: f.membreId });
-    }
-    if (f.groupeId) {
-      qb.andWhere('tx.groupe_id = :groupeId', { groupeId: f.groupeId });
-    }
-    if (f.statut) qb.andWhere('tx.statut = :statut', { statut: f.statut });
-    if (f.type) qb.andWhere('tx.type = :type', { type: f.type });
-    if (f.du) qb.andWhere('tx.dateOperation >= :du', { du: f.du });
-    // `au` inclus : jusqu'au lendemain exclu.
-    if (f.au)
-      qb.andWhere(`tx.dateOperation < (:au::date + INTERVAL '1 day')`, {
-        au: f.au,
-      });
+    filtrerTransactions(qb, f);
     const [elements, total] = await qb
       .skip((f.page - 1) * f.limite)
       .take(f.limite)
       .getManyAndCount();
     return { elements, total, page: f.page, limite: f.limite };
+  }
+
+  /** Totaux de toutes les transactions filtrées (pas seulement la page), par devise. */
+  async totauxTransactions(f: FiltresTransactionsDto): Promise<TotauxDevise[]> {
+    const lignes = await filtrerTransactions(
+      this.txRepo
+        .createQueryBuilder('tx')
+        .innerJoin('tx.membre', 'm')
+        .innerJoin(Pays, 'p', 'p.code = m.code_pays')
+        .select('p.codeDevise', 'devise')
+        .addSelect('MIN(p.symboleDevise)', 'symbole')
+        .addSelect('tx.type', 'type')
+        .addSelect('tx.statut', 'statut')
+        .addSelect('COUNT(*)', 'nombre')
+        .addSelect('SUM(tx.montant)', 'montant')
+        .groupBy('p.codeDevise')
+        .addGroupBy('tx.type')
+        .addGroupBy('tx.statut')
+        .orderBy('p.codeDevise'),
+      f,
+    ).getRawMany<{
+      devise: string;
+      symbole: string;
+      type: TypeTransaction;
+      statut: StatutTransaction;
+      nombre: string;
+      montant: string;
+    }>();
+    const totaux = new Map<string, TotauxDevise>();
+    for (const l of lignes) {
+      const t = totaux.get(l.devise) ?? totauxVides(l.devise, l.symbole);
+      totaux.set(l.devise, t);
+      const sens = l.type === TypeTransaction.DEPOT ? t.depots : t.retraits;
+      const total = { nombre: Number(l.nombre), montant: Number(l.montant) };
+      if (l.statut === StatutTransaction.REUSSI) sens.reussis = total;
+      if (l.statut === StatutTransaction.EN_ATTENTE) sens.enAttente = total;
+    }
+    return [...totaux.values()];
   }
 
   /** Journal des actions d'administration, la plus récente d'abord. */

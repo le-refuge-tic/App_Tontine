@@ -13,7 +13,7 @@ const taches = (c: Compteurs, montant: (v: number) => string) => [
     detail: "Leurs retraits sont plafonnés d'ici là",
   },
   {
-    vers: "/transactions?type=retrait&statut=en_attente",
+    vers: "/transactions?type=retrait&statut=lent",
     titre: "Retraits bloqués",
     nombre: c.retraitsLents.nombre,
     detail: `En attente depuis plus d'1 h, ${montant(c.retraitsLents.montant)}`,

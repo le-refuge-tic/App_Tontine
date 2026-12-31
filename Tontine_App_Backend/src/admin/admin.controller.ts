@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -17,12 +18,15 @@ import { UtilisateurCourant } from '../common/decorators/utilisateur-courant.dec
 import { Role } from '../common/enums/role.enum';
 import { Membre } from '../membre/entities/membre.entity';
 import { AdminService } from './admin.service';
+import { ExportService } from './export.service';
 import { PilotageService } from './pilotage.service';
 import { RevenusService } from './revenus.service';
 import { PeriodeRevenusDto, RechercheRevenusDto } from './dto/revenus.dto';
 import { SuppressionsAdminService } from './suppressions-admin.service';
 import {
   ChangerStatutMembreDto,
+  FiltresMembresDto,
+  FiltresTransactionsDto,
   RechercheActionsDto,
   RechercheMembresDto,
   RechercheTransactionsDto,
@@ -41,6 +45,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly revenus: RevenusService,
     private readonly pilotage: PilotageService,
+    private readonly exports: ExportService,
     private readonly suppressions: SuppressionsAdminService,
   ) {}
 
@@ -73,11 +78,25 @@ export class AdminController {
 
   @ApiOperation({
     summary:
-      'Liste paginée des membres (recherche nom / téléphone, filtres statut et compte bloqué).',
+      'Liste paginée des membres (recherche nom / téléphone, filtres statut, compte bloqué et identité, tri).',
   })
   @Get('membres')
   listerMembres(@Query() filtres: RechercheMembresDto) {
     return this.admin.listerMembres(filtres);
+  }
+
+  @ApiOperation({
+    summary:
+      'Export CSV des membres filtrés (téléphones masqués, 10 000 lignes au plus). Journalisé.',
+  })
+  @Post('membres/export')
+  @HttpCode(HttpStatus.OK)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  exporterMembres(
+    @UtilisateurCourant() admin: Membre,
+    @Body() filtres: FiltresMembresDto,
+  ) {
+    return this.exports.membres(admin.id, filtres);
   }
 
   @ApiOperation({
@@ -142,11 +161,34 @@ export class AdminController {
 
   @ApiOperation({
     summary:
-      'Liste paginée des transactions (filtres membre, statut, type, période).',
+      'Liste paginée des transactions (recherche, filtres membre, statut, type, attente, période).',
   })
   @Get('transactions')
   listerTransactions(@Query() filtres: RechercheTransactionsDto) {
     return this.admin.listerTransactions(filtres);
+  }
+
+  @ApiOperation({
+    summary:
+      'Totaux de toutes les transactions filtrées, par devise : réussies et en attente.',
+  })
+  @Get('transactions/totaux')
+  totauxTransactions(@Query() filtres: FiltresTransactionsDto) {
+    return this.admin.totauxTransactions(filtres);
+  }
+
+  @ApiOperation({
+    summary:
+      'Export CSV des transactions filtrées (téléphones masqués, 10 000 lignes au plus). Journalisé.',
+  })
+  @Post('transactions/export')
+  @HttpCode(HttpStatus.OK)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  exporterTransactions(
+    @UtilisateurCourant() admin: Membre,
+    @Body() filtres: FiltresTransactionsDto,
+  ) {
+    return this.exports.transactions(admin.id, filtres);
   }
 
   @ApiOperation({

@@ -225,6 +225,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
 .totaux dt { display: flex; align-items: center; gap: 8px; color: var(--texte-doux); font-size: 0.9375rem; }
 .totaux strong { display: block; font-size: 1.375rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .totaux small { color: var(--texte-doux); font-size: 0.8125rem; }
+.totaux-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 16px; border-bottom: 1px solid var(--bordure); }
+.export { display: grid; justify-items: end; }
+.export .bouton::after { left: auto; right: 0; translate: 0 0; }
+.export .bouton:disabled::after { display: none; }
 .cle { width: 11px; height: 11px; flex: none; border-radius: 3px; }
 .cle-depots { background: var(--serie-1); }
 .cle-retraits { background: var(--serie-2); }
@@ -365,12 +369,35 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
 .champ-secret input { padding-right: 52px; }
 .champ-secret .bouton-icone { position: absolute; right: 4px; top: 4px; color: var(--texte-doux); }
 
+/* ── Ordinateur : tableaux plus serrés, davantage de lignes à l'écran ──── */
+@media (min-width: 1001px) {
+  .tableau td { padding-block: 6px; line-height: 1.35; }
+  .tableau :is(.avatar, .rond) { width: 32px; height: 32px; }
+  .tableau .avatar { font-size: 0.75rem; }
+  .lien-detail { min-height: 32px; }
+}
+@media (min-width: 1121px) {
+  .tableau .date small { display: inline; margin-left: 8px; }
+}
+
+/* Entre téléphone et grand écran : le tableau des membres garde l'essentiel. */
+@media (min-width: 721px) and (max-width: 1240px) {
+  .tableau .colonne-large { display: none; }
+}
+@media (min-width: 721px) and (max-width: 1060px) {
+  .tableau :is(.avatar, .rond) { display: none; }
+}
+@media (min-width: 721px) and (max-width: 860px) {
+  .tableau .colonne-telephone { display: none; }
+}
+
 /* ── Tablette : menu réduit aux icônes ─────────────────────────────────── */
 @media (max-width: 1120px) {
   .colonnes { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .contenu { padding: 28px 24px 56px; }
 }
 @media (max-width: 1000px) {
+  .totaux-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lien-detail { padding: 0 8px; }
   .tableau :is(th, td) { padding-inline: 7px; }
   .tableau td[data-titre="Membre"] { min-width: 120px; }
@@ -417,7 +444,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--bordure-forte); border-radius: 5
   h1 { font-size: 1.5rem; }
   .carte { padding: 18px 16px; }
   .grille-2, .grille-3 { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .totaux { grid-template-columns: minmax(0, 1fr); }
+  .totaux, .totaux-4 { grid-template-columns: minmax(0, 1fr); }
   .totaux > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .totaux dd { text-align: right; }
   .bandeau { grid-auto-flow: row; padding: 6px 20px; }

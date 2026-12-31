@@ -24,6 +24,15 @@ function detailsEnClair({ action, details }: ActionAdmin): string[] {
     if (details.motif) lignes.push(`Motif : ${enTexte(details.motif)}`);
     return lignes;
   }
+  if (action === "exporter") {
+    const filtres = estObjet(details.filtres) ? Object.entries(details.filtres) : [];
+    return [
+      `${enTexte(details.lignes)} ligne(s)`,
+      filtres.length > 0
+        ? `Filtres : ${filtres.map(([cle, v]) => `${cle} = ${enTexte(v)}`).join(", ")}`
+        : "Sans filtre",
+    ];
+  }
   if (estObjet(details.apres)) {
     const avant = estObjet(details.avant) ? details.avant : null;
     return Object.entries(details.apres)
@@ -57,7 +66,7 @@ export function ListeActions({
             {a.entite && (
               <span className="texte-doux">
                 {" "}
-                ({a.entite.replaceAll("_", " ")} {a.entiteId})
+                ({[a.entite.replaceAll("_", " "), a.entiteId].filter(Boolean).join(" ")})
               </span>
             )}
             {detailsEnClair(a).map((ligne) => (

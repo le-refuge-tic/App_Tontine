@@ -34,7 +34,8 @@ export type TypeAction =
   | "modifier_parametre"
   | "valider_kyc"
   | "refuser_kyc"
-  | "consulter_photo_kyc";
+  | "consulter_photo_kyc"
+  | "exporter";
 
 /** Vérification d'identité (KYC). */
 export type StatutKyc = "en_attente" | "verifie" | "refuse";
@@ -111,6 +112,26 @@ export interface Membre {
   statut: StatutMembre;
   dateInscription: string;
   codePays: string;
+}
+
+/** Membre d'une liste. */
+export interface MembreListe extends Membre {
+  /** Cotisation, projets et groupes. Absents tant que le serveur n'est pas à jour. */
+  solde?: number;
+  kyc?: StatutKycMembre;
+}
+
+export interface TotalOperations {
+  nombre: number;
+  montant: number;
+}
+
+/** Totaux de toutes les transactions filtrées, pour une devise. */
+export interface TotauxDevise {
+  devise: string;
+  symbole: string;
+  depots: { reussis: TotalOperations; enAttente: TotalOperations };
+  retraits: { reussis: TotalOperations; enAttente: TotalOperations };
 }
 
 export interface Transaction {

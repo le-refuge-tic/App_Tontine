@@ -9,6 +9,7 @@ import {
 import { useEffect, useRef } from "react";
 import { parametres, requete, requeteFichier } from "./client";
 import { nettoyerRecherche } from "../utils/recherche";
+import { nomExport, telecharger } from "../utils/telechargement";
 import type {
   Activite,
   ATraiter,
@@ -21,6 +22,7 @@ import type {
   FicheMembre,
   LigneRevenu,
   Membre,
+  MembreListe,
   PageResultat,
   Parametre,
   Pays,
@@ -28,6 +30,7 @@ import type {
   ScoreMembre,
   StatutMembre,
   TableauDeBord,
+  TotauxDevise,
   Transaction,
 } from "./types";
 
@@ -65,7 +68,7 @@ export const useMembres = (filtres: Filtres) =>
   useQuery({
     queryKey: ["membres", filtres],
     queryFn: ({ signal }) =>
-      requete<PageResultat<Membre>>(
+      requete<PageResultat<MembreListe>>(
         `/admin/membres${parametres({ limite: LIMITE_PAGE, ...filtres })}`,
         { signal },
       ),
@@ -96,6 +99,30 @@ export const useTransactions = (filtres: Filtres) =>
       ),
     placeholderData: keepPreviousData,
   });
+
+export const useTotauxTransactions = (filtres: Filtres) =>
+  useQuery({
+    queryKey: ["transactions", "totaux", filtres],
+    queryFn: ({ signal }) =>
+      requete<TotauxDevise[]>(`/admin/transactions/totaux${parametres(filtres)}`, { signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Demande la liste filtrée en CSV, puis l'enregistre sur l'ordinateur. */
+export const useExporter = (liste: "transactions" | "membres") => {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (filtres: Filtres) => {
+      const remplis = Object.entries(filtres).filter(([, v]) => v !== undefined && v !== "");
+      const fichier = await requeteFichier(`/admin/${liste}/export`, {
+        method: "POST",
+        body: JSON.stringify(Object.fromEntries(remplis)),
+      });
+      telecharger(fichier, nomExport(liste));
+    },
+    onSuccess: () => void cache.invalidateQueries({ queryKey: ["actions"] }),
+  });
+};
 
 export const useActions = (filtres: Filtres) =>
   useQuery({

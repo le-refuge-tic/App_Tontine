@@ -9,6 +9,7 @@ import { ActionAdmin } from './entities/action-admin.entity';
 import { AdminController } from './admin.controller';
 import { AuthAdminController } from './auth-admin.controller';
 import { AdminService } from './admin.service';
+import { ExportService } from './export.service';
 import { PilotageService } from './pilotage.service';
 import { RevenusService } from './revenus.service';
 import { SuppressionsAdminService } from './suppressions-admin.service';
@@ -27,6 +28,7 @@ import { SuppressionsAdminService } from './suppressions-admin.service';
   controllers: [AuthAdminController, AdminController],
   providers: [
     AdminService,
+    ExportService,
     PilotageService,
     RevenusService,
     SuppressionsAdminService,

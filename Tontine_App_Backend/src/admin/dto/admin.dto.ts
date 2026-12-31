@@ -1,4 +1,8 @@
-import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
+import {
+  ApiPropertyOptional,
+  ApiProperty,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsDateString,
@@ -16,6 +20,8 @@ import {
   StatutTransaction,
   TypeTransaction,
 } from '../../common/enums';
+import { StatutKyc } from '../../kyc/entities/dossier-kyc.entity';
+import type { StatutKycMembre } from '../../kyc/etat-kyc.util';
 import { TypeActionAdmin } from '../entities/action-admin.entity';
 
 /** Taille de page par défaut et maximale des listes admin. */
@@ -40,8 +46,16 @@ export class PaginationDto {
   limite: number = LIMITE_PAR_DEFAUT;
 }
 
-/** `GET /admin/membres` : recherche par nom ou téléphone, filtre de statut. */
-export class RechercheMembresDto extends PaginationDto {
+const STATUTS_KYC_MEMBRE: StatutKycMembre[] = [
+  'a_faire',
+  ...Object.values(StatutKyc),
+];
+
+/** Tris des membres : plus récents d'abord, nom de A à Z, plus gros solde d'abord. */
+export const TRIS_MEMBRES = ['date', 'nom', 'solde'] as const;
+
+/** Filtres et tri des membres, communs à la liste et à l'export. */
+export class FiltresMembresDto {
   @ApiPropertyOptional({ description: 'Partie du nom ou du téléphone.' })
   @IsOptional()
   @IsString()
@@ -60,10 +74,46 @@ export class RechercheMembresDto extends PaginationDto {
   @IsOptional()
   @IsIn(['oui'])
   bloque?: 'oui';
+
+  @ApiPropertyOptional({
+    enum: STATUTS_KYC_MEMBRE,
+    description: 'Identité : statut du dossier le plus récent.',
+  })
+  @IsOptional()
+  @IsIn(STATUTS_KYC_MEMBRE)
+  kyc?: StatutKycMembre;
+
+  @ApiPropertyOptional({ enum: TRIS_MEMBRES, default: 'date' })
+  @IsOptional()
+  @IsIn(TRIS_MEMBRES)
+  tri?: (typeof TRIS_MEMBRES)[number];
 }
 
-/** `GET /admin/transactions` : filtres de membre, groupe, statut, type et période (AAAA-MM-JJ). */
-export class RechercheTransactionsDto extends PaginationDto {
+/** `GET /admin/membres`. */
+export class RechercheMembresDto extends IntersectionType(
+  PaginationDto,
+  FiltresMembresDto,
+) {}
+
+/** Filtres des transactions, communs à la liste, aux totaux et à l'export. */
+export class FiltresTransactionsDto {
+  @ApiPropertyOptional({
+    description:
+      'Partie du nom, du téléphone ou de la référence, ou numéro FedaPay exact.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  recherche?: string;
+
+  @ApiPropertyOptional({
+    enum: ['oui'],
+    description: 'Seulement les opérations en attente depuis plus d’une heure.',
+  })
+  @IsOptional()
+  @IsIn(['oui'])
+  lent?: 'oui';
+
   @ApiPropertyOptional({ description: "Transactions d'un seul membre." })
   @IsOptional()
   @Type(() => Number)
@@ -88,16 +138,26 @@ export class RechercheTransactionsDto extends PaginationDto {
   @IsEnum(TypeTransaction)
   type?: TypeTransaction;
 
-  @ApiPropertyOptional({ description: 'Date de début incluse (AAAA-MM-JJ).' })
+  @ApiPropertyOptional({
+    description: 'Date de début incluse (AAAA-MM-JJ), au fuseau du membre.',
+  })
   @IsOptional()
   @IsDateString()
   du?: string;
 
-  @ApiPropertyOptional({ description: 'Date de fin incluse (AAAA-MM-JJ).' })
+  @ApiPropertyOptional({
+    description: 'Date de fin incluse (AAAA-MM-JJ), au fuseau du membre.',
+  })
   @IsOptional()
   @IsDateString()
   au?: string;
 }
+
+/** `GET /admin/transactions`. */
+export class RechercheTransactionsDto extends IntersectionType(
+  PaginationDto,
+  FiltresTransactionsDto,
+) {}
 
 /** `GET /admin/actions` : journal, filtres de membre, d'action et de période. */
 export class RechercheActionsDto extends PaginationDto {
